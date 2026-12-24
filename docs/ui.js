@@ -3,7 +3,7 @@ import * as E from './engine.js';
 import * as Save from './save.js';
 import { drawGround, isNight, SPOTS, SIZE, spot } from './scene.js';
 import { drawTown, townSpot, TOWN } from './town.js';
-import { dress, timeOfYear } from './land.js';
+import { dress } from './land.js';
 import { face } from './face.js';
 import { MatchView, awayKit } from './matchview.js';
 import { play, setSound, ambience } from './sound.js';
@@ -24,7 +24,7 @@ function dur(ms) {
 let S = Save.load(), view = null; if (S) { E.upgradeSave(S); setSound(S.sound); }
 let tab = 'ground', matchTimer = null, fast = false, openSheet = null, offlineReady = false;
 const kit = () => D.COLOURS.find(c => c.id === S?.colour) || D.COLOURS[0];
-const season = () => timeOfYear(S.round);
+const season = () => D.timeOfYear(S.round);
 const snowing = () => season() === 'winter' && S.round % 2 === 1 ? '<div class="snow"></div>' : '';
 const isPhone = /iPhone/.test(navigator.userAgent), installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 
@@ -319,6 +319,7 @@ function clubSheet() {
 /* ---------- match ---------- */
 
 const SAY = {
+  nothing: ['It comes to nothing.', 'Plenty of noise, no goal.', 'It fizzles out.'], paid: ['It works! {p} finishes it off.', 'The gamble pays off, and {p} is buried under team-mates.'], caught: ['It backfires. {o} go down the other end and score.', '{o} punish you for it.'],
   goalUs: ['GOAL! {p} buries it.', 'GOAL! {p} bundles it over the line.', 'GOAL! {p} rises highest and heads it in.', 'GOAL! {p} hits it from distance and it flies in.', 'GOAL! Scramble in the box and {p} pokes it home.'],
   goalThem: ['{o} score. Nobody picked up the runner.', '{o} score with a tap-in at the back post.', '{o} score. The keeper got a hand to it.', '{o} score from a corner.'],
   us: ['{p} drags one wide.', '{p} forces a good save.', '{p} hits the post!', '{p} skies it into the car park.', '{p} is denied by a last-ditch block.', '{p} heads straight at the keeper.'],
@@ -326,17 +327,17 @@ const SAY = {
   bigThem: ['{o} score. You were caught out.', '{o} score. Nothing the keeper could do.'], bigThemNo: ['Danger over. Good call.', 'Your keeper smothers it. The fans sing their name.', 'Cleared off the line!'],
   them: ['{o} shoot over the bar.', 'Good stop from your keeper.', '{o} rattle the crossbar.', 'Your defence hacks it off the line.', '{o} break, but the shot is tame.'],
 };
-const line = (e, m) => { const set = SAY[e.big ? (e.side ? 'bigThem' : 'bigUs') + (e.goal ? '' : 'No') : e.goal ? (e.side ? 'goalThem' : 'goalUs') : (e.side ? 'them' : 'us')]; return set[e.v % set.length].replace('{p}', esc(e.who || 'Your man')).replace('{o}', esc(m.opp)); };
+const line = (e, m) => { const set = SAY[e.gamble && !e.goal ? 'nothing' : e.gamble ? (e.side ? 'caught' : 'paid') : e.big ? (e.side ? 'bigThem' : 'bigUs') + (e.goal ? '' : 'No') : e.goal ? (e.side ? 'goalThem' : 'goalUs') : (e.side ? 'them' : 'us')]; return set[e.v % set.length].replace('{p}', esc(e.who || 'Your man')).replace('{o}', esc(m.opp)); };
 const evRow = (e, m) => e.sub ? `<div class="ev"><b>${e.min}'</b><span>${esc(e.on)} comes on for ${esc(e.off)}.</span></div>` : `<div class="ev ${e.goal ? (e.side ? 'c' : 'g') : ''}"><b>${e.min}'</b><span>${line(e, m)}</span></div>`;
 
 function showMatch() {
   const m = S.live, me = `<div class="t me">${esc(S.name)}</div>`, op = `<div class="t">${esc(m.opp)}</div>`;
-  layer.innerHTML = `<div class="match"><div class="board"><div class="comp">${m.cup ? `Cup ${D.CUP_ROUNDS[S.cup.round].toLowerCase()}` : m.derby ? 'Derby day' : D.TIERS[S.tier].name}${m.gate ? `, crowd ${m.gate.crowd.toLocaleString('en-GB')}` : ', away'}</div>
+  app.classList.add('hid'); layer.innerHTML = `<div class="match"><div class="board"><div class="comp">${m.cup ? `Cup ${D.CUP_ROUNDS[S.cup.round].toLowerCase()}` : m.derby ? 'Derby day' : D.TIERS[S.tier].name}${m.gate ? `, crowd ${m.gate.crowd.toLocaleString('en-GB')}` : ', away'}</div>
     <div class="score">${m.home ? me : op}<div class="n" id="sc" aria-live="polite"></div>${m.home ? op : me}</div><div class="clock"><i id="ck"></i></div><div class="mini"><span id="mn"></span><span id="sh"></span></div></div>
     <canvas class="play" id="play" aria-hidden="true"></canvas>
     <div class="feed" id="feed">${[...m.events].reverse().map(e => evRow(e, m)).join('')}</div>
     <div class="ctl" id="ctl">${ctl()}</div></div>`;
-  view = new MatchView($('#play'), { mine: kit(), theirs: awayKit(m.opp, kit()), home: m.home, formation: S.formation, live: m, sky: season() === 'winter' ? (S.round % 2 ? 'snow' : 'clear') : (S.round * 7 + S.season) % 5 < 2 ? 'rain' : 'clear', night: isNight() });
+  view = new MatchView($('#play'), { mine: kit(), theirs: awayKit(m.opp, kit()), home: m.home, formation: S.formation, live: m, sky: m.sky || 'clear', night: isNight() });
   hush?.(); hush = ambience(m.gate ? Math.min(1, .25 + m.gate.crowd / 6000) : .35); lastLine = m.min;
   openSheet = 'match'; board(); if (m.moment) return ask(); clearTimeout(matchTimer); matchTimer = setTimeout(step, 500);
 }
@@ -349,17 +350,18 @@ function board() {
 // Something to read when nothing much is happening. Only on screen: it is never saved.
 const COLOUR = {
   start: ['We are under way.', 'The whistle goes and so does the ball, straight into touch.', 'Off we go.'],
-  any: ['A dog walker stops to watch.', 'The burger queue is longer than the one for the toilets.', 'Plenty of effort. Not much football.', 'Someone in the crowd has a trumpet. Nobody has asked them to stop.', 'The ball goes over the fence and takes an age to come back.', 'The linesman is getting an earful.', 'A nice spell of passing, then a throw-in.', 'Your captain is pointing at things.', 'The keeper claims it and takes his time.', 'Both benches are up and shouting about the same throw-in.'],
-  up: ['The home end is bouncing.', 'You are managing this well.', 'They look out of ideas.'], down: ['It has gone quiet in your end.', 'They are happy to slow it down now.', 'You need something here.'],
-  late: ['Legs are heavy all over the pitch.', 'Fans are checking their watches.'], tired: ['Your lot are blowing hard.', 'Your midfield has stopped running back.'], rain: ['The rain is coming sideways.'], snow: ['They have switched to the orange ball.'],
+  any: ['A dog walker stops to watch.', 'The burger queue is longer than the one for the toilets.', 'Plenty of effort. Not much football.', 'Someone in the crowd has a trumpet. Nobody has asked them to stop.', 'The ball goes over the fence and takes an age to come back.', 'The linesman is getting an earful.', 'A nice spell of passing, then a throw-in.', 'Your captain is pointing at things.', 'The keeper claims it and takes his time.', 'Both benches are up and shouting about the same throw-in.', 'A paper plane lands in the centre circle.', 'The physio jogs on, then jogs off again.', 'A back pass gets the loudest groan of the day.', 'Somebody has kicked the ball on to the clubhouse roof.', 'The referee stops to tie a lace.', 'Three corners in a row, and nothing to show for them.', 'A lovely turn in midfield. He looks as surprised as anyone.', 'Someone behind the goal has started a chant about pies.', 'Two players go for the same header and miss it.', 'A clean tackle, and a round of applause.', 'It is all in the middle third.', 'The ball boy is taking his time. Good lad.', 'Their manager has kicked a water bottle.', 'A long ball, a flick, a bounce, a goal kick.', 'The drummer has lost the beat.', 'A tactical discussion breaks out between two pensioners.'],
+  up: ['Your fans are singing.', 'The stewards are dancing.', 'Somebody has started the olés.', 'You are managing this well.', 'They look out of ideas.'], down: ['A few heads are dropping.', 'Your bench has gone very still.', 'Somebody shouts for a substitution.', 'They are happy to slow it down now.', 'You need something here.'],
+  late: ['Shirts are out, socks are down.', 'Nobody is leaving early.', 'Fans are checking their watches.'], tired: ['Your lot are blowing hard.', 'Your midfield has stopped running back.'], rain: ['The rain is coming sideways.', 'Umbrellas up all round the ground.', 'A sliding tackle that goes on for ten yards.'], snow: ['They have switched to the orange ball.', 'Someone has built a snowman by the corner flag.', 'You can see everyone\'s breath.'],
 };
-let hush = null, lastLine = 0;
+let hush = null, lastLine = 0, told = [];
 function chatter(m) {
   if (fast || (m.min !== 1 && m.min - lastLine < 9)) return;
   if (m.min !== 1 && Math.random() > .16) return;
   const legs = m.xi.reduce((t, x) => t + E.fitNow(S, x), 0) / m.xi.length;
   const pool = m.min === 1 ? COLOUR.start : [...COLOUR.any, ...(m.gf > m.ga ? COLOUR.up : m.ga > m.gf ? COLOUR.down : []), ...(m.min > 70 ? COLOUR.late : []), ...(legs < 45 ? [...COLOUR.tired, ...COLOUR.tired] : []), ...(COLOUR[view?.sky] || [])];
-  lastLine = m.min; $('#feed').insertAdjacentHTML('afterbegin', `<div class="ev quiet"><b>${m.min}'</b><span>${pool[Math.floor(Math.random() * pool.length)]}</span></div>`);
+  const left = pool.filter(x => !told.includes(x)), say = (left.length ? left : pool)[Math.floor(Math.random() * (left.length || pool.length))]; told = [...told, say].slice(-24);
+  lastLine = m.min; $('#feed').insertAdjacentHTML('afterbegin', `<div class="ev quiet"><b>${m.min}'</b><span>${say}</span></div>`);
 }
 function step() {
   const m = S?.live; if (!m) return;
@@ -374,7 +376,7 @@ function step() {
   matchTimer = setTimeout(step, ev.some(e => e.goal) ? (fast ? 350 : 1300) : fast ? 45 : 210);
 }
 function ask() {
-  const q = E.momentText(S); if (q.talk) play.whistle(); else { view?.danger(q.side); play.ooh(); }
+  const q = E.momentText(S); if (q.talk) play.whistle(); else if (q.plan) play.tap(); else { view?.danger(q.side); play.ooh(); }
   $('#ctl').innerHTML = `<div class="moment ${q.side ? 'def' : ''}"><p>${esc(q.text)}</p><div class="picks">${q.opts.map((o, i) => `<button class="btn" data-act="choose" data-v="${i}">${o}</button>`).join('')}</div></div>`;
 }
 const ctl = () => `${approachSeg()}<div class="two trio"><button class="btn plain" data-act="speed">${fast ? 'Slower' : 'Faster'}</button><button class="btn plain" data-act="subs" ${S.live?.subs ? '' : 'disabled'}>Subs, ${S.live?.subs || 0} left</button><button class="btn plain" data-act="skip">Skip</button></div>`;
@@ -396,7 +398,7 @@ function subsPanel() {
 function choose(v) {
   const m = S.live, e = E.resolveMoment(S, +v); if (!e) return;
   if (e.talk) {
-    $('#feed').insertAdjacentHTML('afterbegin', `<div class="ev"><b>HT</b><span>${e.text}</span></div>`); $('#ctl').innerHTML = ctl(); e.good ? play.coin() : play.groan(); persist();
+    $('#feed').insertAdjacentHTML('afterbegin', `<div class="ev"><b>${e.min ? `${e.min}'` : 'HT'}</b><span>${e.text}</span></div>`); $('#ctl').innerHTML = ctl(); e.good ? play.coin() : play.groan(); persist();
     clearTimeout(matchTimer); matchTimer = setTimeout(step, 900); return;
   }
   view?.release(); view?.event(e); e.goal ? (e.side ? play.groan() : play.goal()) : e.side ? play.ooh() : play.groan();
@@ -408,7 +410,7 @@ function fullTime() {
   hush?.(); hush = null;
   E.tick(S, Date.now());
   const r = E.finishMatch(S); if (!r) return;
-  view = null; persist(); render(); play.whistle(); badges();
+  app.classList.remove('hid'); view = null; persist(); render(); play.whistle(); badges();
   if (r.cup?.won) { party(); play.win(); }
   const M = r.money, rows = [];
   if (r.home) rows.push([`Tickets, ${r.gate.crowd.toLocaleString('en-GB')} fans`, money(M.tickets)], ['Bar on the day', money(M.bar)]);

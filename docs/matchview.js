@@ -38,17 +38,13 @@ export class MatchView {
     const { x: g, w, h } = this, top = 32, foot = 34, ph = h - top - foot, mid = w / 2;
     // Seen from the main stand: the far touchline is shorter than the near one.
     const M = (x, y) => [mid + (x - 0.5) * (w - 20) * (0.8 + 0.2 * y), top + y * ph];
-    const path = (pts, close) => { g.beginPath(); pts.forEach((p, i) => { const [a, b] = M(...p); i ? g.lineTo(a, b) : g.moveTo(a, b); }); if (close) g.closePath(); };
-    g.fillStyle = '#10261a'; g.fillRect(0, 0, w, h);
-    const hop = this.flash > 0 && !this.still ? Math.abs(Math.sin(t / 70)) * 3 : 0;
-    this.fans.forEach((r, i) => { const row = i % 4, col = (i - row) / 4; g.fillStyle = r < 0.5 ? this.mine.main : r < 0.7 ? this.mine.trim : r < 0.85 ? '#d9d3c3' : '#55606b'; g.beginPath(); g.arc(col * 5 + (row % 2) * 2.5, 4 + row * 6 - (r > 0.3 ? hop : 0), 2.3, 0, 7); g.fill(); });
-    g.fillStyle = '#e9ecec'; g.fillRect(0, top - 6, w, 3);
-    g.fillStyle = '#357f38'; g.beginPath(); g.moveTo(0, top - 3); g.lineTo(w, top - 3); g.lineTo(w, h - foot + 8); g.lineTo(0, h - foot + 8); g.fill();
-    for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#3f9340' : '#4aa349'; path([[i / 12, 0], [(i + 1) / 12, 0], [(i + 1) / 12, 1], [i / 12, 1]], true); g.fill(); }
-    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.5;
-    for (const l of [[[0, 0], [1, 0], [1, 1], [0, 1]], [[0.5, 0], [0.5, 1]], [[0, .2], [.15, .2], [.15, .8], [0, .8]], [[1, .2], [.85, .2], [.85, .8], [1, .8]]]) { path(l, l.length === 4 && l[0][0] === 0 && l[0][1] === 0); g.stroke(); }
-    path(Array.from({ length: 33 }, (_, i) => [.5 + .1 * Math.cos(i * Math.PI / 16), .5 + .17 * Math.sin(i * Math.PI / 16)]), true); g.stroke();
-    for (const side of [0, 1]) { const [a, b] = M(side, .42), [c, d] = M(side, .58), o = side ? 5 : -5; g.fillStyle = 'rgba(255,255,255,.35)'; g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(a, b); g.lineTo(a + o, b - 9); g.lineTo(c + o, d - 11); g.lineTo(c, d); g.closePath(); g.fill(); g.stroke(); }
+    // Grass, lines and goals never change, so they are drawn once and copied.
+    if (!this.back) {
+      const c = this.back = document.createElement('canvas'); c.width = this.c.width; c.height = this.c.height;
+      const b = c.getContext('2d'); b.scale(c.width / w, c.height / h); this.pitch(b, M, w, h, top, foot); this.crowd(b, 0);
+    }
+    g.drawImage(this.back, 0, 0, w, h);
+    if (this.flash > 0 && !this.still) { g.fillStyle = '#10261a'; g.fillRect(0, 0, w, top - 6); this.crowd(g, Math.abs(Math.sin(t / 70)) * 3); }
     const k = this.lock ? 0.16 : 0.07, bx = this.ball.x; this.ball.x += (this.aim.x - this.ball.x) * k; this.ball.y += (this.aim.y - this.ball.y) * k;
     const speed = Math.abs(this.ball.x - bx) * 100;
     for (const m of this.men) { const s = this.spot(m); m.vx = (s.x - m.x) * 0.05; m.x += m.vx; m.y += (s.y - m.y) * 0.05; }
@@ -75,6 +71,20 @@ export class MatchView {
       if (!this.still) { g.globalAlpha = Math.min(1, this.flash * 2); g.fillStyle = this.cheer ? this.mine.main : '#0c1f13'; g.fillRect(0, top + ph * .34, w, ph * .32); g.fillStyle = this.cheer ? this.mine.ink || '#fff' : '#fff'; g.font = `800 ${Math.round(ph * .27)}px "Barlow Condensed"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(this.cheer ? 'GOAL!' : 'THEY SCORE', mid, top + ph * .51); g.globalAlpha = 1; }
       this.flash -= 0.012;
     }
+  }
+  crowd(g, hop) {
+    this.fans.forEach((r, i) => { const row = i % 4, col = (i - row) / 4; g.fillStyle = r < 0.5 ? this.mine.main : r < 0.7 ? this.mine.trim : r < 0.85 ? '#d9d3c3' : '#55606b'; g.beginPath(); g.arc(col * 5 + (row % 2) * 2.5, 4 + row * 6 - (r > 0.3 ? hop : 0), 2.3, 0, 7); g.fill(); });
+  }
+  pitch(g, M, w, h, top, foot) {
+    const path = (pts, close) => { g.beginPath(); pts.forEach((p, i) => { const [a, b] = M(...p); i ? g.lineTo(a, b) : g.moveTo(a, b); }); if (close) g.closePath(); };
+    g.fillStyle = '#10261a'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#e9ecec'; g.fillRect(0, top - 6, w, 3);
+    g.fillStyle = '#357f38'; g.beginPath(); g.moveTo(0, top - 3); g.lineTo(w, top - 3); g.lineTo(w, h - foot + 8); g.lineTo(0, h - foot + 8); g.fill();
+    for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#3f9340' : '#4aa349'; path([[i / 12, 0], [(i + 1) / 12, 0], [(i + 1) / 12, 1], [i / 12, 1]], true); g.fill(); }
+    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.5;
+    for (const l of [[[0, 0], [1, 0], [1, 1], [0, 1]], [[0.5, 0], [0.5, 1]], [[0, .2], [.15, .2], [.15, .8], [0, .8]], [[1, .2], [.85, .2], [.85, .8], [1, .8]]]) { path(l, l.length === 4 && l[0][0] === 0 && l[0][1] === 0); g.stroke(); }
+    path(Array.from({ length: 33 }, (_, i) => [.5 + .1 * Math.cos(i * Math.PI / 16), .5 + .17 * Math.sin(i * Math.PI / 16)]), true); g.stroke();
+    for (const side of [0, 1]) { const [a, b] = M(side, .42), [c, d] = M(side, .58), o = side ? 5 : -5; g.fillStyle = 'rgba(255,255,255,.35)'; g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(a, b); g.lineTo(a + o, b - 9); g.lineTo(c + o, d - 11); g.lineTo(c, d); g.closePath(); g.fill(); g.stroke(); }
   }
   weather(g, w, top, ph, t) {
     if (this.night) { const l = g.createRadialGradient(w / 2, top + ph / 2, ph * .25, w / 2, top + ph / 2, w * .62); l.addColorStop(0, 'rgba(255,240,190,.08)'); l.addColorStop(1, 'rgba(5,14,40,.42)'); g.fillStyle = l; g.fillRect(0, 0, w, top + ph + 8); }

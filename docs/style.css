@@ -210,3 +210,4 @@ textarea { width: 100%; height: 96px; border: 1px solid #aab5ab; border-radius: 
 .nudge { animation: nudge 1.3s ease-in-out infinite; } @keyframes nudge { 50% { box-shadow: 0 0 0 5px rgba(245, 197, 66, .75); } }
 #cash, .fans b { display: inline-block; } #cash { display: block; transform-origin: right; }
 .kv b { white-space: nowrap; } .kv b.txt, .kv b.l { white-space: normal; } .tag.cap2 { background: var(--gold); color: #231c04; }
+#app.hid .scene, #app.hid .snow { display: none; } /* nothing under the match needs drawing */

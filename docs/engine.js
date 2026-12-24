@@ -277,7 +277,7 @@ export function kickOff(s) {
   const f = nextFixture(s);
   if (!f || s.live || s.seasonEnd) return null;
   const xi = pickXI(s), n = lineUp(s, f, xi), day = normal(0, DAY_SD);
-  s.live = { cup: !!f.cup, derby: !!f.derby, bonus: s.winBonus, moments: 0, moment: null, home: f.home, opp: f.opp.name, xi: xi.map(x => ({ id: x.p.id, pos: x.pos, on: 0 })), off: [], subs: D.SUBS, att: n.att, def: n.def,
+  s.live = { cup: !!f.cup, derby: !!f.derby, bonus: s.winBonus, sky: D.skyOf(s.round, s.season), moments: 0, moment: null, home: f.home, opp: f.opp.name, xi: xi.map(x => ({ id: x.p.id, pos: x.pos, on: 0 })), off: [], subs: D.SUBS, att: n.att, def: n.def,
     str: n.str + day, min: 0, gf: 0, ga: 0, shots: [0, 0], tire: 0, events: [], gate: f.home ? gate(s, f) : null };
   s.winBonus = false;
   return s.live;
@@ -316,11 +316,20 @@ export function playMinute(s) {
   if (!out.length && m.min > 4 && m.min < 90 && m.moments < 3) {
     const side = rng() < mine * 0.75 ? 0 : rng() < theirs * 0.5 ? 1 : -1;
     if (side >= 0) {
-      const i = pick(MOMENTS.map((x, j) => j).filter(j => MOMENTS[j].side === side));
-      m.moments++; m.moment = { i, who: side ? null : chooseScorer(s).id };
-    }
+      m.moments++; m.moment = { i: nextMoment(s, x => !x.kind && x.side === side), who: side ? null : chooseScorer(s).id };
+    } else if (!m.gambled && m.min >= 55 && rng() < (m.min >= 80 ? 0.05 : 0.008)) {
+      const i = nextMoment(s, x => x.kind === 'gamble'); if (i !== undefined) { m.gambled = true; m.moment = { i, who: null }; }
+    } else if (!m.planned && m.min > 10 && m.min < 75 && rng() < 0.009) { m.planned = true; m.moment = { i: nextMoment(s, x => x.kind === 'plan'), who: null }; }
   }
   return out;
+}
+/** Picks a moment that fits the match and has not come up lately. Ones tied to the score, weather or occasion come first. */
+function nextMoment(s, fits) {
+  const recent = s.lastMoments || [], all = MOMENTS.map((x, i) => i).filter(i => fits(MOMENTS[i]) && (!MOMENTS[i].when || MOMENTS[i].when(s.live)));
+  const fresh = all.filter(i => !recent.includes(i)), pool = fresh.length ? fresh : all, special = pool.filter(i => MOMENTS[i].when);
+  const i = pick(special.length && rng() < 0.4 ? special : pool);
+  if (i !== undefined) s.lastMoments = [...recent.filter(x => x !== i), i].slice(-26);
+  return i;
 }
 const halfScore = m => m.gf === m.ga ? `${m.gf}–${m.ga}` : m.gf > m.ga ? `${m.gf}–${m.ga} up` : `${m.ga}–${m.gf} down`;
 /* ---------- substitutions ---------- */
@@ -347,7 +356,7 @@ export function momentText(s) {
   const q = s.live?.moment; if (!q) return null;
   if (q.talk !== undefined) return { talk: true, side: 0, text: `Half time, ${halfScore(s.live)}. ${TALKS[q.talk].text}`, opts: TALKS[q.talk].opts };
   const M = MOMENTS[q.i], p = s.squad.find(x => x.id === q.who);
-  return { side: M.side, text: M.text.replace('{p}', p?.name || 'Your striker'), opts: M.opts };
+  return { side: M.side, text: M.text.replaceAll('{p}', p?.name || 'your striker').replaceAll('{o}', s.live.opp), opts: M.opts, plan: M.kind === 'plan' };
 }
 /** `choice` is an option index, or null when the match is being skipped and nobody is choosing. */
 export function resolveMoment(s, choice) {
@@ -358,6 +367,14 @@ export function resolveMoment(s, choice) {
     return { talk: true, good: right, text: right ? T.yes : T.no };
   }
   const M = MOMENTS[q.i], p = s.squad.find(x => x.id === q.who), good = choice === M.best;
+  if (M.kind === 'plan') { m.moment = null; const [a, d] = M.shift[choice] || [0, 0]; m.att += a; m.def += d; return { talk: true, min: m.min, good: true, text: M.said[choice] || '' }; }
+  if (M.kind === 'gamble') {
+    const [f, a] = M.odds[choice] || [0.08, 0.06], r = rng(), won = r < f, lost = !won && r < f + a, who = won ? chooseScorer(s) : null; m.moment = null;
+    if (won) { m.gf++; who.goals++; } if (lost) m.ga++;
+    if (won || !lost) m.shots[0]++; if (lost) m.shots[1]++;
+    const e = { min: m.min, side: lost ? 1 : 0, goal: won || lost, who: who?.name, v: int(0, 99), big: true, gamble: true };
+    m.events.push(e); return e;
+  }
   const chance = M.side ? (choice === null ? 0.3 : good ? 0.12 : 0.48) : (choice === null ? 0.36 : good ? 0.58 : 0.2) + (p?.trait === 'clinical' ? 0.08 : 0);
   const goal = rng() < chance;
   m.shots[M.side]++; m.moment = null;

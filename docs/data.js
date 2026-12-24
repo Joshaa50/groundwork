@@ -197,3 +197,7 @@ export const DEALS = {
   goals:  { name: 'Boomer Fireworks', text: 'Pays for every goal you score.', base: 0.6, match: (m, r, lift) => m.gf * 0.5 * lift },
   crowd:  { name: 'The Pie Company', text: 'Very little away from home. Doubles up when the ground is nearly full.', base: 0.4, match: (m, r, lift) => m.gate ? (m.gate.crowd >= m.gate.cap * 0.9 ? 2.4 : 1) * lift : 0 },
 };
+
+/** A season runs from summer to spring, so the view changes as the matches go by. */
+export const timeOfYear = round => round < 6 ? 'summer' : round < 11 ? 'autumn' : round < 17 ? 'winter' : 'spring';
+export const skyOf = (round, season) => timeOfYear(round) === 'winter' ? (round % 2 ? 'snow' : 'clear') : (round * 7 + season) % 5 < 2 ? 'rain' : 'clear';

@@ -130,3 +130,13 @@ test('the armband helps, milestones are noticed, and the big projects pay off', 
   const p = xi[5].p; p.total = 49; E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, null); } assert.ok(E.finishMatch(s).marks.some(k => k.name === p.name && k.n === 50));
   s.wallet = 1e9; assert.ok(!E.buyExtra(s, 'lab')); s.stats.topTier = 4; const lift = E.outlook(s).now[0]; assert.ok(E.buyExtra(s, 'lab')); assert.ok(E.outlook(s).now[0] > lift);
 });
+
+test('big moments keep their order, all work, and rarely repeat', () => {
+  assert.equal(MOMENTS[14].best, 1); assert.ok(MOMENTS.length >= 60); // saved matches point into the list by position
+  MOMENTS.forEach((M, i) => { for (const c of [0, 1, 2, null]) {
+    const s = club(); E.kickOff(s); s.live.min = 86; s.live.moment = { i, who: M.kind || M.side ? null : s.live.xi[9].id };
+    const t = E.momentText(s); assert.ok(!/[{}]/.test(t.text) && t.opts.length === 3); const e = E.resolveMoment(s, c); assert.ok(e && !s.live.moment); assert.ok(Number.isFinite(s.live.att + s.live.gf + s.live.ga));
+  } });
+  const s = club(), seen = []; for (let i = 0; i < 20; i++) { s.squad.forEach(p => { p.injured = 0; }); s.desk = null; E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) { if (s.live.moment.i !== undefined) seen.push(s.live.moment.i); E.resolveMoment(s, 0); } } E.finishMatch(s); }
+  const again = seen.filter((x, i) => seen.slice(Math.max(0, i - 6), i).includes(x)).length; assert.ok(again <= 2, `${again} repeats in ${seen.length}`);
+});

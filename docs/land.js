@@ -69,8 +69,6 @@ export function townLand(size) {
 
 /* ---------- the time of year ---------- */
 
-/** A season runs from summer to spring, so the view changes as the matches go by. */
-export const timeOfYear = round => round < 6 ? 'summer' : round < 11 ? 'autumn' : round < 17 ? 'winter' : 'spring';
 const GRASS = ['#6fa04c', '#76a852', '#7cb056', '#83ab5e', '#8ab265', '#a9b98a', '#7bb255', '#5f9a4a', '#7fb85a', '#c9b458', '#9b7c50'];
 const pairs = {
   autumn: [['#2f6b3a', '#a9521f'], ['#458a4b', '#d9862b'], ['#6fa04c', '#8a9a48'], ['#76a852', '#93a24e'], ['#7cb056', '#97a852'], ['#83ab5e', '#9aa356'], ['#8ab265', '#a2ab5e'], ['#c9b458', '#a68a4e'], ['#7bb255', '#98a656'], ['#5f9a4a', '#87974a'], ['#7fb85a', '#a0ad5c'], ['#a9b98a', '#b3ad82']],
