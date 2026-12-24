@@ -4,7 +4,9 @@ import * as D from '../docs/data.js';
 import { decide, MOMENTS, TALKS } from '../docs/events.js';
 
 const HOUR = 3600e3;
-export function career({ days = 60, checkins = [8, 12.5, 18, 21.5], matchesPer = 4 } = {}) {
+// Hours of the day each kind of player opens the game. Full recovery takes half an hour, so evening visits come close together.
+const PLAY = { light: [8, 20], regular: [8, 12.5, 18, 18.4, 21, 21.5], heavy: [7.5, 8, 10, 12, 12.4, 12.8, 15, 17, ...Array.from({ length: 16 }, (_, i) => 18 + i / 3)] };
+export function career({ days = 60, checkins = PLAY.regular, matchesPer = 4 } = {}) {
   let now = 0; const s = E.newGame({ name: 'Bot', colour: 'red', ground: 'x' }, 0), log = [], clock = [];
   for (let d = 0; d < days; d++) for (const h of checkins) {
     now = d * 24 * HOUR + h * HOUR; E.tick(s, now);
@@ -48,18 +50,18 @@ function chores(s, now) {
   for (const k of order) if (s.cash - E.upgradeCost(k, s.buildings[k]) > reserve) E.startUpgrade(s, k, now);
 }
 if (process.argv[1].endsWith('balance.js')) {
-  const mode = process.argv[2] || 'log', opt = mode === 'casual' ? { checkins: [8, 20], matchesPer: 3 } : {};
+  const mode = process.argv[2] || 'log', opt = { checkins: PLAY[mode] || PLAY.regular };
   if (mode === 'log') {
     const { log, s } = career({ days: 70 });
     console.log(log.map(l => `day ${String(l.day).padStart(2)} S${l.season} tier${l.tier + 1} pos ${String(l.pos).padStart(2)} move ${l.move} cash ${l.cash} wallet ${l.wallet} fans ${l.fans}/${l.cap} team ${l.team} lvls ${l.b} biz ${l.biz}`).join('\n'), '\n', s.home, s.car, Object.keys(s.extras).join(), 'cups', s.stats.cups, 'badges', Object.keys(s.badges).length, 'goals', s.goalsDone.length);
   } else if (mode === 'clock') {
     // What one match earns against what comes in while the squad gets over it.
-    const all = [[], [], [], [], []]; for (let i = 0; i < 6; i++) career({ days: 60 }).clock.forEach((c, t) => all[t].push(...c));
+    const all = [[], [], [], [], []]; for (let i = 0; i < 4; i++) career({ days: 50 }).clock.forEach((c, t) => all[t].push(...c));
     const mean = (a, i) => a.reduce((t, x) => t + x[i], 0) / a.length;
     all.forEach((a, t) => { const h = mean(a, 3); console.log(`${D.TIERS[t].name}: match ${mean(a, 0).toFixed(0)}, one match of recovery ${(h * 60).toFixed(0)} min, meanwhile club ${(mean(a, 1) * h).toFixed(0)} and own businesses ${(mean(a, 2) * h).toFixed(0)}`); });
   } else {
-    const N = 16, first = [[], [], [], [], []];
-    for (let i = 0; i < N; i++) { const { log } = career({ days: mode === 'casual' ? 170 : 90, ...opt }); first.forEach((a, t) => { const x = log.find(l => l.tier === t && (t === 4 ? l.pos === 1 : l.move === 1)); if (x) a.push(x.day); }); }
+    const N = 10, first = [[], [], [], [], []];
+    for (let i = 0; i < N; i++) { const { log } = career({ days: mode === 'light' ? 150 : 90, ...opt }); first.forEach((a, t) => { const x = log.find(l => l.tier === t && (t === 4 ? l.pos === 1 : l.move === 1)); if (x) a.push(x.day); }); }
     console.log(mode + '\n' + first.map((a, t) => { a.sort((x, y) => x - y); return `  ${t === 4 ? 'top title' : 'promotion from tier ' + (t + 1)}: median day ${a[a.length >> 1]}, range ${a[0]}-${a.at(-1)}, reached by ${a.length}/${N}`; }).join('\n'));
   }
 }
