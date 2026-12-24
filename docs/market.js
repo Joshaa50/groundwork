@@ -25,9 +25,15 @@ export function look(p) {
   return { ab: [lo, hi], pot, trait: p.know > 0, sure: p.know > 1 };
 }
 export const reckon = p => { const [a, b] = look(p).ab; return (a + b) / 2; };
+/** The player they would push out of your eleven, and whether they would: 'yes', 'maybe' or null. */
+export function compare(s, p) {
+  const xi = E.pickXI({ ...s, squad: s.squad.map(q => ({ ...q, fitness: 100, rest: false })) }).filter(x => x.pos === p.pos).map(x => x.p);
+  const them = xi.sort((a, b) => a.ability - b.ability)[0], [lo, hi] = look(p).ab;
+  return { them, better: !them || lo > them.ability ? 'yes' : (lo + hi) / 2 > them.ability ? 'maybe' : null };
+}
 const fog = (p, know) => Object.assign(p, { know, off: E.between(-0.85, 0.85) });
 /** Once they are yours there is nothing left to guess, and nothing left to haggle over. */
-function settle(p) { for (const k of ['price', 'min', 'patience', 'firm', 'club', 'know', 'off', 'wanted', 'watch', 'loan', 'said']) delete p[k]; return p; }
+function settle(p) { for (const k of ['price', 'min', 'patience', 'firm', 'club', 'know', 'off', 'wanted', 'watch', 'loan', 'said', 'free']) delete p[k]; return p; }
 
 export const team = s => D.SCOUTS[s.scouts];
 export const watching = s => s.market.filter(p => p.watch).length;
@@ -63,7 +69,13 @@ export function refreshMarket(s, deadline = false) {
     p.loan = true; p.club = clubName(s, 1); p.price = p.min = Math.max(20, tens(E.value(p) * D.LOAN_FEE * left)); p.patience = 0;
     return fog(p, 1);
   });
-  s.market = [...kept, ...sale, ...loans];
+  // Out of contract: cheap, but nobody has a good word or a bad one about them.
+  const free = [0, 1].map(() => {
+    const p = E.makePlayer(s, E.pick(['GK', 'DEF', 'DEF', 'MID', 'MID', 'FWD', 'FWD']), base + E.between(-6, 6), E.int(24, 33));
+    p.free = true; p.club = null; p.price = p.min = Math.max(20, tens(E.value(p) * D.FREE_FEE)); p.patience = 0;
+    return fog(p, 0);
+  });
+  s.market = [...kept, ...sale, ...free, ...loans];
 }
 export const borrowed = s => s.squad.filter(p => p.borrowed).length;
 export function buyBlock(s, p) {
@@ -77,19 +89,20 @@ const log = (s, d) => { s.deals.unshift({ season: s.season, ...d }); s.deals.len
 export function buy(s, id) {
   const p = s.market.find(x => x.id === id);
   if (!p || s.live || buyBlock(s, p)) return null;
-  const { price, club, loan } = p;
+  const { price, club, loan, free } = p;
   s.cash -= price; s.stats.signed++; s.stats.spent += price;
-  log(s, { in: true, loan: !!loan, name: p.name, pos: p.pos, club, fee: price });
+  log(s, { in: true, loan: !!loan, free: !!free, name: p.name, pos: p.pos, club, fee: price });
   s.market = s.market.filter(x => x !== p); s.squad.push(settle(p));
   if (loan) p.borrowed = club; else p.paid = price;
+  if (free) p.tied = s.season; // no signing for next to nothing and selling the same day
   return p;
 }
 /** What a promise of future money is worth to the seller. Nobody pays for a slice of a 30-year-old. */
-export const sellOnCounts = p => !p.loan && p.age < 27;
+export const sellOnCounts = p => !p.loan && !p.free && p.age < 27;
 /** Make an offer. They know their lowest price and you don't. Returns 'yes', 'no' or 'gone', and leaves what they said on the player. */
 export function bid(s, id, amount, sellOn = false) {
   const p = s.market.find(x => x.id === id);
-  if (!p || p.loan || s.live || p.patience < 1 || !(amount > 0) || buyBlock(s, { price: amount })) return null;
+  if (!p || p.loan || p.free || s.live || p.patience < 1 || !(amount > 0) || buyBlock(s, { price: amount })) return null;
   sellOn = sellOn && sellOnCounts(p);
   const close = amount * (sellOn ? D.SELL_ON_WORTH : 1) / p.min;
   if (close >= 1) {
@@ -112,6 +125,7 @@ export const canSpare = s => s.squad.filter(p => !p.away).length > D.SQUAD_MIN;
 export function sellBlock(s, p) {
   if (p.borrowed) return `On loan from ${p.borrowed}`;
   if (p.away) return `On loan at ${p.away.club}`;
+  if (p.tied === s.season) return 'Signed on a free, so they can only be sold from next season';
   return canSpare(s) ? null : `You need at least ${D.SQUAD_MIN} players`;
 }
 /** What reaches the bank after a promised share goes to the last club. */
@@ -133,12 +147,12 @@ export function sell(s, id) {
 }
 export function listPlayer(s, id) {
   const p = s.squad.find(x => x.id === id);
-  if (!p || p.borrowed || p.away) return false;
+  if (!p || p.borrowed || p.away || p.tied === s.season) return false;
   p.listed = !p.listed; return true;
 }
 function offerFor(s, p, lo, hi, asked) {
   const fee = tens(worth(p) * E.between(lo, hi));
-  return { id: s.nextId++, pid: p.id, club: clubName(s, E.int(0, 1)), fee, max: tens(fee * E.between(1.1, 1.3)), left: 3, asked, pushed: false };
+  return { id: s.nextId++, pid: p.id, club: clubName(s, E.int(0, 1)), fee, max: tens(fee * E.between(1.1, 1.3)), left: 5, asked, pushed: false };
 }
 const offerOf = (s, id) => { const o = s.offers.find(x => x.id === id), p = o && s.squad.find(x => x.id === o.pid); return p ? { o, p } : null; };
 export function acceptOffer(s, id) {
@@ -166,7 +180,7 @@ export function rejectOffer(s, id) {
 export function lendBlock(s, p) {
   if (p.age > 21) return 'Only players of 21 and under can go on loan';
   if (p.injured) return 'Injured';
-  return sellBlock(s, p);
+  return sellBlock(s, { ...p, tied: null });
 }
 export function lend(s, id) {
   const p = s.squad.find(x => x.id === id);
@@ -182,19 +196,19 @@ export function lend(s, id) {
 export function afterMatch(s, league) {
   const say = [], chance = v => E.between(0, 1) < v;
   for (const p of s.market) if (p.watch && p.know < 2 && ++p.know === 2) say.push(`Your scout has a full report on ${p.name}.`);
-  for (const p of s.market.filter(p => p.wanted && chance(0.2))) {
+  for (const p of s.market.filter(p => p.wanted && chance(0.13))) {
     s.market = s.market.filter(x => x !== p);
     const row = s.table.find(t => t.name === p.wanted); if (row) row.str = Math.min(95, row.str + 0.4);
     if (p.watch) say.push(`${p.name}, who you were watching, has signed for ${p.wanted}.`);
   }
   s.offers.forEach(o => o.left--);
   s.offers = s.offers.filter(o => o.left > 0 && s.squad.some(p => p.id === o.pid));
-  const open = p => !p.borrowed && !p.away && !s.offers.some(o => o.pid === p.id);
-  for (const p of s.squad.filter(p => p.listed && open(p))) if (s.offers.length < 5 && chance(s.deadline ? 0.8 : 0.45)) {
+  const open = p => !p.borrowed && !p.away && p.tied !== s.season && !s.offers.some(o => o.pid === p.id);
+  for (const p of s.squad.filter(p => p.listed && open(p))) if (s.offers.length < 5 && chance(s.deadline ? 0.8 : 0.3)) {
     const o = offerFor(s, p, 0.75, 1.12, true); s.offers.push(o); say.push(`${o.club} have bid ${gbp(o.fee)} for ${p.name}.`);
   }
   const stars = s.squad.filter(p => open(p) && !p.listed).sort((a, b) => b.ability - a.ability).slice(0, 6);
-  if (stars.length && s.offers.length < 5 && canSpare(s) && s.stats.played > 5 && chance(0.07)) {
+  if (stars.length && s.offers.length < 5 && canSpare(s) && s.stats.played > 5 && chance(0.045)) {
     const p = E.pick(stars), o = offerFor(s, p, 1.15, 1.6, false); s.offers.push(o); say.push(`${o.club} want ${p.name} and have bid ${gbp(o.fee)}.`);
   }
   for (const p of s.squad) if (p.away && --p.away.left <= 0) say.push(home(p));
@@ -216,7 +230,7 @@ export function endLoans(s) {
 
 /* ---------- scouting trips ---------- */
 
-export const tripCost = (s, k) => Math.max(30, tens(40 * Math.pow(1.125, D.TIERS[s.tier].market) * D.TRIPS[k].cost * 0.6));
+export const tripCost = (s, k) => Math.max(30, tens(40 * Math.pow(1.125, D.TIERS[s.tier].market) * D.TRIPS[k].cost * (s.tier ? 0.6 : 0.36)));
 export const tripTime = (s, k) => D.TRIPS[k].time * (1 - 0.07 * s.car);
 export function tripBlock(s, k) {
   if (s.trip) return 'Your scout is already away';

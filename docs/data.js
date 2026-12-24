@@ -3,11 +3,16 @@
 export const MAX_LEVEL = 10;
 export const SQUAD_MAX = 24;
 export const SQUAD_MIN = 14;
-export const MATCHES_PER_MARKET = 3;
-// One clock runs the game: the tills fill in the time it takes a spent squad to recover, so a single visit finds both ready.
-export const INCOME_CAP_HOURS = 6;       // takings pile up for this long, then wait to be collected
-export const FULL_RECOVERY_HOURS = 6;    // 0% to 100% fitness with no training ground
+export const MATCHES_PER_MARKET = 5;
+// Recovery is quick, so matches are many and each one is worth less. `node tests/balance.js clock` shows how the two compare.
+export const INCOME_CAP_HOURS = 4;       // takings pile up for this long, then wait to be collected
+export const FULL_RECOVERY_HOURS = 0.5;    // 0% to 100% fitness with no training ground
 export const MATCH_TIRE = 25;            // fitness one match takes out of a player
+export const MATCH_MONEY = 0.35;         // scales everything a match earns or costs
+export const GROWTH = 0.026;             // ability gained per match before age and coaching
+export const FAN_PACE = 0.45;            // how far a result moves the fan base
+export const DESK_CHANCE = 0.18;         // matches that leave something on your desk
+export const ACADEMY_EVERY = 18;         // matches between prospects, less one for each academy level
 export const TIRED_LOSS = 15;            // ability points missing from a player with nothing left
 export const SECOND_CREW_COST = 12000;
 
@@ -16,16 +21,16 @@ const MIN = 60e3, HOUR = 60 * MIN;
 export const BUILD_TIME = [0, 1 * MIN, 5 * MIN, 30 * MIN, 2 * HOUR, 5 * HOUR, 10 * HOUR, 18 * HOUR, 30 * HOUR, 36 * HOUR, 48 * HOUR];
 
 export const TIERS = [
-  { name: 'County League',     short: 'County',   ticket: 5,  sponsor: 110,  prize: 2500,  fanCap: 900,   strength: [22, 39], market: 26 },
-  { name: 'Regional Premier',  short: 'Regional', ticket: 8,  sponsor: 350,  prize: 9000, fanCap: 3200,  strength: [40, 58], market: 40 },
-  { name: 'National Division', short: 'National', ticket: 8,  sponsor: 1200, prize: 45000, fanCap: 11000, strength: [58, 74], market: 54 },
-  { name: 'Championship Division', short: 'Championship', ticket: 9.5, sponsor: 3200, prize: 160000, fanCap: 17000, strength: [74, 87], market: 67 },
-  { name: 'Elite League', short: 'Elite', ticket: 13, sponsor: 8000, prize: 600000, fanCap: 25000, strength: [85, 95], market: 78 },
+  { name: 'County League',     short: 'County',   ticket: 5,  sponsor: 110,  prize: 1500,  fanCap: 900,   strength: [22, 39], market: 26 },
+  { name: 'Regional Premier',  short: 'Regional', ticket: 6.5,  sponsor: 330,  prize: 5500, fanCap: 3200,  strength: [40, 58], market: 40 },
+  { name: 'National Division', short: 'National', ticket: 5.5, sponsor: 950, prize: 27000, fanCap: 11000, strength: [58, 74], market: 54 },
+  { name: 'Championship Division', short: 'Championship', ticket: 6.5, sponsor: 2200, prize: 95000, fanCap: 17000, strength: [74, 87], market: 67 },
+  { name: 'Elite League', short: 'Elite', ticket: 9, sponsor: 5500, prize: 350000, fanCap: 25000, strength: [85, 95], market: 78 },
 ];
 
 export const BUILDINGS = {
   clubhouse: { name: 'Clubhouse', base: 500, start: 1, blurb: 'The bar earns money while you are away. Everything else can only be built one level above it.',
-    hourly: [0, 50, 90, 165, 340, 800, 1900, 4000, 8000, 14500, 25000], spend: [0, 1, 1.4, 1.8, 2.3, 2.9, 3.6, 4.4, 5.4, 6.5, 8] },
+    hourly: [0, 50, 95, 190, 420, 1050, 2600, 5600, 11000, 19000, 32000], spend: [0, 1, 1.4, 1.8, 2.3, 2.9, 3.6, 4.4, 5.4, 6.5, 8] },
   terrace: { name: 'Terrace', base: 350, start: 1, blurb: 'Cheap standing room behind the goal. More space means more tickets sold.',
     capacity: [0, 180, 320, 550, 900, 1400, 2100, 3000, 4200, 6000, 8500] },
   stand: { name: 'Main Stand', base: 450, start: 0, blurb: 'Proper seats along the touchline. Seats cost fans a little more than standing.',
@@ -35,7 +40,7 @@ export const BUILDINGS = {
   training: { name: 'Training Ground', base: 400, start: 0, blurb: 'Players improve faster and recover fitness sooner.' },
   academy: { name: 'Academy', base: 650, start: 0, blurb: 'Brings through a young player every few matches. Higher levels find better ones.' },
   shop: { name: 'Club Shop', base: 550, start: 0, blurb: 'Sells scarves and shirts around the clock. Fills up like the bar does.',
-    hourly: [0, 40, 75, 145, 310, 760, 1800, 3900, 7800, 14000, 24000] },
+    hourly: [0, 40, 80, 170, 390, 1000, 2500, 5400, 10500, 18500, 31000] },
 };
 export const COST_GROWTH = 2.5;
 
@@ -85,7 +90,7 @@ export const BUSINESSES = {
   hotel:   { name: 'Hotel',         buy: 650000, hourly: 15000, perk: 5, link: 'sponsor money', blurb: 'Where sponsors stay, eat and sign things.' },
 };
 export const MANAGER_COST = 6;          // times the price of the business
-export const INVEST_LIMIT = [5000, 25000, 120000, 600000, 3000000]; // what the league lets you put in per season
+export const INVEST_LIMIT = [2500, 12000, 60000, 300000, 1500000]; // what the league lets you put in per season
 export const HOMES = [
   { name: 'Bedsit above the chippy', cost: 0 }, { name: 'Terraced house', cost: 5000 }, { name: 'Semi with a drive', cost: 45000 },
   { name: 'Farmhouse', cost: 320000 }, { name: 'Manor house', cost: 2500000 }, { name: 'Country estate', cost: 16000000 },
@@ -117,7 +122,7 @@ export const TRAITS = {
   prodigy:  { name: 'Hard worker', text: 'Improves half as fast again' },
 };
 export const TRIPS = {
-  park:   { name: 'Sunday league pitches', time: 30 * MIN, cost: 0.25, gem: 0.05, miss: 0.25, text: 'Cheap and quick. Often comes back with nothing.' },
+  park:   { name: 'Sunday league pitches', time: 30 * MIN, cost: 0.25, gem: 0.05, miss: 0.15, text: 'Cheap and quick. Just don\'t expect miracles.' },
   coast:  { name: 'Around the country', time: 4 * HOUR, cost: 0.9, gem: 0.1, miss: 0.1, text: 'A decent chance of someone who can play now.' },
   abroad: { name: 'Overseas', time: 12 * HOUR, cost: 2.4, gem: 0.24, miss: 0.05, text: 'Young talent, and the best chance of a gem.' },
 };
@@ -158,7 +163,7 @@ export const GOALS = [
 export const LEGEND_GAMES = 60;       // matches for the club that earn a place on the wall
 // Three of these come up each day. `count` only ever goes up, so progress is the change since the morning.
 export const JOBS = [
-  { text: 'Play three matches', of: 3, count: s => s.stats.played }, { text: 'Win a match', of: 1, count: s => s.stats.won },
+  { text: 'Play six matches', of: 6, count: s => s.stats.played }, { text: 'Win three matches', of: 3, count: s => s.stats.won },
   { text: 'Collect takings four times', of: 4, count: s => s.stats.collects }, { text: 'Start work on a building', of: 1, count: s => s.stats.works },
   { text: 'Send your scout out', of: 1, count: s => s.stats.trips }, { text: 'Buy or expand a business', of: 1, count: s => s.stats.grown },
 ];
@@ -210,8 +215,9 @@ export const PATIENCE = 3;             // offers a club will listen to
 export const SELL_ON = 0.2;            // share of a future sale promised to the club you bought from
 export const SELL_ON_WORTH = 1.12;     // how much better that promise makes your offer look
 export const QUICK_SALE = 0.65;        // share of their value you get for selling on the spot
+export const FREE_FEE = 0.3;           // signing-on fee for someone without a club, as a share of their value
 export const LOAN_FEE = 0.22, LOANS_MAX = 2;       // borrowing: share of their value for a full season
-export const LOAN_OUT = 8, LOAN_GROWTH = 1.25;     // lending: matches away, and growth against 1 for playing here
+export const LOAN_OUT = 12, LOAN_GROWTH = 1.25;     // lending: matches away, and growth against 1 for playing here
 export const DEADLINE_ROUND = 11, DEADLINE_CUT = 0.85;
 // `watch`: players followed at once. `finds`: names in a report. `eye`: chance of already knowing something about a player for sale.
 export const SCOUTS = [

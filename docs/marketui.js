@@ -16,7 +16,8 @@ export function marketUI(ui) {
   const tag = (t, c = '') => `<em class="tag ${c}">${t}</em>`;
   const traitTag = p => p.trait && E.look(p).trait ? tag(D.TRAITS[p.trait].name, p.trait === 'glass' ? 'no' : '') : '';
   const traitRow = p => !E.look(p).trait ? [['Character', 'Not known yet', 'txt']] : p.trait ? [[D.TRAITS[p.trait].name, D.TRAITS[p.trait].text, p.trait === 'glass' ? 'bad txt' : 'txt']] : [];
-  const best = pos => ui.S.squad.filter(q => q.pos === pos && !q.away).sort((a, b) => b.ability - a.ability)[0];
+  const upTag = p => ({ yes: tag('Upgrade', 'up'), maybe: tag('Possible upgrade', 'may') })[E.compare(ui.S, p).better] || '';
+  const against = p => { const { them } = E.compare(ui.S, p); return ['Would replace', them ? `${esc(them.name)}, ${Math.floor(them.ability)}` : 'Nobody']; };
   const potText = l => l.pot ? span(l.pot) : 'At or past their peak';
   const mine = v => ui.S.squad.find(p => p.id === +v), target = v => ui.S.market.find(p => p.id === +v);
   const wageOf = p => { const [a, b] = E.look(p).ab.map(x => E.wage({ ability: x })); return `${a === b ? money(a) : `${money(a)}–${b.toLocaleString('en-GB')}`} a match`; };
@@ -37,14 +38,16 @@ export function marketUI(ui) {
 
   function buyPart() {
     const S = ui.S, left = D.MATCHES_PER_MARKET - S.sinceMarket, show = S.market.filter(p => only === 'ANY' || p.pos === only);
-    const line = p => row(p, { act: 'target', right: `<span class="price ${p.price > S.cash ? 'bad' : ''}">${short(p.price)}</span>`, tags: (p.wanted ? tag('Rival interest', 'no') : '') + traitTag(p) });
+    const line = p => row(p, { act: 'target', right: `<span class="price ${p.price > S.cash ? 'bad' : ''}">${short(p.price)}</span>`, tags: upTag(p) + (p.wanted ? tag('Rival interest', 'no') : '') + traitTag(p) });
     const list = (ps, none) => `<div class="rows">${ps.sort(byPos).map(line).join('') || `<div class="row note">${none}</div>`}</div>`;
-    const watched = show.filter(p => p.watch), loans = show.filter(p => p.loan && !p.watch), sale = show.filter(p => !p.loan && !p.watch);
+    const watched = show.filter(p => p.watch), loans = show.filter(p => p.loan && !p.watch), free = show.filter(p => p.free && !p.watch), sale = show.filter(p => !p.loan && !p.free && !p.watch);
     return `${S.deadline ? '<div class="deadline"><b>Deadline day</b>Extra names and lower prices, until you play your next match.</div>' : ''}
       <div style="margin-top:12px">${filter(only, 'only')}</div>
       ${watched.length ? `<h2 class="sec">Players you are watching</h2>${list(watched)}` : ''}
       <h2 class="sec">For sale</h2>${list(sale, 'Nobody else for sale in this position.')}
       <p class="note" style="margin-top:8px">New names arrive ${S.deadline || left <= 1 ? 'after your next match' : `in ${left} matches`}. Players you watch stay on the list, unless another club signs them first.</p>
+      <h2 class="sec">Without a club</h2>${list(free, 'Nobody free in this position.')}
+      <p class="note" style="margin-top:8px">Cheap to sign, but a gamble. You can't sell them until next season.</p>
       <h2 class="sec">To borrow</h2>${list(loans, 'Nobody to borrow in this position.')}
       <p class="note" style="margin-top:8px">Better than you could buy, for one fee. They go back at the end of the season. You can have ${D.LOANS_MAX} at once.</p>
       ${S.deals.length ? '<button class="btn wide plain" data-act="deals" style="margin-top:14px">Past deals</button>' : ''}`;
@@ -55,7 +58,7 @@ export function marketUI(ui) {
     const top = S.report ? `<div class="rows"><button class="row" data-act="report"><span class="mid"><div class="nm">${D.TRIPS[S.report.k].name}</div><div class="sm">${S.report.players.length} players to choose from</div></span><span class="price good">Read</span></button></div>`
       : S.trip ? `<div class="rows"><div class="kv"><span>${D.TRIPS[S.trip.k].name}${S.trip.pos && S.trip.pos !== 'ANY' ? `, looking for a ${POSN[S.trip.pos].toLowerCase()}` : ''}</span><b>Back in <span data-end="${S.trip.end}">${dur(S.trip.end - Date.now())}</span></b></div></div>`
       : `<p class="note" style="margin-bottom:6px">Who should they look for?</p>${filter(S.brief, 'brief')}<div class="rows" style="margin-top:10px">${Object.entries(D.TRIPS).map(([k, x]) => { const why = E.tripBlock(S, k); return `<button class="row" data-act="trip" data-v="${k}" ${why ? 'disabled' : ''}><span class="mid"><div class="nm">${x.name}</div><div class="sm wrap">${x.text} ${dur(E.tripTime(S, k))}.</div></span><span class="price ${why ? 'bad' : ''}">${short(E.tripCost(S, k))}</span></button>`; }).join('')}</div>`;
-    const facts = x => [['Players you can watch', x.watch], ['Names in each report', x.finds], ['Head start on players for sale', x.eye ? `${Math.round(x.eye * 100)}% of them` : 'None']];
+    const facts = x => [['Players you can watch', x.watch], ['Names in each report', x.finds], ['Players for sale already scouted', x.eye ? `${Math.round(x.eye * 100)}%` : 'None']];
     return `<h2 class="sec" style="margin-top:18px">${S.report ? 'Your scout is back' : S.trip ? 'Your scout is away' : 'Send your scout out'}</h2>${top}
       <p class="note" style="margin-top:8px">You can sign one player from each report, with no fee.</p>
       <h2 class="sec">Your scouting team</h2>${kv([['Now', t.name], ...facts(t).map(([a, v], i) => [a, next && facts(next)[i][1] !== v ? `${v} → ${facts(next)[i][1]}` : v]), ...(next ? [['Chance of a gem', `${Math.round(20 * S.scouts)}% extra → ${20 * (S.scouts + 1)}% extra`]] : [['Chance of a gem', `${20 * S.scouts}% extra`]])])}
@@ -78,25 +81,25 @@ export function marketUI(ui) {
 
   const SAID = { near: 'That is very close. A little more and they will shake on it.', short: 'Not enough, but they are still talking.', far: 'They want a good deal more than that.', insult: 'They took that as an insult.' };
   function targetSheet(p, still) {
-    const S = ui.S, l = E.look(p), why = E.buyBlock(S, p), b = best(p.pos), rows = [['Ability', l.sure ? span(l.ab) : `${span(l.ab)}`], ['Your best in that position', b ? Math.floor(b.ability) : 'Nobody'], ['Could reach', potText(l)], ...traitRow(p), ['Wage', wageOf(p)], ...(l.sure && !p.loan ? [['They would take', `about ${money(p.min)}`, 'good']] : [])];
+    const S = ui.S, l = E.look(p), why = E.buyBlock(S, p), rows = [['Ability', span(l.ab)], against(p), ['Could reach', potText(l)], ...traitRow(p), ['Wage', wageOf(p)], ...(l.sure && !p.loan && !p.free ? [['They would take', `about ${money(p.min)}`, 'good']] : [])];
     const y = still ? ui.sheetTop() : 0, can = p.watch || E.watching(S) < E.team(S).watch;
-    const lo = Math.round(p.price * 0.6 / 10) * 10, most = Math.min(p.price, Math.floor(S.cash)), haggling = !p.loan && p.patience > 0 && most > lo && S.squad.length < D.SQUAD_MAX;
+    const lo = Math.round(p.price * 0.6 / 10) * 10, most = Math.min(p.price, Math.floor(S.cash)), haggling = !p.loan && !p.free && p.patience > 0 && most > lo && S.squad.length < D.SQUAD_MAX;
     if (offer?.id !== p.id) offer = { id: p.id, amount: Math.min(most, Math.round(p.price * 0.85 / 10) * 10), extra: false };
     offer.amount = Math.max(lo, Math.min(most, offer.amount));
-    sheet(`${idCard(p, `${POSN[p.pos]}, age ${p.age}. ${p.loan ? 'On offer from' : 'Plays for'} ${esc(p.club)}.`)}
+    sheet(`${idCard(p, `${POSN[p.pos]}, age ${p.age}. ${p.free ? 'Out of contract' : `${p.loan ? 'On offer from' : 'Plays for'} ${esc(p.club)}`}.<br>${upTag(p)}`)}
       ${p.wanted ? `<p class="note alert">${esc(p.wanted)} want this player too, and could sign them after any match.</p>` : ''}${kv(rows)}
       <div class="stack"><button class="btn wide plain" data-act="watch" data-v="${p.id}" ${can ? '' : 'disabled'}>${p.watch ? 'Stop watching' : 'Watch this player'}</button><p class="note">${p.watch ? (l.sure ? 'The full report is in.' : `Full report after ${matches(2 - p.know)}.`) + ' They stay on the list while you watch.' : can ? 'Keeps them on the list and sharpens the numbers after each match.' : `Your scouts can only watch ${E.team(S).watch} at once.`}</p></div>
       ${haggling ? `<h3 class="mini-h">Make an offer</h3>${p.said ? `<p class="note alert">${SAID[p.said]}${p.said === 'insult' ? '' : ` They now ask ${money(p.price)}.`}</p>` : ''}
         <div class="bid"><b class="num" id="bidv">${money(offer.amount)}</b><span>They listen to ${p.patience === 1 ? 'one more offer' : `${p.patience} more offers`}</span></div>
         <input class="slide" type="range" data-slide="bid" min="${lo}" max="${most}" step="10" value="${offer.amount}" aria-label="Your offer">
         ${E.sellOnCounts(p) ? `<button class="check" data-act="bidextra" data-v="${p.id}" aria-pressed="${offer.extra}"><i></i><span>Promise them 20% of any future sale<small>Makes your offer look ${Math.round((D.SELL_ON_WORTH - 1) * 100)}% bigger today.</small></span></button>` : ''}` : ''}
-      <div class="stack stick">${haggling ? `<button class="btn wide" data-act="bid" data-v="${p.id}">Make this offer</button>` : ''}<button class="btn wide ${haggling ? 'plain' : ''}" data-act="buy" data-v="${p.id}" ${why ? 'disabled' : ''}>${p.loan ? `Borrow until the season ends, ${money(p.price)}` : `Pay the full ${money(p.price)}`}</button>${why ? `<p class="note">${esc(why)}.</p>` : ''}</div>`, 'target');
+      <div class="stack stick">${haggling ? `<button class="btn wide" data-act="bid" data-v="${p.id}">Make this offer</button>` : ''}<button class="btn wide ${haggling ? 'plain' : ''}" data-act="buy" data-v="${p.id}" ${why ? 'disabled' : ''}>${p.loan ? `Borrow until the season ends, ${money(p.price)}` : p.free ? `Sign for ${money(p.price)}` : `Pay the full ${money(p.price)}`}</button>${why ? `<p class="note">${esc(why)}.</p>` : ''}</div>`, 'target');
     if (still) ui.hold(y);
   }
   function reportSheet() {
     const S = ui.S, r = S.report; if (!r) return;
     const full = S.squad.length >= D.SQUAD_MAX;
-    sheet(`<h2>Your scout is back</h2><p>Pick one to sign. There is no fee, but the others will go elsewhere.</p>${r.players.map(p => { const l = E.look(p), b = best(p.pos); return `<div class="find">${idCard(p, `${POSN[p.pos]}, age ${p.age}`)}${kv([['Ability', span(l.ab)], ['Your best in that position', b ? Math.floor(b.ability) : 'Nobody'], ['Could reach', potText(l)], ...traitRow(p), ['Wage', wageOf(p)]])}<button class="btn wide" data-act="takefind" data-v="${p.id}" ${full ? 'disabled' : ''}>Sign ${esc(p.name)}</button></div>`; }).join('')}
+    sheet(`<h2>Your scout is back</h2><p>Pick one to sign. There is no fee, but the others will go elsewhere.</p>${r.players.map(p => { const l = E.look(p); return `<div class="find">${idCard(p, `${POSN[p.pos]}, age ${p.age}<br>${upTag(p)}`)}${kv([['Ability', span(l.ab)], against(p), ['Could reach', potText(l)], ...traitRow(p), ['Wage', wageOf(p)]])}<button class="btn wide" data-act="takefind" data-v="${p.id}" ${full ? 'disabled' : ''}>Sign ${esc(p.name)}</button></div>`; }).join('')}
       <div class="stack">${full ? '<p class="note">Your squad is full. Sell someone and come back to this report.</p>' : ''}<button class="btn wide plain" data-act="dropreport">None of them</button></div>`, 'report');
   }
   function newsSheet(n) {
@@ -114,7 +117,7 @@ export function marketUI(ui) {
   }
   function dealsSheet() {
     const S = ui.S;
-    sheet(`<h2>Past deals</h2>${kv([['Spent on players', money(S.stats.spent)], ['Made from sales', money(S.stats.sold), 'good']])}<div class="rows" style="margin-top:12px">${S.deals.map(d => `<div class="kv"><span><b class="l">${esc(d.name)}, ${d.pos}</b>${d.in ? d.loan ? `Borrowed from ${esc(d.club)}` : d.club ? `Signed from ${esc(d.club)}` : 'Found by your scout' : d.club ? `Sold to ${esc(d.club)}` : 'Sold on the spot'}, season ${d.season}${!d.in && d.paid !== null && d.fee > d.paid ? `. Profit ${money(d.fee - d.paid)}` : ''}</span><b class="${d.in ? '' : 'good'}">${d.fee ? money(d.fee) : 'Free'}</b></div>`).join('')}</div>`);
+    sheet(`<h2>Past deals</h2><p>The last 30, newest first.</p>${kv([['Spent on players', money(S.stats.spent)], ['Made from sales', money(S.stats.sold), 'good']])}<div class="rows" style="margin-top:12px">${S.deals.map(d => `<div class="kv"><span><b class="l">${esc(d.name)}, ${d.pos}</b>${d.in ? d.loan ? `Borrowed from ${esc(d.club)}` : d.club ? `Signed from ${esc(d.club)}` : d.free ? 'Signed without a club' : 'Found by your scout' : d.club ? `Sold to ${esc(d.club)}` : 'Sold on the spot'}, season ${d.season}${!d.in && d.paid !== null && d.fee > d.paid ? `. Profit ${money(d.fee - d.paid)}` : ''}</span><b class="${d.in ? '' : 'good'}">${d.fee ? money(d.fee) : 'Free'}</b></div>`).join('')}</div>`);
   }
   /** The selling half of a squad player's sheet. */
   function sellButtons(p) {
@@ -123,7 +126,7 @@ export function marketUI(ui) {
     if (p.away) return `<p class="note">On loan at ${esc(p.away.club)}, back in ${matches(p.away.left)}. They pay the wages.</p>`;
     return `${o ? `<button class="btn wide" data-act="offer" data-v="${o.id}">${esc(o.club)} offer ${money(o.fee)}</button>` : ''}
       ${p.age <= 21 ? `<button class="btn wide plain" data-act="lend" data-v="${p.id}" ${no ? 'disabled' : ''}>Send on loan for ${matches(D.LOAN_OUT)}</button><p class="note">They improve faster than on your bench, and the other club pays the wages.</p>` : ''}
-      <button class="btn wide plain" data-act="list" data-v="${p.id}">${p.listed ? 'Take off the transfer list' : 'Put on the transfer list'}</button><p class="note">Worth about ${money(E.worth(p))}. Clubs bid after your matches.${p.owed ? ` ${esc(p.owed)} get 20% of any sale.` : ''}</p>
+      <button class="btn wide plain" data-act="list" data-v="${p.id}" ${p.tied === S.season ? 'disabled' : ''}>${p.listed ? 'Take off the transfer list' : 'Put on the transfer list'}</button><p class="note">Worth about ${money(E.worth(p))}. Clubs bid after your matches.${p.owed ? ` ${esc(p.owed)} get 20% of any sale.` : ''}</p>
       <button class="btn wide" data-act="sell" data-v="${p.id}" ${why ? 'disabled' : ''}>Sell now for ${money(E.keeps(p, E.salePrice(p)))}</button>${why ? `<p class="note">${esc(why)}.</p>` : ''}`;
   }
 

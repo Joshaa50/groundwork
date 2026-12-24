@@ -198,7 +198,7 @@ function squad() {
 }
 function squadLegs() {
   const o = E.outlook(S); if (!o) return '';
-  return `<p class="note" style="margin-top:12px">${o.fit >= 98 ? 'Everyone is fresh.' : `The team is fully fresh in ${readyIn(o.wait)}. Fitness comes back at about ${Math.round(E.recoveryPerHour(S))}% an hour, and a match costs about ${Math.round(o.cost)}%.`} Win chance in the next match: ${pct(o.now[0])}${o.lost >= .01 ? `, or ${pct(o.fresh[0])} when fresh` : ''}.</p>`;
+  return `<p class="note" style="margin-top:12px">${o.fit >= 98 ? 'Everyone is fresh.' : `The team is fully fresh in ${readyIn(o.wait)}. A match takes about ${Math.round(o.cost)}% out of them, and ${readyIn(o.cost / E.recoveryPerHour(S) * 3600e3)} puts it back.`} Win chance in the next match: ${pct(o.now[0])}${o.lost >= .01 ? `, or ${pct(o.fresh[0])} when fresh` : ''}.</p>`;
 }
 function league() {
   const T = E.standings(S), top = S.tier < D.TIERS.length - 1, drop = S.tier > 0;
@@ -222,12 +222,12 @@ const kv = rows => `<div class="rows">${rows.map(([a, b, c = '']) => `<div class
 function effects(k, L) {
   const B = D.BUILDINGS[k], n = v => v.toLocaleString('en-GB');
   return {
-    clubhouse: () => [['Bar takings', `${money(B.hourly[L])} an hour`], ['Matchday spend per fan', `£${B.spend[L].toFixed(2)}`], ['Other buildings up to', `level ${Math.min(D.MAX_LEVEL, L + 1)}`]],
+    clubhouse: () => [['Bar takings', `${money(B.hourly[L])} an hour`], ['Matchday spend per fan', `£${(B.spend[L] * D.MATCH_MONEY).toFixed(2)}`], ['Other buildings up to', `level ${Math.min(D.MAX_LEVEL, L + 1)}`]],
     shop: () => [['Shop takings', `${money(B.hourly[L])} an hour`]],
     terrace: () => [['Standing room', n(B.capacity[L])]], stand: () => [['Seats', n(B.capacity[L])]],
     pitch: () => [['Extra strength at home', `+${B.home[L]}`], ['Fitness saved per home match', `${B.home[L]}%`]],
-    training: () => [['Player improvement', `+${L * 30}%`], ['Fitness recovery', `${Math.round(100 / D.FULL_RECOVERY_HOURS * (1 + .06 * L))}% an hour`]],
-    academy: () => [['New prospect', L ? `every ${9 - Math.floor(L / 2)} matches` : 'none'], ['Typical ability', L ? `about ${14 + 4 * L}` : 'none'], ['Typical potential', L ? `about ${34 + 5 * L}` : 'none']],
+    training: () => [['Player improvement', `+${L * 30}%`], ['Exhausted to fresh', `${Math.round(D.FULL_RECOVERY_HOURS * 60 / (1 + .06 * L))} min`]],
+    academy: () => [['New prospect', L ? `every ${D.ACADEMY_EVERY - L} matches` : 'none'], ['Typical ability', L ? `about ${14 + 4 * L}` : 'none'], ['Typical potential', L ? `about ${34 + 5 * L}` : 'none']],
   }[k]();
 }
 function buildingSheet(k) {
@@ -258,7 +258,7 @@ function youthSheet(p) {
 
 const pct = v => v < 0.01 ? 'under 1%' : Math.round(v * 100) + '%';
 const legsWord = f => f >= 90 ? 'Fresh' : f >= 75 ? 'Ready' : f >= 55 ? 'Tiring' : f >= 35 ? 'Tired' : 'Shattered';
-const readyIn = ms => dur(Math.max(1, Math.ceil(ms / 60e3)) * 60e3);
+const readyIn = ms => ms < 60e3 ? 'under a minute' : dur(Math.ceil(ms / 60e3) * 60e3);
 /** The strip above the match button. */
 function legsBar() {
   const o = E.outlook(S); if (!o) return '';
@@ -421,7 +421,7 @@ function almost() {
   return `<h3 class="mini-h">What's next</h3><div class="rows">${list.map(x => `<div class="kv near"><span>${say[x.kind](x)}<div class="prog"><i style="width:${Math.round(x.at * 100)}%"></i></div></span></div>`).join('')}</div>`;
 }
 function dealSheet() {
-  sheet(`<h2>Pick a shirt sponsor</h2><p>One deal for the whole of season ${S.season}. A normal cheque in this division is ${money(D.TIERS[S.tier].sponsor * E.sponsorLift(S))} a match.</p><div class="rows">${Object.entries(D.DEALS).map(([k, d]) => `<button class="row" data-act="deal" data-v="${k}"><span class="mid"><div class="nm">${d.name}</div><div class="sm wrap">${d.text}</div></span><span class="price">Sign</span></button>`).join('')}</div>`, 'forced');
+  sheet(`<h2>Pick a shirt sponsor</h2><p>One deal for the whole of season ${S.season}. A normal cheque in this division is ${money(E.cheque(S) * E.sponsorLift(S))} a match.</p><div class="rows">${Object.entries(D.DEALS).map(([k, d]) => `<button class="row" data-act="deal" data-v="${k}"><span class="mid"><div class="nm">${d.name}</div><div class="sm wrap">${d.text}</div></span><span class="price">Sign</span></button>`).join('')}</div>`, 'forced');
 }
 function review() {
   const e = S.seasonEnd, T = D.TIERS[e.tier].name;
@@ -535,8 +535,8 @@ document.addEventListener('click', e => {
 
 /* ---------- clock ---------- */
 
-let shown = '', lastOdds = 0;
-const stamp = () => [Math.floor(S.cash), isNight(), Math.floor(Date.now() / 6e4), ...Object.keys(D.BUSINESSES).map(k => S.staff[k] ? Math.floor(Date.now() / 6e4) : bizReady(k) ? Math.floor(S.bizTill[k] / Math.max(1, E.bizHourly(S, k) / 20)) : -1), ...['clubhouse', 'shop'].map(k => tillReady(k) ? Math.floor(S.till[k] / Math.max(1, E.tillCap(S, k) / 200)) : -1)].join();
+let shown = '', lastOdds = 0, lastLegs = 0;
+const stamp = () => [Math.floor(S.cash), isNight(),  ...Object.keys(D.BUSINESSES).map(k => S.staff[k] ? Math.floor(Date.now() / 6e4) : bizReady(k) ? Math.floor(S.bizTill[k] / Math.max(1, E.bizHourly(S, k) / 20)) : -1), ...['clubhouse', 'shop'].map(k => tillReady(k) ? Math.floor(S.till[k] / Math.max(1, E.tillCap(S, k) / 200)) : -1)].join();
 function beat() {
   if (!S) return;
   const all = E.tick(S, Date.now()), done = all.filter(k => k !== 'trip');
@@ -547,7 +547,9 @@ function beat() {
     if (openSheet?.startsWith('building:') && done.includes(openSheet.slice(9))) buildingSheet(openSheet.slice(9));
   }
   document.querySelectorAll('[data-end]').forEach(el => { el.textContent = dur(+el.dataset.end - Date.now()); });
-  if (openSheet === 'prematch' && Date.now() - lastOdds > 6e4) again();
+  // Recovery is quick enough to watch, so the figures move while you look at them.
+  if (openSheet === 'prematch' && Date.now() - lastOdds > 8e3) again();
+  if (!openSheet && tab === 'ground' && $('.legs') && Date.now() - lastLegs > 3e3) { lastLegs = Date.now(); $('.legs').outerHTML = legsBar(); }
   if ((tab === 'ground' || tab === 'town') && openSheet !== 'match' && stamp() !== shown) { shown = stamp(); render(); }
 }
 setInterval(beat, 1000);

@@ -76,7 +76,7 @@ test('a scouting trip comes home while the app is closed', () => {
 test('three jobs a day, paid once, with new ones the next morning', () => {
   const s = club(), d0 = new Date(2026, 5, 1, 9).getTime(), d = E.today(s, d0);
   assert.equal(d.jobs.length, 3); assert.equal(E.claimDay(s, d0), 0);
-  for (const k of ['played', 'won', 'collects', 'works', 'trips', 'grown']) s.stats[k] += 5;
+  for (const k of ['played', 'won', 'collects', 'works', 'trips', 'grown']) s.stats[k] += 9;
   const had = s.wallet; assert.ok(E.claimDay(s, d0) > 0); assert.ok(s.wallet > had); assert.equal(E.claimDay(s, d0), 0);
   assert.ok(!E.today(s, d0 + 864e5).done);
 });

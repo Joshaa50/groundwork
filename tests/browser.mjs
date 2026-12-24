@@ -43,10 +43,10 @@ Object.assign(rich, { tier: 0, cash: 9000, fans: 420, goal: 7, buildings: { club
 for (let i = 0; i < 45 && !(await read()).seasonEnd; i++) { await go(); await skip(); await clear(); }
 ok((await read()).seasonEnd, 'a whole season can be played through the screens'); await act('review'); await p.waitForTimeout(300); await shot('14-review'); await act('newseason'); await p.waitForTimeout(100); await shot('16-deal'); await act('deal', 'winner'); await clear(); ok((await read()).season === 2, 'next season starts');
 // Transfers: watch, haggle, list, lend, read a scout report, take an offer.
-{ const m = await read(); m.cash = 60000; m.scouts = 1; m.desk = null; m.sinceMarket = 0; const [x, y] = m.market.filter(p => !p.loan); x.wanted = 'Pottersby Town'; delete y.wanted; y.know = 0;
+{ const m = await read(); m.cash = 60000; m.scouts = 1; m.desk = null; m.sinceMarket = 0; const [x, y] = m.market.filter(p => !p.loan && !p.free); x.wanted = 'Pottersby Town'; delete y.wanted; y.know = 0;
   const kid = m.squad.find(p => !p.borrowed); Object.assign(kid, { age: 18, injured: 0 }); while (m.squad.length < 18) m.squad.push({ ...m.squad[5], id: m.nextId++, borrowed: undefined });
   m.offers = [{ id: m.nextId++, pid: m.squad[3].id, club: 'Ravensea', fee: 1800, max: 2200, left: 3, asked: false, pushed: false }];
-  m.report = { k: 'abroad', players: m.market.filter(p => !p.loan).slice(3, 6).map((p, i) => ({ ...p, id: m.nextId++, price: undefined, club: undefined, know: 1, age: 18, gem: i === 0 })) };
+  m.report = { k: 'abroad', players: m.market.filter(p => !p.loan && !p.free).slice(3, 6).map((p, i) => ({ ...p, id: m.nextId++, price: undefined, club: undefined, know: 1, age: 18, gem: i === 0 })) };
   await seeded(JSON.stringify(m)); await clear(); await act('tab', 'transfers'); await p.waitForTimeout(250); await shot('40-buy'); await act('target', y.id); await p.waitForTimeout(300); await shot('41-target');
   await act('watch', y.id); ok((await read()).market.find(p => p.id === y.id).watch, 'a player can be watched'); const lo = +await p.locator('.slide').getAttribute('min');
   await p.locator('.slide').evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, lo + 10); await act('bid', y.id); await p.waitForTimeout(300); await shot('42-low-offer'); if (await p.locator('.sheet').count()) await act('close');

@@ -32,7 +32,7 @@ export const value = p => {
   const t = p.trait === 'glass' ? 0.8 : p.trait ? 1.15 : 1;
   return Math.round(40 * Math.pow(1.125, p.ability) * youth * t / 10) * 10;
 };
-export const wage = p => Math.round(3.6 * Math.pow(1.085, p.ability));
+export const wage = p => Math.max(1, Math.round(3.6 * D.MATCH_MONEY * Math.pow(1.085, p.ability)));
 export const wageBill = s => s.squad.reduce((t, p) => t + (p.away ? 0 : wage(p)), 0);
 /** What the scouts reckon, not the truth: a six-point window around a slightly wrong guess. */
 export function scouted(p) {
@@ -137,7 +137,7 @@ function drawCup(s) {
 export const capacity = s => D.BUILDINGS.terrace.capacity[s.buildings.terrace] + D.BUILDINGS.stand.capacity[s.buildings.stand];
 export const upgradeCost = (k, level) => Math.round(D.BUILDINGS[k].base * Math.pow(D.COST_GROWTH, level) / (D.BUILDINGS[k].start ? D.COST_GROWTH : 1) / 10) * 10;
 /** Running costs per match. Small at first, a real bill for a big ground. */
-export const upkeep = s => Math.round(Object.keys(D.BUILDINGS).reduce((t, k) => t + (s.buildings[k] ? D.BUILDINGS[k].base * 0.004 * Math.pow(2.1, s.buildings[k]) : 0), 0));
+export const upkeep = s => Math.round(Object.keys(D.BUILDINGS).reduce((t, k) => t + (s.buildings[k] ? D.BUILDINGS[k].base * 0.004 * D.MATCH_MONEY * Math.pow(2.1, s.buildings[k]) : 0), 0));
 export const hourly = (s, k) => D.BUILDINGS[k].hourly[s.buildings[k]] * (k === 'clubhouse' ? 1 + perk(s, 'brewery') : 1);
 export const tillCap = (s, k) => hourly(s, k) * D.INCOME_CAP_HOURS;
 export const recoveryPerHour = s => 100 / D.FULL_RECOVERY_HOURS * (1 + 0.06 * s.buildings.training + perk(s, 'gym'));
@@ -291,7 +291,7 @@ function gate(s, f) {
   const pull = 1 + perk(s, 'taxi') + heroes + (s.extras.gates ? 0.04 : 0) + (s.extras.station ? 0.12 : 0) + (f.derby ? 0.2 : 0) + (f.cup ? 0.15 : 0);
   const want = Math.round(s.fans * (0.92 + form) * pull * between(0.88, 1.1)), cap = capacity(s), crowd = Math.min(want, cap);
   const seats = Math.min(crowd, D.BUILDINGS.stand.capacity[s.buildings.stand]), t = D.TIERS[s.tier];
-  return { crowd, cap, away: want - crowd, tickets: Math.round(crowd * t.ticket + seats * t.ticket * 0.3), bar: Math.round(crowd * D.BUILDINGS.clubhouse.spend[s.buildings.clubhouse] * (1 + perk(s, 'van') + (s.extras.board ? 0.1 : 0))) };
+  return { crowd, cap, away: want - crowd, tickets: Math.round((crowd * t.ticket + seats * t.ticket * 0.3) * D.MATCH_MONEY), bar: Math.round(crowd * D.MATCH_MONEY * D.BUILDINGS.clubhouse.spend[s.buildings.clubhouse] * (1 + perk(s, 'van') + (s.extras.board ? 0.1 : 0))) };
 }
 const scorerWeight = { GK: 0.02, DEF: 0.6, MID: 1.6, FWD: 4 };
 function chooseScorer(s) {
@@ -390,7 +390,7 @@ export function resolveMoment(s, choice) {
 export function finishMatch(s) {
   const m = s.live;
   if (!m || m.min < 90) return null;
-  const T = D.TIERS[s.tier];
+  const T = { ...D.TIERS[s.tier], sponsor: cheque(s) };
   const was = position(s), played = [];
   let res = m.gf > m.ga ? 'W' : m.gf < m.ga ? 'L' : 'D', cup = null;
   if (m.cup) {
@@ -416,7 +416,7 @@ export function finishMatch(s) {
   const room = clamp(1 - s.fans / T.fanCap, 0, 1), before = s.fans;
   const swing = (m.derby || m.cup ? 1.6 : 1) * (res === 'W' ? 0.055 * room * (1 + (s.extras.mascot ? 0.1 : 0) + (s.extras.fireworks ? 0.1 : 0)) : res === 'D' ? 0.012 * room : -0.013);
   s.morale = clamp(s.morale + (res === 'W' ? 5 : res === 'D' ? 0 : -5) * (m.derby ? 2 : 1) + (52 - s.morale) * 0.06, 0, 100);
-  s.fans = Math.max(80, Math.round(s.fans * (1 + swing) + (res === 'W' && room ? 1 : 0)));
+  s.fans = Math.max(80, Math.round(s.fans * (1 + swing * D.FAN_PACE) + (res === 'W' && room ? 1 : 0)));
   // Players
   const marks = [], improved = [], hurt = [], share = new Map([...(m.off || []), ...m.xi.map(x => ({ id: x.id, min: 90 - (x.on || 0) }))].map(x => [x.id, x.min / 90]));
   const best = manOfTheMatch(s, m), around = m.cup ? [] : played.sort((a, b) => b.say - a.say).slice(0, 3);
@@ -424,7 +424,7 @@ export function finishMatch(s) {
   for (const p of s.squad) {
     const on = share.has(p.id), old = Math.floor(p.ability);
     const ageF = p.age <= 18 ? 1.8 : p.age <= 21 ? 1.5 : p.age <= 24 ? 1.1 : p.age <= 28 ? 0.6 : 0.15, hard = p.trait === 'prodigy' ? 1.5 : 1;
-    if (p.ability < p.potential) p.ability = Math.min(p.potential, p.ability + 0.045 * (1 + 0.3 * s.buildings.training) * ageF * hard * (p.id === s.focus ? 1.6 : 1) * (on ? 1 : p.away ? D.LOAN_GROWTH : 0.35) * between(0.6, 1.4));
+    if (p.ability < p.potential) p.ability = Math.min(p.potential, p.ability + D.GROWTH * (1 + 0.3 * s.buildings.training) * ageF * hard * (p.id === s.focus ? 1.6 : 1) * (on ? 1 : p.away ? D.LOAN_GROWTH : 0.35) * between(0.6, 1.4));
     if (Math.floor(p.ability) > old) improved.push(p.name);
     if (!on) continue;
     p.apps++; p.total = (p.total || 0) + 1;
@@ -438,7 +438,7 @@ export function finishMatch(s) {
   s.morale = clamp(s.morale + marks.length * 4, 0, 100);
   // Academy and market
   let youth = null;
-  if (s.buildings.academy && ++s.youthClock >= 9 - Math.floor(s.buildings.academy / 2)) {
+  if (s.buildings.academy && ++s.youthClock >= D.ACADEMY_EVERY - s.buildings.academy) {
     s.youthClock = 0;
     const L = s.buildings.academy;
     if (s.youth.length < 5) {
@@ -458,7 +458,7 @@ export function finishMatch(s) {
   s.live = null;
   const moves = afterMatch(s, !m.cup);
   if (s.round >= s.fixtures.length) endSeason(s);
-  else if (rng() < 0.4) s.desk = rollEvent(s, rng);
+  else if (rng() < D.DESK_CHANCE) s.desk = rollEvent(s, rng);
   return { res, gf: m.gf, ga: m.ga, opp: m.opp, home: m.home, gate: m.gate, money, fans: s.fans - before, improved, hurt, youth: youth?.name, events: m.events, cup, derby: m.derby, best, around, was, marks, moves };
 }
 /** Goals count most, then a good day at the back when nothing got past. */
@@ -552,6 +552,8 @@ export function moveOn(s, club, now) {
   n.stats.titles = titles; n.stats.cups = s.stats.cups; n.stats.gems = s.stats.gems;
   return n;
 }
+/** What a normal sponsor pays per match in this division. */
+export const cheque = s => Math.round(D.TIERS[s.tier].sponsor * D.MATCH_MONEY);
 export const bonusCost = s => Math.round(wageBill(s) * 0.6 / 10) * 10;
 export const bizHourly = (s, k, L = s.biz[k]) => L ? D.BUSINESSES[k].hourly * Math.pow(D.BIZ_INCOME_GROWTH, L - 1) * (s.staff[k] ? 1.1 : 1) * (1 + 0.25 * (s.legacy || 0)) : 0;
 export const bizCost = (s, k) => { const v = D.BUSINESSES[k].buy * Math.pow(D.BIZ_COST_GROWTH, s.biz[k]); return Math.round(v / 10) * 10; };
