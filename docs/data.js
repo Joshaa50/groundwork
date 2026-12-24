@@ -4,8 +4,11 @@ export const MAX_LEVEL = 10;
 export const SQUAD_MAX = 24;
 export const SQUAD_MIN = 14;
 export const MATCHES_PER_MARKET = 3;
-export const INCOME_CAP_HOURS = 8;       // takings pile up for this long, then wait to be collected
-export const FULL_RECOVERY_HOURS = 4.5;  // 0% to 100% fitness with no training ground
+// One clock runs the game: the tills fill in the time it takes a spent squad to recover, so a single visit finds both ready.
+export const INCOME_CAP_HOURS = 6;       // takings pile up for this long, then wait to be collected
+export const FULL_RECOVERY_HOURS = 6;    // 0% to 100% fitness with no training ground
+export const MATCH_TIRE = 25;            // fitness one match takes out of a player
+export const TIRED_LOSS = 15;            // ability points missing from a player with nothing left
 export const SECOND_CREW_COST = 12000;
 
 const MIN = 60e3, HOUR = 60 * MIN;
@@ -15,14 +18,14 @@ export const BUILD_TIME = [0, 1 * MIN, 5 * MIN, 30 * MIN, 2 * HOUR, 5 * HOUR, 10
 export const TIERS = [
   { name: 'County League',     short: 'County',   ticket: 5,  sponsor: 110,  prize: 2500,  fanCap: 900,   strength: [22, 39], market: 26 },
   { name: 'Regional Premier',  short: 'Regional', ticket: 8,  sponsor: 350,  prize: 9000, fanCap: 3200,  strength: [40, 58], market: 40 },
-  { name: 'National Division', short: 'National', ticket: 9,  sponsor: 1200, prize: 45000, fanCap: 11000, strength: [57, 73], market: 54 },
-  { name: 'Championship Division', short: 'Championship', ticket: 11, sponsor: 3200, prize: 160000, fanCap: 17000, strength: [73, 86], market: 67 },
-  { name: 'Elite League', short: 'Elite', ticket: 15, sponsor: 8000, prize: 600000, fanCap: 25000, strength: [84, 95], market: 78 },
+  { name: 'National Division', short: 'National', ticket: 8,  sponsor: 1200, prize: 45000, fanCap: 11000, strength: [57, 73], market: 54 },
+  { name: 'Championship Division', short: 'Championship', ticket: 9.5, sponsor: 3200, prize: 160000, fanCap: 17000, strength: [73, 86], market: 67 },
+  { name: 'Elite League', short: 'Elite', ticket: 13, sponsor: 8000, prize: 600000, fanCap: 25000, strength: [84, 95], market: 78 },
 ];
 
 export const BUILDINGS = {
   clubhouse: { name: 'Clubhouse', base: 500, start: 1, blurb: 'The bar earns money while you are away. Everything else can only be built one level above it.',
-    hourly: [0, 60, 105, 185, 320, 560, 980, 1700, 3000, 5000, 8000], spend: [0, 1, 1.4, 1.8, 2.3, 2.9, 3.6, 4.4, 5.4, 6.5, 8] },
+    hourly: [0, 50, 90, 165, 340, 800, 1900, 4000, 8000, 14500, 25000], spend: [0, 1, 1.4, 1.8, 2.3, 2.9, 3.6, 4.4, 5.4, 6.5, 8] },
   terrace: { name: 'Terrace', base: 350, start: 1, blurb: 'Cheap standing room behind the goal. More space means more tickets sold.',
     capacity: [0, 180, 320, 550, 900, 1400, 2100, 3000, 4200, 6000, 8500] },
   stand: { name: 'Main Stand', base: 450, start: 0, blurb: 'Proper seats along the touchline. Seats cost fans a little more than standing.',
@@ -32,7 +35,7 @@ export const BUILDINGS = {
   training: { name: 'Training Ground', base: 400, start: 0, blurb: 'Players improve faster and recover fitness sooner.' },
   academy: { name: 'Academy', base: 650, start: 0, blurb: 'Brings through a young player every few matches. Higher levels find better ones.' },
   shop: { name: 'Club Shop', base: 550, start: 0, blurb: 'Sells scarves and shirts around the clock. Fills up like the bar does.',
-    hourly: [0, 45, 85, 160, 290, 520, 930, 1650, 2900, 4900, 8000] },
+    hourly: [0, 40, 75, 145, 310, 760, 1800, 3900, 7800, 14000, 24000] },
 };
 export const COST_GROWTH = 2.5;
 
@@ -71,14 +74,14 @@ export const LAST_NAMES = 'Abbott Adeyemi Ahmed Barlow Bell Boateng Briggs Carve
 
 export const START_WALLET = 400;
 export const BIZ_MAX = 10;
-export const BIZ_COST_GROWTH = 1.85, BIZ_INCOME_GROWTH = 1.42;
+export const BIZ_COST_GROWTH = 1.72, BIZ_INCOME_GROWTH = 1.34;
 // Every business pays you by the hour and also gives the club a lift, so what you own matters on the pitch.
 export const BUSINESSES = {
-  van:     { name: 'Burger Van',    buy: 250,    hourly: 40,   perk: 6, link: 'matchday bar and food sales', blurb: 'Onions, steam and a queue. Fans spend more on match days.' },
-  taxi:    { name: 'Taxi Firm',     buy: 1500,   hourly: 150,   perk: 1.5, link: 'home crowds', blurb: 'Gets people to the ground who would have stayed in.' },
-  gym:     { name: 'Gym',           buy: 7000,   hourly: 480,  perk: 4, link: 'fitness recovery', blurb: 'Your players train here for free and recover faster.' },
-  brewery: { name: 'Brewery',       buy: 32000,  hourly: 1500,  perk: 7, link: 'clubhouse takings', blurb: 'Your own beer behind your own bar.' },
-  builder: { name: 'Building Firm', buy: 130000, hourly: 4600, perk: -4, link: 'building time at the ground', blurb: 'Your crews turn up when they say they will.' },
+  van:     { name: 'Burger Van',    buy: 250,    hourly: 70,   perk: 6, link: 'matchday bar and food sales', blurb: 'Onions, steam and a queue. Fans spend more on match days.' },
+  taxi:    { name: 'Taxi Firm',     buy: 1500,   hourly: 260,   perk: 1.5, link: 'home crowds', blurb: 'Gets people to the ground who would have stayed in.' },
+  gym:     { name: 'Gym',           buy: 7000,   hourly: 1000,  perk: 4, link: 'fitness recovery', blurb: 'Your players train here for free and recover faster.' },
+  brewery: { name: 'Brewery',       buy: 32000,  hourly: 3200,  perk: 7, link: 'clubhouse takings', blurb: 'Your own beer behind your own bar.' },
+  builder: { name: 'Building Firm', buy: 130000, hourly: 7500, perk: -4, link: 'building time at the ground', blurb: 'Your crews turn up when they say they will.' },
   hotel:   { name: 'Hotel',         buy: 650000, hourly: 15000, perk: 5, link: 'sponsor money', blurb: 'Where sponsors stay, eat and sign things.' },
 };
 export const MANAGER_COST = 6;          // times the price of the business

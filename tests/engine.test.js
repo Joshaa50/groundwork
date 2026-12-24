@@ -66,7 +66,7 @@ test('the cup knocks you out or takes you to the final, and can be won', () => {
 test('businesses earn while away, managers lift the cap, and money moves only within the league limit', () => {
   const s = club(); s.wallet = 1e6; E.growBiz(s, 'van'); E.growBiz(s, 'taxi'); E.hireManager(s, 'taxi'); const w = s.wallet;
   E.tick(s, 48 * 36e5);
-  assert.ok(Math.abs(s.bizTill.van - 8 * E.bizHourly(s, 'van')) < 1); assert.ok(Math.abs(s.wallet - w - 48 * E.bizHourly(s, 'taxi')) < 1);
+  assert.ok(Math.abs(s.bizTill.van - D.INCOME_CAP_HOURS * E.bizHourly(s, 'van')) < 1); assert.ok(Math.abs(s.wallet - w - 48 * E.bizHourly(s, 'taxi')) < 1);
   assert.equal(E.invest(s, 1e9), D.INVEST_LIMIT[0]); assert.equal(E.invest(s, 1), 0); s.cash = 1e6; assert.equal(E.takeDividend(s, 1e9), D.INVEST_LIMIT[0]);
 });
 test('a scouting trip comes home while the app is closed', () => {
@@ -88,5 +88,17 @@ test('the half-time talk comes once, and reading the room helps', () => {
 test('a chairman who has won it all can take on a new club and keep what is theirs', () => {
   const s = club(); assert.equal(E.moveOn(s, { name: 'New', colour: 'claret', ground: 'G' }, 5), null);
   s.stats.titles[4] = 1; s.home = 4; const n = E.moveOn(s, { name: 'New', colour: 'claret', ground: 'G' }, 5);
-  assert.equal(n.home, 4); assert.equal(n.legacy, 1); assert.equal(n.tier, 0); assert.ok(!E.canMoveOn(n)); n.biz.van = 1; assert.equal(E.bizHourly(n, 'van'), 50);
+  assert.equal(n.home, 4); assert.equal(n.legacy, 1); assert.equal(n.tier, 0); assert.ok(!E.canMoveOn(n)); n.biz.van = 1; assert.equal(E.bizHourly(n, 'van'), D.BUSINESSES.van.hourly * 1.25);
+});
+
+test('a tired team can always play, wins less the more tired it is, and the forecast matches what happens', () => {
+  for (const [tier, ability] of [[0, 31], [4, 90]]) {
+    const s = club(); s.tier = tier; s.squad.forEach(p => { p.ability = ability; p.trait = null; }); s.cup.round = 9;
+    s.table.forEach((t, i) => { if (i) t.str = ability - 1; });
+    const tire = f => s.squad.forEach(p => { p.fitness = f; p.injured = 0; }), win = [100, 75, 50, 25, 5].map(f => { tire(f); return E.outlook(s).now[0]; });
+    win.slice(1).forEach((w, i) => assert.ok(w < win[i] - 0.03, `${win}`));
+    let won = 0; const N = 1500;
+    for (let i = 0; i < N; i++) { tire(50); s.live = null; assert.ok(E.kickOff(s)); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, null); } won += s.live.gf > s.live.ga; }
+    assert.ok(Math.abs(won / N - win[2]) < 0.07, `${won / N} against ${win[2]}`);
+  }
 });

@@ -38,8 +38,9 @@ export function scouted(p) {
   const mid = Math.max(p.ability + 1, p.potential + p.guess);
   return [Math.round(Math.max(p.ability, mid - 3)), Math.round(mid + 3)];
 }
-export const sharpness = p => 0.72 + 0.28 * Math.min(1, p.fitness / 85);
-export const effective = (p, pos = p.pos) => p.ability * sharpness(p) * (pos === p.pos ? 1 : (pos === 'GK' || p.pos === 'GK') ? 0.3 : 0.8);
+/** Ability points lost to tired legs. The same in every division, so a drained squad is as big a handicap at the top as at the bottom. */
+export const legsLost = p => D.TIRED_LOSS * Math.pow(1 - p.fitness / 100, 1.3);
+export const effective = (p, pos = p.pos) => Math.max(1, p.ability * (pos === p.pos ? 1 : (pos === 'GK' || p.pos === 'GK') ? 0.3 : 0.8) - legsLost(p));
 
 /* ---------- new game ---------- */
 
@@ -135,7 +136,7 @@ export const upgradeCost = (k, level) => Math.round(D.BUILDINGS[k].base * Math.p
 export const upkeep = s => Math.round(Object.keys(D.BUILDINGS).reduce((t, k) => t + (s.buildings[k] ? D.BUILDINGS[k].base * 0.004 * Math.pow(2.1, s.buildings[k]) : 0), 0));
 export const hourly = (s, k) => D.BUILDINGS[k].hourly[s.buildings[k]] * (k === 'clubhouse' ? 1 + perk(s, 'brewery') : 1);
 export const tillCap = (s, k) => hourly(s, k) * D.INCOME_CAP_HOURS;
-export const recoveryPerHour = s => 100 / D.FULL_RECOVERY_HOURS * (1 + 0.12 * s.buildings.training + perk(s, 'gym'));
+export const recoveryPerHour = s => 100 / D.FULL_RECOVERY_HOURS * (1 + 0.06 * s.buildings.training + perk(s, 'gym'));
 
 /** Why an upgrade can't start, or null if it can. */
 export function upgradeBlock(s, k) {
@@ -220,16 +221,45 @@ export function ratings(s, xi = pickXI(s)) {
 const HOME_EDGE = 2.5;
 /** Goals follow a Poisson process whose rate depends on the gap between attack and defence. */
 export const goalRate = (att, def) => clamp(1.3 * Math.exp((att - def) / 21), 0.12, 6);
+const DAY_SD = 2.2;
 const PLAY = 0.88; // open play, leaving room for the big moments
+
+/** The strengths both sides take into a match. Used to play it and to forecast it, so the two can't disagree. */
+function lineUp(s, f, xi) {
+  const r = ratings(s, xi), lift = (s.winBonus ? 1.5 : 0) + (s.extras.flags ? 0.5 : 0) + (f.home ? HOME_EDGE + D.BUILDINGS.pitch.home[s.buildings.pitch] : 0);
+  return { att: r.att + lift, def: r.def + lift, str: f.opp.str + (f.home ? 0 : HOME_EDGE) };
+}
+export const teamFitness = (s, xi = pickXI(s)) => avg(xi.map(x => x.p.fitness));
+/** Chance of a win, draw and defeat in the next match with the squad as it is. */
+function odds(s, f) {
+  const n = lineUp(s, f, pickXI(s)), a = D.APPROACHES[s.approach], out = [0, 0, 0];
+  for (const day of [-1.22, 0, 1.22]) { // three points stand in for how the other side turn up
+    const w = day ? 0.296 : 0.408, mine = goalRate(n.att + a.att, n.str + day * DAY_SD), theirs = goalRate(n.str + day * DAY_SD, n.def + a.def);
+    let p = Math.exp(-mine);
+    for (let i = 0; i < 16; i++) {
+      let q = Math.exp(-theirs);
+      for (let j = 0; j < 16; j++) { out[i > j ? 0 : i === j ? 1 : 2] += w * p * q; q *= theirs / (j + 1); }
+      p *= mine / (i + 1);
+    }
+  }
+  return out;
+}
+/** What the chairman needs to know before a match: the team's legs, the odds now, and the odds if they wait. */
+export function outlook(s) {
+  const f = nextFixture(s); if (!f) return null;
+  const xi = pickXI(s), fit = teamFitness(s, xi), rested = { ...s, squad: s.squad.map(p => ({ ...p, fitness: 100 })) };
+  const lowest = Math.min(...xi.map(x => x.p.fitness)), now = odds(s, f), fresh = odds(rested, f);
+  return { fit, now, fresh, lost: Math.max(0, fresh[0] - now[0]), wait: (100 - lowest) / recoveryPerHour(s) * HOUR,
+    cost: matchTire(s, f.home) * D.APPROACHES[s.approach].tire };
+}
+const matchTire = (s, home) => D.MATCH_TIRE - D.BUILDINGS.pitch.home[s.buildings.pitch] * (home ? 1 : 0);
 
 export function kickOff(s) {
   const f = nextFixture(s);
   if (!f || s.live || s.seasonEnd) return null;
-  const xi = pickXI(s), bonus = s.winBonus ? 1.5 : 0, lift = bonus + (s.extras.flags ? 0.5 : 0), r = ratings(s, xi);
-  const edge = f.home ? HOME_EDGE + D.BUILDINGS.pitch.home[s.buildings.pitch] : 0;
-  const day = normal(0, 2.2);
-  s.live = { cup: !!f.cup, derby: !!f.derby, bonus: s.winBonus, moments: 0, moment: null, home: f.home, opp: f.opp.name, xi: xi.map(x => ({ id: x.p.id, pos: x.pos })), att: r.att + edge + lift, def: r.def + edge + lift,
-    str: f.opp.str + (f.home ? 0 : HOME_EDGE) + day, min: 0, gf: 0, ga: 0, shots: [0, 0], tire: 0, events: [], gate: f.home ? gate(s, f) : null };
+  const xi = pickXI(s), n = lineUp(s, f, xi), day = normal(0, DAY_SD);
+  s.live = { cup: !!f.cup, derby: !!f.derby, bonus: s.winBonus, moments: 0, moment: null, home: f.home, opp: f.opp.name, xi: xi.map(x => ({ id: x.p.id, pos: x.pos })), att: n.att, def: n.def,
+    str: n.str + day, min: 0, gf: 0, ga: 0, shots: [0, 0], tire: 0, events: [], gate: f.home ? gate(s, f) : null };
   s.winBonus = false;
   return s.live;
 }
@@ -335,7 +365,7 @@ export function finishMatch(s) {
     if (!on) continue;
     p.apps++; p.total = (p.total || 0) + 1;
     const tired = p.fitness < 45;
-    p.fitness = Math.max(5, p.fitness - (25 - D.BUILDINGS.pitch.home[s.buildings.pitch] * (m.home ? 1 : 0)) * (m.tire / 90) * (p.trait === 'engine' ? 0.6 : 1) * between(0.85, 1.15));
+    p.fitness = Math.max(5, p.fitness - matchTire(s, m.home) * (m.tire / 90) * (p.trait === 'engine' ? 0.6 : 1) * between(0.85, 1.15));
     if (rng() < (tired ? 0.035 : 0.01) * (p.trait === 'glass' ? 2 : 1)) { p.injured = int(1, 5); hurt.push({ name: p.name, games: p.injured }); }
   }
   // Academy and market

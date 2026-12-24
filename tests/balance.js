@@ -5,20 +5,20 @@ import { decide, MOMENTS, TALKS } from '../docs/events.js';
 
 const HOUR = 3600e3;
 export function career({ days = 60, checkins = [8, 12.5, 18, 21.5], matchesPer = 4 } = {}) {
-  let now = 0; const s = E.newGame({ name: 'Bot', colour: 'red', ground: 'x' }, 0), log = [];
+  let now = 0; const s = E.newGame({ name: 'Bot', colour: 'red', ground: 'x' }, 0), log = [], clock = [];
   for (let d = 0; d < days; d++) for (const h of checkins) {
     now = d * 24 * HOUR + h * HOUR; E.tick(s, now);
     for (let i = 0; i < matchesPer; i++) {
       chores(s, now);
       if (s.seasonEnd) { log.push({ day: d + 1, ...s.seasonEnd, cash: Math.round(s.cash), fans: s.fans, cap: E.capacity(s), team: +E.ratings(s).all.toFixed(1), b: Object.values(s.buildings).join('.'), biz: Object.values(s.biz).join('.'), wallet: Math.round(s.wallet) }); E.newSeason(s); }
       const xi = E.pickXI(s); if (xi.reduce((t, x) => t + x.p.fitness, 0) / 11 < 45) break;
-      E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, Math.random() < 0.7 ? (MOMENTS[s.live.moment.i] || TALKS[s.live.moment.talk]).best : 0); } E.finishMatch(s); E.newBadges(s);
+      const tier = s.tier; E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, Math.random() < 0.7 ? (MOMENTS[s.live.moment.i] || TALKS[s.live.moment.talk]).best : 0); } { const r = E.finishMatch(s); (clock[tier] ||= []).push([r.money.total - r.money.cup, E.hourly(s, 'clubhouse') + E.hourly(s, 'shop'), E.perHour(s), 25 / E.recoveryPerHour(s)]); } E.newBadges(s);
       if (s.desk) decide(s, 1) ?? decide(s, 0) ?? (s.desk = null);
       now += 60e3; E.tick(s, now);
     }
     chores(s, now);
   }
-  return { s, log };
+  return { s, log, clock };
 }
 function chores(s, now) {
   E.claimDay(s, now); s.focus = [...s.squad].sort((a, b) => (b.potential - b.ability) - (a.potential - a.ability))[0].id;
@@ -52,6 +52,11 @@ if (process.argv[1].endsWith('balance.js')) {
   if (mode === 'log') {
     const { log, s } = career({ days: 70 });
     console.log(log.map(l => `day ${String(l.day).padStart(2)} S${l.season} tier${l.tier + 1} pos ${String(l.pos).padStart(2)} move ${l.move} cash ${l.cash} wallet ${l.wallet} fans ${l.fans}/${l.cap} team ${l.team} lvls ${l.b} biz ${l.biz}`).join('\n'), '\n', s.home, s.car, Object.keys(s.extras).join(), 'cups', s.stats.cups, 'badges', Object.keys(s.badges).length, 'goals', s.goalsDone.length);
+  } else if (mode === 'clock') {
+    // What one match earns against what comes in while the squad gets over it.
+    const all = [[], [], [], [], []]; for (let i = 0; i < 6; i++) career({ days: 60 }).clock.forEach((c, t) => all[t].push(...c));
+    const mean = (a, i) => a.reduce((t, x) => t + x[i], 0) / a.length;
+    all.forEach((a, t) => { const h = mean(a, 3); console.log(`${D.TIERS[t].name}: match ${mean(a, 0).toFixed(0)}, one match of recovery ${(h * 60).toFixed(0)} min, meanwhile club ${(mean(a, 1) * h).toFixed(0)} and own businesses ${(mean(a, 2) * h).toFixed(0)}`); });
   } else {
     const N = 16, first = [[], [], [], [], []];
     for (let i = 0; i < N; i++) { const { log } = career({ days: mode === 'casual' ? 170 : 90, ...opt }); first.forEach((a, t) => { const x = log.find(l => l.tier === t && (t === 4 ? l.pos === 1 : l.move === 1)); if (x) a.push(x.day); }); }
