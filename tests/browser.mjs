@@ -8,9 +8,13 @@ const serve = () => http.createServer((q, r) => { let f = q.url.split('?')[0].re
 let srv = serve(); await new Promise(r => srv.listen(0, r)); const port = srv.address().port, url = `http://localhost:${port}/game/`;
 const b = await chromium.launch(), ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: ua });
-const errs = []; const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) process.exitCode = 1; };
+ctx.setDefaultTimeout(6000); const errs = []; const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) process.exitCode = 1; };
 const watch = p => { p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text())); return p; };
 let p = watch(await ctx.newPage()); const shot = n => p.screenshot({ path: `${out}/${n}.png` }), act = (a, v) => p.locator(`[data-act=${a}]${v ? `[data-v="${v}"]` : ''}`).last().tap();
+// A big moment can be waiting for an answer, which hides the skip button.
+const skip = async () => { if (await p.locator('[data-act=choose]').count()) await act('choose', '0'); await act('skip'); };
+const go = async () => { if (await p.locator('.next [data-act=desk]').count()) { await act('desk'); await clear(); } await act('prematch'); await act('kickoff'); };
+const clear = async () => { for (let i = 0; i < 6 && await p.locator('.sheet').count(); i++) { if (await p.locator('.sheet [data-act=review], .sheet [data-act=newseason]').count()) return; const d = p.locator('.sheet [data-act=decide]:not([disabled]), .sheet [data-act=desk], .sheet .btn[data-act=close]').first(); (await d.count()) ? await d.tap() : await p.locator('.sheet .x').first().tap(); await p.waitForTimeout(60); } };
 await p.goto(url); await p.waitForTimeout(500); ok(await p.getByText('Add to Home Screen').count(), 'Safari visitors are told to install first'); await shot('0-install');
 await ctx.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true })); await p.reload(); await p.waitForTimeout(500);
 await shot('1-start'); await p.fill('#nm', 'Josh & <b>Sons</b>'); await act('kit', 'royal'); ok(await p.inputValue('#nm') === 'Josh & <b>Sons</b>', 'typed name survives picking colours'); await act('begin');
@@ -18,7 +22,7 @@ ok(await p.locator('.top h1').innerText() === 'Josh & <b>Sons</b>', 'club name i
 await act('building', 'terrace'); await p.waitForTimeout(300); await shot('3-building'); await act('upgrade', 'terrace'); await p.waitForTimeout(400);
 await act('prematch'); await p.waitForTimeout(300); await shot('4-prematch'); await act('kickoff'); await act('speed'); await p.waitForTimeout(2600); await shot('5-match');
 const mid = await p.locator('#mn').innerText(); await p.reload(); await p.waitForTimeout(200); ok(await p.locator('.match').count(), `match resumes after a reload (was ${mid}, now ${await p.locator('#mn').innerText()})`);
-await act('skip'); await p.waitForTimeout(300); await shot('6-result'); await act('close');
+await skip(); await p.waitForTimeout(300); await shot('6-result'); await clear();
 await act('goal'); await p.waitForTimeout(200); for (const t of ['squad', 'league', 'transfers']) { await act('tab', t); await p.waitForTimeout(200); await shot('7-' + t); }
 await act('target'); await p.waitForTimeout(300); await shot('8-target'); await act('close'); await act('club'); await p.waitForTimeout(300); await shot('9-club');
 ok((await p.locator('.sheet').innerText()).match(/no signal\s+Yes/), 'app reports it is saved for offline'); await act('close');
@@ -29,14 +33,25 @@ ok(await p.locator('.scene').count() === 1, 'opens with the server gone'); ok(af
 ok(await p.evaluate(() => document.fonts.check('800 20px "Barlow Condensed"')), 'fonts load offline');
 await p.evaluate(() => { const s = JSON.parse(localStorage['groundwork.save']); s.t -= 9 * 36e5; s.building.forEach(b => { b.end -= 9 * 36e5; b.start -= 9 * 36e5; }); window.__s = JSON.stringify(s); });
 // pagehide saves over edits, so seed the edited save before the app starts instead.
-const seeded = async s => { await p.close(); p = watch(await ctx.newPage()); await p.addInitScript(s => { if (!sessionStorage.x) { localStorage['groundwork.save'] = s; sessionStorage.x = 1; } }, s); await p.goto(url); await p.waitForTimeout(500); };
+const seeded = async s => { await p.close();  p = watch(await ctx.newPage()); await p.addInitScript(s => { if (!sessionStorage.x) { localStorage['groundwork.save'] = s; sessionStorage.x = 1; } }, s); await p.goto(url); await p.waitForTimeout(500); };
 await seeded(await p.evaluate(() => window.__s)); ok((await p.locator('.sheet').innerText()).includes('Level 2 finished'), 'building finishes while the app is closed'); await shot('10-away'); await act('close'); await p.waitForTimeout(200); await shot('11-till');
-await act('collect', 'clubhouse'); ok((await read()).cash > after.cash, 'takings can be collected');
+await p.locator('.till').last().tap({ force: true }); // it bobs, so never counts as still
+ ok((await read()).cash > after.cash, 'takings can be collected');
 const rich = await read(); Object.assign(rich, { tier: 2, cash: 1234567, fans: 8200, goal: 14, buildings: { clubhouse: 8, terrace: 8, stand: 8, pitch: 8, training: 7, academy: 7, shop: 8 } });
 rich.building = [{ k: 'academy', start: Date.now(), end: Date.now() + 9e6 }]; await seeded(JSON.stringify(rich)); await shot('12-late');
 Object.assign(rich, { tier: 0, cash: 9000, fans: 420, goal: 7, buildings: { clubhouse: 3, terrace: 4, stand: 3, pitch: 3, training: 3, academy: 2, shop: 1 } }); await seeded(JSON.stringify(rich)); await shot('13-mid');
-for (let i = 0; i < 25 && !(await read()).seasonEnd; i++) { await act('prematch'); await act('kickoff'); await act('skip'); if (await p.locator('.sheet [data-act=close].btn').count()) await act('close'); }
-ok((await read()).seasonEnd, 'a whole season can be played through the screens'); await act('review'); await p.waitForTimeout(300); await shot('14-review'); await act('newseason'); ok((await read()).season === 2, 'next season starts');
+for (let i = 0; i < 45 && !(await read()).seasonEnd; i++) { await go(); await skip(); await clear(); }
+ok((await read()).seasonEnd, 'a whole season can be played through the screens'); await act('review'); await p.waitForTimeout(300); await shot('14-review'); await act('newseason'); await p.waitForTimeout(100); await clear(); ok((await read()).season === 2, 'next season starts');
+// The town, starting from a club saved by the first version of the game.
+await seeded(fs.readFileSync(new URL('./save-v1.json', import.meta.url), 'utf8')); ok(await p.locator('.match').count(), 'a first-version save resumes its match'); await skip(); await p.waitForTimeout(200); await clear();
+await act('tab', 'town'); await p.waitForTimeout(300); await shot('20-town-new'); await act('biz', 'van'); await p.waitForTimeout(250); await shot('21-van'); await act('growbiz', 'van'); await p.waitForTimeout(200); ok((await read()).biz.van === 1, 'the burger van can be bought'); await act('close');
+const t2 = await read(); Object.assign(t2, { wallet: 3e6, cash: 9e5, tier: 2, home: 3, car: 3, fans: 5200, desk: null, seasonEnd: null, live: null, biz: { van: 7, taxi: 5, gym: 5, brewery: 4, builder: 3, hotel: 2 }, bizTill: { van: 900, taxi: 800, gym: 0, brewery: 4000, builder: 0, hotel: 0 }, staff: { van: false, taxi: false, gym: true, brewery: false, builder: true, hotel: true }, extras: { flags: true, mascot: true, board: true, gates: true }, buildings: { clubhouse: 5, terrace: 5, stand: 5, pitch: 5, training: 4, academy: 4, shop: 4 } });
+t2.stats.titles = [2, 1, 0, 0, 0]; t2.stats.cups = 1; await seeded(JSON.stringify(t2)); await clear(); await shot('22-ground-extras'); await act('tab', 'town'); await p.waitForTimeout(300); await shot('23-town-rich');
+for (const a of ['living', 'extras', 'invest']) { await p.locator(`.next [data-act=${a}]`).tap(); await p.waitForTimeout(250); await shot('24-' + a); await clear(); }
+await act('tab', 'transfers'); await p.waitForTimeout(200); await shot('25-scout'); await act('trip', 'coast'); ok((await read()).trip?.k === 'coast', 'the scout sets off'); await act('tab', 'league'); await p.waitForTimeout(200); await shot('26-league'); await act('trophies'); await p.waitForTimeout(300); await shot('27-trophies'); await clear();
+const t3 = await read(); t3.desk = { id: 'dog' }; await seeded(JSON.stringify(t3)); await clear(); await act('tab', 'ground'); await act('desk'); await p.waitForTimeout(250); await shot('28-desk'); await act('decide', '0'); await p.waitForTimeout(200); await shot('29-decided'); await clear();
+if (await p.locator('.next [data-act=desk]').count()) { await act('desk'); await clear(); } await act('prematch'); await p.waitForTimeout(250); await shot('30-prematch'); await act('kickoff'); await p.waitForTimeout(3500); await shot('31-match');
+const t4 = await read(); t4.live.moment = { i: 0, who: t4.live.xi[10].id }; await seeded(JSON.stringify(t4)); await p.waitForTimeout(500); await shot('32-moment'); await act('choose', '2'); await p.waitForTimeout(350); await shot('33-after'); ok(!(await read()).live.moment, 'a big moment is settled by a tap'); await skip(); await p.waitForTimeout(200); await clear(); await act('tab', 'ground');
 await p.setViewportSize({ width: 375, height: 667 }); await p.waitForTimeout(300); await shot('15-small');
 const wide = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth); ok(!wide, 'nothing spills off a small iPhone');
 ok(!errs.length, 'no script errors ' + errs.slice(0, 4).join(' | ')); await b.close();

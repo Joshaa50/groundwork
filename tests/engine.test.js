@@ -1,7 +1,8 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import * as E from '../docs/engine.js'; import * as D from '../docs/data.js'; import { toCode, fromCode } from '../docs/save.js';
+import fs from 'node:fs'; import { EVENTS, MOMENTS, TALKS, decide, optionBlock } from '../docs/events.js';
 const club = () => E.newGame({ name: 'Zoë’s XI', colour: 'red', ground: 'x' }, 0);
-const play = s => { E.kickOff(s); while (s.live.min < 90) E.playMinute(s); return E.finishMatch(s); };
+const play = s => { E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, null); } const r = E.finishMatch(s); s.desk = null; return r; };
 
 test('every pair meets once at each ground', () => {
   const seen = new Set(E.fixtures(12).flat().map(g => g.join('-')));
@@ -33,4 +34,59 @@ test('moving the phone clock back does not strand building work', () => {
 });
 test('backup codes restore the same club, and broken ones are refused', () => {
   const s = club(); assert.deepEqual(fromCode(toCode(s)), JSON.parse(JSON.stringify(s))); assert.equal(fromCode(toCode(s).slice(0, 900)), null); assert.equal(fromCode('hi'), null);
+});
+
+test('a club saved in the first version carries on, mid-match, with its targets kept', () => {
+  const s = JSON.parse(fs.readFileSync(new URL('./save-v1.json', import.meta.url))), cash = s.cash, names = s.squad.map(p => p.name).join();
+  E.upgradeSave(s);
+  assert.equal(s.cash, cash); assert.equal(s.squad.map(p => p.name).join(), names); assert.equal(s.goalsDone.length, s.goal);
+  assert.equal(s.pools.length, 5); assert.ok(s.wallet > 0 && s.rival);
+  while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, 0); }
+  E.finishMatch(s); s.desk = null; while (!s.seasonEnd) play(s); E.newSeason(s); play(s);
+  assert.deepEqual(E.upgradeSave(JSON.parse(JSON.stringify(s))), JSON.parse(JSON.stringify(s)));
+});
+test('every desk decision works in every division and never breaks the numbers', () => {
+  for (let tier = 0; tier < 5; tier++) for (const e of EVENTS) for (const i of [0, 1]) {
+    const s = club(); s.tier = tier; s.cash = s.wallet = 1e7; s.biz.van = 5; s.squad[0].age = 33; s.squad[1].age = 18; s.form = ['L'];
+    if (e.when) assert.ok(e.when(s) || tier === 0, e.id);
+    s.desk = { id: e.id, who: e.who?.(s) }; assert.ok(e.ask(s) && e.opts[i].label(s)); assert.equal(optionBlock(s, e.opts[i]), null);
+    assert.ok(decide(s, i).length > 5); assert.equal(s.desk, null);
+    assert.ok([s.cash, s.wallet, s.fans, s.morale].every(Number.isFinite) && s.morale >= 0 && s.morale <= 100);
+  }
+});
+test('reading the clue in a big moment beats guessing', () => {
+  const rate = right => { let g = 0; for (let i = 0; i < 4000; i++) { const s = rate.s ||= club(); s.live ||= E.kickOff(s); s.live.moment = { i: 0, who: null }; g += E.resolveMoment(s, right ? MOMENTS[0].best : 0).goal; } return g / 4000; };
+  assert.ok(rate(true) > rate(false) + 0.25);
+});
+test('the cup knocks you out or takes you to the final, and can be won', () => {
+  let won = 0, out = 0;
+  for (let n = 0; n < 60; n++) { const s = club(); s.squad.forEach(p => { p.ability = p.potential = n % 2 ? 80 : 26; }); while (!s.seasonEnd) { play(s); s.squad.forEach(p => { p.fitness = 100; }); } won += s.stats.cups; out += s.cup.out; assert.equal(s.stats.cups + s.cup.out, 1); assert.ok(s.table.every(t => t.p === 22)); }
+  assert.ok(won > 5 && out > 5);
+});
+test('businesses earn while away, managers lift the cap, and money moves only within the league limit', () => {
+  const s = club(); s.wallet = 1e6; E.growBiz(s, 'van'); E.growBiz(s, 'taxi'); E.hireManager(s, 'taxi'); const w = s.wallet;
+  E.tick(s, 48 * 36e5);
+  assert.ok(Math.abs(s.bizTill.van - 8 * E.bizHourly(s, 'van')) < 1); assert.ok(Math.abs(s.wallet - w - 48 * E.bizHourly(s, 'taxi')) < 1);
+  assert.equal(E.invest(s, 1e9), D.INVEST_LIMIT[0]); assert.equal(E.invest(s, 1), 0); s.cash = 1e6; assert.equal(E.takeDividend(s, 1e9), D.INVEST_LIMIT[0]);
+});
+test('a scouting trip comes home while the app is closed', () => {
+  let found = 0; for (let i = 0; i < 60; i++) { const s = club(); s.cash = 1e5; E.startTrip(s, 'abroad', 0); assert.ok(!E.startTrip(s, 'park', 0)); assert.ok(E.tick(s, 13 * 36e5).includes('trip')); assert.equal(s.trip, null); found += s.youth.length; } assert.ok(found > 40);
+});
+
+test('three jobs a day, paid once, with new ones the next morning', () => {
+  const s = club(), d0 = new Date(2026, 5, 1, 9).getTime(), d = E.today(s, d0);
+  assert.equal(d.jobs.length, 3); assert.equal(E.claimDay(s, d0), 0);
+  for (const k of ['played', 'won', 'collects', 'works', 'trips', 'grown']) s.stats[k] += 5;
+  const had = s.wallet; assert.ok(E.claimDay(s, d0) > 0); assert.ok(s.wallet > had); assert.equal(E.claimDay(s, d0), 0);
+  assert.ok(!E.today(s, d0 + 864e5).done);
+});
+test('the half-time talk comes once, and reading the room helps', () => {
+  const s = club(); E.kickOff(s); let talks = 0;
+  while (s.live.min < 90) { E.playMinute(s); if (s.live.moment?.talk !== undefined) { talks++; assert.ok(E.momentText(s).text.startsWith('Half time')); const a = s.live.att; E.resolveMoment(s, TALKS[s.live.moment.talk].best); assert.ok(s.live.att > a); } else if (s.live.moment) E.resolveMoment(s, 0); }
+  assert.equal(talks, 1);
+});
+test('a chairman who has won it all can take on a new club and keep what is theirs', () => {
+  const s = club(); assert.equal(E.moveOn(s, { name: 'New', colour: 'claret', ground: 'G' }, 5), null);
+  s.stats.titles[4] = 1; s.home = 4; const n = E.moveOn(s, { name: 'New', colour: 'claret', ground: 'G' }, 5);
+  assert.equal(n.home, 4); assert.equal(n.legacy, 1); assert.equal(n.tier, 0); assert.ok(!E.canMoveOn(n)); n.biz.van = 1; assert.equal(E.bizHourly(n, 'van'), 50);
 });

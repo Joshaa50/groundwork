@@ -1,6 +1,7 @@
 // A bot that checks in a few times a day for weeks, to see how long the grind really takes.
 import * as E from '../docs/engine.js';
 import * as D from '../docs/data.js';
+import { decide, MOMENTS, TALKS } from '../docs/events.js';
 
 const HOUR = 3600e3;
 export function career({ days = 60, checkins = [8, 12.5, 18, 21.5], matchesPer = 4 } = {}) {
@@ -9,9 +10,10 @@ export function career({ days = 60, checkins = [8, 12.5, 18, 21.5], matchesPer =
     now = d * 24 * HOUR + h * HOUR; E.tick(s, now);
     for (let i = 0; i < matchesPer; i++) {
       chores(s, now);
-      if (s.seasonEnd) { log.push({ day: d + 1, ...s.seasonEnd, cash: Math.round(s.cash), fans: s.fans, cap: E.capacity(s), team: +E.ratings(s).all.toFixed(1), b: Object.values(s.buildings).join('') }); E.newSeason(s); }
+      if (s.seasonEnd) { log.push({ day: d + 1, ...s.seasonEnd, cash: Math.round(s.cash), fans: s.fans, cap: E.capacity(s), team: +E.ratings(s).all.toFixed(1), b: Object.values(s.buildings).join('.'), biz: Object.values(s.biz).join('.'), wallet: Math.round(s.wallet) }); E.newSeason(s); }
       const xi = E.pickXI(s); if (xi.reduce((t, x) => t + x.p.fitness, 0) / 11 < 45) break;
-      E.kickOff(s); while (s.live.min < 90) E.playMinute(s); E.finishMatch(s);
+      E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, Math.random() < 0.7 ? (MOMENTS[s.live.moment.i] || TALKS[s.live.moment.talk]).best : 0); } E.finishMatch(s); E.newBadges(s);
+      if (s.desk) decide(s, 1) ?? decide(s, 0) ?? (s.desk = null);
       now += 60e3; E.tick(s, now);
     }
     chores(s, now);
@@ -19,10 +21,23 @@ export function career({ days = 60, checkins = [8, 12.5, 18, 21.5], matchesPer =
   return { s, log };
 }
 function chores(s, now) {
+  E.claimDay(s, now); s.focus = [...s.squad].sort((a, b) => (b.potential - b.ability) - (a.potential - a.ability))[0].id;
   E.collect(s, 'clubhouse'); E.collect(s, 'shop'); while (E.claimGoal(s));
   if (s.crews === 1 && s.cash > D.SECOND_CREW_COST * 1.5) E.hireCrew(s);
   for (const p of [...s.youth]) (p.ability > 18 && E.promoteYouth(s, p.id)) || E.releaseYouth(s, p.id);
+  for (const k of Object.keys(D.BUSINESSES)) E.collectBiz(s, k);
+  // Grow whichever business pays back soonest, then put what the league allows into the club, then live a little.
+  for (let i = 0; i < 6; i++) {
+    const k = Object.keys(D.BUSINESSES).filter(k => s.biz[k] < D.BIZ_MAX).sort((a, b) => E.bizCost(s, a) / (E.bizHourly(s, a, s.biz[a] + 1) - E.bizHourly(s, a)) - E.bizCost(s, b) / (E.bizHourly(s, b, s.biz[b] + 1) - E.bizHourly(s, b)))[0];
+    if (!k || !E.growBiz(s, k)) break;
+    if (!s.staff[k] && s.biz[k] >= 4) E.hireManager(s, k);
+  }
+  if (s.cash > E.wageBill(s) * 60) E.takeDividend(s, s.cash * 0.1); else E.invest(s, s.wallet * 0.1);
+  if (s.wallet > (D.HOMES[s.home + 1]?.cost ?? 1e12) * 1.5) E.buyHome(s);
+  if (s.wallet > (D.CARS[s.car + 1]?.cost ?? 1e12) * 1.5) E.buyCar(s);
+  for (const k in D.EXTRAS) if (s.wallet > D.EXTRAS[k].cost * 2) E.buyExtra(s, k);
   const reserve = E.wageBill(s) * 1.5;
+  if (s.cash > reserve * 3) E.startTrip(s, 'coast', now);
   for (const p of [...s.market].sort((a, b) => b.ability - a.ability)) {
     const same = s.squad.filter(q => q.pos === p.pos).sort((a, b) => a.ability - b.ability);
     if (p.ability > (same[0]?.ability ?? -9) + 4 && p.age < 31 && s.cash - p.price > reserve && p.price < s.cash * 0.6) {
@@ -33,12 +48,13 @@ function chores(s, now) {
   for (const k of order) if (s.cash - E.upgradeCost(k, s.buildings[k]) > reserve) E.startUpgrade(s, k, now);
 }
 if (process.argv[1].endsWith('balance.js')) {
-  const { log } = career({ days: 60 });
-  console.log(log.map(l => `day ${String(l.day).padStart(2)} S${l.season} tier${l.tier + 1} pos ${String(l.pos).padStart(2)} move ${l.move} cash ${l.cash} fans ${l.fans}/${l.cap} team ${l.team} lvls ${l.b}`).join('\n'));
-  for (const [label, opt] of [['keen (4 visits a day)', {}], ['casual (2 visits a day)', { checkins: [8, 20], matchesPer: 3 }]]) {
-    const first = [[], [], []], N = 40;
-    for (let i = 0; i < N; i++) { const { log } = career({ days: 120, ...opt }); [0, 1, 2].forEach(t => { const x = log.find(l => l.tier === t && (t === 2 ? l.pos === 1 : l.move === 1)); if (x) first[t].push(x.day); }); }
-    console.log(label);
-    first.forEach((a, t) => { a.sort((x, y) => x - y); console.log(`  ${t === 2 ? 'top title' : 'promotion from tier ' + (t + 1)}: median day ${a[a.length >> 1]}, range ${a[0]}-${a.at(-1)}, reached by ${a.length}/${N}`); });
+  const mode = process.argv[2] || 'log', opt = mode === 'casual' ? { checkins: [8, 20], matchesPer: 3 } : {};
+  if (mode === 'log') {
+    const { log, s } = career({ days: 70 });
+    console.log(log.map(l => `day ${String(l.day).padStart(2)} S${l.season} tier${l.tier + 1} pos ${String(l.pos).padStart(2)} move ${l.move} cash ${l.cash} wallet ${l.wallet} fans ${l.fans}/${l.cap} team ${l.team} lvls ${l.b} biz ${l.biz}`).join('\n'), '\n', s.home, s.car, Object.keys(s.extras).join(), 'cups', s.stats.cups, 'badges', Object.keys(s.badges).length, 'goals', s.goalsDone.length);
+  } else {
+    const N = 16, first = [[], [], [], [], []];
+    for (let i = 0; i < N; i++) { const { log } = career({ days: mode === 'casual' ? 170 : 90, ...opt }); first.forEach((a, t) => { const x = log.find(l => l.tier === t && (t === 4 ? l.pos === 1 : l.move === 1)); if (x) a.push(x.day); }); }
+    console.log(mode + '\n' + first.map((a, t) => { a.sort((x, y) => x - y); return `  ${t === 4 ? 'top title' : 'promotion from tier ' + (t + 1)}: median day ${a[a.length >> 1]}, range ${a[0]}-${a.at(-1)}, reached by ${a.length}/${N}`; }).join('\n'));
   }
 }

@@ -1,37 +1,72 @@
 // Draws the ground as an isometric SVG from building levels. Pure: state in, markup out.
 import { capacity } from './engine.js';
+import { groundLand, lamps } from './land.js';
 
 const U = 17.5, V = 13, OX = 212, OY = 6;                 // tile size and origin
-const P = (x, y, z = 0) => [OX + (x - y) * U, OY + (x + y) * V - z];
-const pt = (...a) => P(...a).map(n => n.toFixed(1)).join(',');
-const poly = (pts, fill, extra = '') => `<polygon points="${pts.map(p => pt(...p)).join(' ')}" fill="${fill}" ${extra}/>`;
+export const P = (x, y, z = 0) => [OX + (x - y) * U, OY + (x + y) * V - z];
+export const pt = (...a) => P(...a).map(n => n.toFixed(1)).join(',');
+export const poly = (pts, fill, extra = '') => `<polygon points="${pts.map(p => pt(...p)).join(' ')}" fill="${fill}" ${extra}/>`;
 
-function shade(hex, k) {
+export function shade(hex, k) {
   const n = parseInt(hex.slice(1), 16), f = c => Math.max(0, Math.min(255, Math.round(k > 0 ? c + (255 - c) * k : c * (1 + k))));
   return `rgb(${f(n >> 16)},${f(n >> 8 & 255)},${f(n & 255)})`;
 }
 /** A box: top, left-facing side (y1) and right-facing side (x1). */
-function box(x0, y0, x1, y1, z0, z1, c, top = 0.12) {
+export function box(x0, y0, x1, y1, z0, z1, c, top = 0.12) {
   return poly([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], shade(c, -0.12))
     + poly([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], shade(c, -0.3))
     + poly([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], shade(c, top));
 }
 /** Pitched roof with its ridge running along y. */
-function gable(x0, y0, x1, y1, z, h, c, wall) {
+export function gable(x0, y0, x1, y1, z, h, c, wall) {
   const m = (x0 + x1) / 2;
   return poly([[x0, y0, z], [m, y0, z + h], [m, y1, z + h], [x0, y1, z]], shade(c, 0.12))
     + poly([[x0, y1, z], [x1, y1, z], [m, y1, z + h]], shade(wall, -0.12))
     + poly([[x1, y0, z], [m, y0, z + h], [m, y1, z + h], [x1, y1, z]], shade(c, -0.18));
 }
-const windowsL = (x0, x1, y, z, h, n, c = '#ffe9a8') => Array.from({ length: n }, (_, i) => {
+export const windowsL = (x0, x1, y, z, h, n, c = '#ffe9a8') => Array.from({ length: n }, (_, i) => {
   const w = (x1 - x0) / (n * 2 + 1), a = x0 + w * (1 + i * 2);
   return poly([[a, y, z], [a + w, y, z], [a + w, y, z + h], [a, y, z + h]], c);
 }).join('');
-const windowsR = (y0, y1, x, z, h, n, c = '#ffe9a8') => Array.from({ length: n }, (_, i) => {
+export const windowsR = (y0, y1, x, z, h, n, c = '#ffe9a8') => Array.from({ length: n }, (_, i) => {
   const w = (y1 - y0) / (n * 2 + 1), a = y0 + w * (1 + i * 2);
   return poly([[x, a, z], [x, a + w, z], [x, a + w, z + h], [x, a, z + h]], shade(c === '#ffe9a8' ? '#ffe9a8' : '#ffffff', -0.1));
 }).join('');
-const shadow = (x0, y0, x1, y1, d = 0.5) => poly([[x0 + d, y0], [x1 + d, y0], [x1 + d, y1 + d * .6], [x0 + d, y1 + d * .6]], '#12301c', 'opacity=".22"');
+export const shadow = (x0, y0, x1, y1, d = 0.5) => poly([[x0 + d, y0], [x1 + d, y0], [x1 + d, y1 + d * .6], [x0 + d, y1 + d * .6]], '#12301c', 'opacity=".22"');
+
+/** Something that drives along a path for ever. Timed off the clock, so redrawing the scene never makes it jump. */
+export function traffic(pts, colour, secs) {
+  const [a, b] = pts.map(p => P(...p)), dx = b[0] - a[0], dy = b[1] - a[1], begin = -((Date.now() / 1000) % secs), o = P(0, 0);
+  const x = 0.25, body = `<g transform="translate(${-o[0]} ${-o[1]})">${shadow(-x, -.5, x, .5, .1)}${box(-x, -.5, x, .5, 2, 6, colour)}${box(-x + .05, -.25, x - .05, .25, 6, 10, '#cfe3ee')}</g>`;
+  return `<g class="moving">${body}<animateMotion dur="${secs}s" begin="${begin.toFixed(2)}s" repeatCount="indefinite" path="M${a[0]} ${a[1]}l${dx} ${dy}"/></g>`;
+}
+function walkers(kit) {
+  return [[[11.95, 3], [11.95, 16], 34], [[11.95, 16], [11.95, 3], 41], [[5.2, 15.1], [12, 15.1], 27]].map(([f, t, secs], i) => {
+    const a = P(...f), b = P(...t), begin = -((Date.now() / 1000 + i * 9) % secs);
+    return `<g class="moving"><g>${[0, 1].slice(0, 1 + i % 2).map(j => `<g transform="translate(${j * 7} ${j * 2})"><ellipse rx="3" ry="1.400" fill="#12301c" opacity=".3"/><rect x="-2" y="-7" width="4" height="6.500" rx="1.600" fill="${j ? kit.trim : kit.main}"/><circle cy="-8.600" r="2" fill="${['#f0c9a4', '#8d5b3c'][(i + j) % 2]}"/></g>`).join('')}</g><animateMotion dur="${secs}s" begin="${begin.toFixed(2)}s" repeatCount="indefinite" path="M${a[0]} ${a[1]}L${b[0]} ${b[1]}"/></g>`;
+  }).join('');
+}
+/** Night is a blue wash with pools of light put back on top. */
+export function nightfall(glows) {
+  return `<defs><radialGradient id="lamp"><stop offset="0" stop-color="#ffdf8a" stop-opacity=".5"/><stop offset="1" stop-color="#ffd870" stop-opacity="0"/></radialGradient></defs><rect class="dusk" x="-700" y="-700" width="1900" height="2000" fill="#5a6fb8"/>${glows.map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * .68}" fill="url(#lamp)"/>`).join('')}`;
+}
+/** The whole ground at a glance, for the view from town. */
+export function miniGround(s, kit, x, y, scale) {
+  seed = 7;
+  const B = s.buildings, [fb, ff] = floodlights(B.pitch), p = pitch(B.pitch, kit), [cx, cy] = P(8, 9.5);
+  return `<g transform="translate(${x} ${y}) scale(${scale}) translate(${-cx} ${-cy})">${poly([[1.5, 1.8], [12, 1.8], [12, 15], [1.5, 15]], '#7cb056')}${terrace(B.terrace, kit, .5)}${fb}${p.ground}${mainStand(B.stand, kit, .5)}${p.front}${ff}</g>`;
+}
+export const isNight = (h = new Date().getHours()) => h >= 18 || h < 7;
+
+function extras(s, kit) {
+  const X = s.extras || {}, back = [], front = [];
+  if (X.flags) for (let i = 0; i < 5; i++) { const [a, b] = P(11.35, 5.4 + i * 2); front.push(`<path d="M${a} ${b}v-21" stroke="#eee" stroke-width="1.300"/><path class="wave" d="M${a} ${b - 21}l11 3-11 4z" fill="${i % 2 ? kit.trim : kit.main}" stroke="${kit.main}" stroke-width=".6"/>`); }
+  if (X.board) { const [a, b] = P(4.3, 15.1); front.push(`<path d="M${a - 9} ${b}v-24M${a + 9} ${b}v-24" stroke="#59636b" stroke-width="2.400"/><rect x="${a - 19}" y="${b - 44}" width="38" height="22" rx="2" fill="#15191c" stroke="#59636b"/><text x="${a}" y="${b - 29}" text-anchor="middle" font-family="Barlow Condensed" font-weight="800" font-size="13" fill="#ffcf3f">${s.form.at(-1) === 'W' ? 'WIN!' : s.name.slice(0, 5).toUpperCase().replace(/[<>&"]/g, '')}</text>`); }
+  if (X.gates) { const [a, b] = P(11.95, 16.3); front.push(`<g stroke="#222a2e" stroke-width="2" fill="none"><path d="M${a - 15} ${b}v-20M${a + 15} ${b}v-20M${a - 15} ${b - 18}q15 -13 30 0M${a - 8} ${b}v-21M${a} ${b}v-24M${a + 8} ${b}v-21"/></g><circle cx="${a}" cy="${b - 27}" r="4" fill="${kit.main}" stroke="#f2c744" stroke-width="1.500"/>`); }
+  if (X.statue) { const [a, b] = P(14.7, 9); front.push(`<path d="M${a - 7} ${b}v-9h14v9z" fill="#c9c9c2"/><path d="M${a - 3} ${b - 9}l1-10-4-6 2-1 4 4 5-5 1 2-3 7 2 9z" fill="#8d6a35"/><circle cx="${a + .5}" cy="${b - 27}" r="3.200" fill="#8d6a35"/>`); }
+  if (X.mascot) { const [a, b] = P(10.6, 14.8); front.push(`<g class="hop"><ellipse cx="${a}" cy="${b - 7}" rx="6" ry="7" fill="${kit.main}"/><circle cx="${a}" cy="${b - 17}" r="6.500" fill="#d9964a"/><circle cx="${a - 5}" cy="${b - 22}" r="2.500" fill="#d9964a"/><circle cx="${a + 5}" cy="${b - 22}" r="2.500" fill="#d9964a"/><circle cx="${a - 2}" cy="${b - 18}" r="1"/><circle cx="${a + 2.500}" cy="${b - 18}" r="1"/></g>`); }
+  return front.join('');
+}
 
 let seed = 1;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -44,11 +79,11 @@ function crowd(rows, density, kit) {
     return `<circle cx="${x.toFixed(1)}" cy="${(y - 3).toFixed(1)}" r="1.9" fill="${tones[Math.floor(rand() * tones.length)]}"/>`;
   }).join('')).join('');
 }
-const tree = (x, y, s = 1) => { const [a, b] = P(x, y); return `<ellipse cx="${a + 4}" cy="${b + 1}" rx="${9 * s}" ry="${4 * s}" fill="#12301c" opacity=".22"/><rect x="${a - 1.3}" y="${b - 9 * s}" width="2.6" height="${9 * s}" fill="#5c4632"/><circle cx="${a}" cy="${b - 15 * s}" r="${8.5 * s}" fill="#2f6b3a"/><circle cx="${a - 2.5 * s}" cy="${b - 18 * s}" r="${5 * s}" fill="#458a4b"/>`; };
+export const tree = (x, y, s = 1) => { const [a, b] = P(x, y); return `<ellipse cx="${a + 4}" cy="${b + 1}" rx="${9 * s}" ry="${4 * s}" fill="#12301c" opacity=".22"/><rect x="${a - 1.3}" y="${b - 9 * s}" width="2.6" height="${9 * s}" fill="#5c4632"/><circle cx="${a}" cy="${b - 15 * s}" r="${8.5 * s}" fill="#2f6b3a"/><circle cx="${a - 2.5 * s}" cy="${b - 18 * s}" r="${5 * s}" fill="#458a4b"/>`; };
 
 function pitch(L, kit) {
   const x0 = 5, y0 = 5, x1 = 11, y1 = 14, mud = Math.max(0, 5 - L);
-  const g1 = ['#6f8f45', '#6f8f45', '#66953f', '#5b9a3c', '#4f9d3b', '#469f3c', '#3da03e', '#36a141', '#2fa244'][L];
+  const g1 = ['#6f8f45', '#6f8f45', '#66953f', '#5b9a3c', '#4f9d3b', '#469f3c', '#3da03e', '#36a141', '#2fa244', '#2aa445', '#25a648'][L];
   let o = poly([[x0 - .45, y0 - .45], [x1 + .45, y0 - .45], [x1 + .45, y1 + .45], [x0 - .45, y1 + .45]], shade(g1, -0.1));
   for (let i = 0; i < 9; i++) o += poly([[x0, y0 + i], [x1, y0 + i], [x1, y0 + i + 1], [x0, y0 + i + 1]], i % 2 ? g1 : shade(g1, L > 2 ? 0.1 : 0.04));
   // Mud where the wear is worst: goalmouths, then the middle.
@@ -65,7 +100,7 @@ function pitch(L, kit) {
 
 function mainStand(L, kit, fill) {
   if (!L) return plot(2.4, 5.6, 4.4, 13.4);
-  const half = 1.2 + L * 0.36, y0 = 9.5 - half, y1 = 9.5 + half, rows = Math.min(6, 2 + Math.ceil(L / 2)), depth = .36, front = 4.4, seat = L >= 3 ? kit.main : '#a7855a';
+  const half = Math.min(4.5, 1.2 + L * 0.36), y0 = 9.5 - half, y1 = 9.5 + half, rows = Math.min(7, 2 + Math.ceil(L / 2)), depth = .36, front = 4.4, seat = L >= 3 ? kit.main : '#a7855a';
   const back = front - rows * depth, H = rows * 6 + 8, people = [];
   let o = shadow(back, y0, front, y1, .4) + box(back - .25, y0, back, y1, 0, H + 13, L >= 5 ? '#d8dcdf' : '#9a6a50');
   for (let r = rows - 1; r >= 0; r--) {
@@ -83,7 +118,7 @@ function mainStand(L, kit, fill) {
   return o;
 }
 function terrace(L, kit, fill) {
-  const half = 1.3 + L * 0.21, x0 = 8 - half, x1 = 8 + half, rows = Math.min(7, 1 + L), depth = .3, front = 4.35, people = [];
+  const half = Math.min(3, 1.3 + L * 0.21), x0 = 8 - half, x1 = 8 + half, rows = Math.min(7, 1 + L), depth = .3, front = 4.35, people = [];
   const back = front - rows * depth, H = rows * 4.5;
   let o = shadow(x0, back, x1, front, .4);
   for (let r = rows - 1; r >= 0; r--) {
@@ -129,7 +164,7 @@ function training(L, kit) {
   if (L >= 3) o += box(x0 + .1, y1 - .9, x0 + 1, y1 - .1, 0, 10, kit.main);
   return o;
 }
-function plot(x0, y0, x1, y1) {
+export function plot(x0, y0, x1, y1) {
   return `<polygon points="${[[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(p => pt(...p)).join(' ')}" fill="#8a7a4e" fill-opacity=".45" stroke="#fff" stroke-opacity=".75" stroke-width="1.4" stroke-dasharray="5 4"/>`;
 }
 function floodlights(L) {
@@ -145,6 +180,14 @@ function scaffold(cx, cy, w = 34, h = 26) {
   return o + `<path d="M${x} ${y + h}l${w / 3} ${-h}M${x + w / 1.5} ${y + h}l${w / 3} ${-h}"/></g>`;
 }
 
+// Scenery only changes with the division and the crowd, so it is built once and kept.
+const kept = {};
+function scenery(kind, size, busy) {
+  const key = `${size}.${busy}`;
+  if (kept[kind]?.key !== key) kept[kind] = { key, ...groundLand(size, busy / 10) };
+  return kept[kind];
+}
+
 // Where each building's label sits and where a finger can hit it: centre x, y in tiles, lift, tap half-width/height.
 export const SPOTS = {
   terrace: [8, 3.4, 18, 66, 40], stand: [3.6, 9.5, 20, 58, 62], clubhouse: [13.3, 6.6, 18, 38, 34], shop: [13.1, 10.4, 10, 34, 27],
@@ -153,18 +196,21 @@ export const SPOTS = {
 export const SIZE = [424, 496];
 export const spot = k => { const [x, y, z] = SPOTS[k]; return P(x, y, z); };
 
-export function drawGround(s, kit) {
+export function drawGround(s, kit, dark = false) {
   seed = 7;
   const B = s.buildings, cap = capacity(s), fill = Math.min(0.95, 0.12 + 0.8 * Math.min(1, s.fans / cap));
+  const land = scenery('g', s.tier, Math.round(fill * 10));
   const p = pitch(B.pitch, kit), [fb, ff] = floodlights(B.pitch), busy = new Set(s.building.map(b => b.k));
   const sc = k => busy.has(k) ? scaffold(SPOTS[k][0], SPOTS[k][1] + .6, k === 'pitch' ? 26 : 38, 28) : '';
   const path = poly([[11.75, 3], [12.15, 3], [12.15, 16], [11.75, 16]], '#b9ab86') + poly([[5, 14.9], [12.1, 14.9], [12.1, 15.3], [5, 15.3]], '#b9ab86');
   return `<svg class="scene" viewBox="0 0 ${SIZE[0]} ${SIZE[1]}" aria-hidden="true">
-    ${path}${tree(3, 2.4)}${tree(1.6, 3.2, 1.15)}${tree(12.4, 2.6, .9)}${tree(14.6, 3.8, 1.1)}
+    ${land.back}<g class="plotland">${poly([[1.2, 1.6], [15.7, 1.6], [15.7, 19], [1.2, 19]], '#7cb056')}</g>${path}${tree(3, 2.4)}${tree(1.6, 3.2, 1.15)}${tree(12.4, 2.6, .9)}${tree(14.6, 3.8, 1.1)}
     ${terrace(B.terrace, kit, fill)}${sc('terrace')}${fb}${p.ground}${p.flags}
     ${mainStand(B.stand, kit, fill)}${sc('stand')}${sc('pitch')}
     ${clubhouse(B.clubhouse, kit)}${sc('clubhouse')}${shop(B.shop, kit)}${sc('shop')}${p.front}${ff}
     ${academy(B.academy, kit)}${sc('academy')}${training(B.training, kit)}${sc('training')}
     ${tree(4, 17.2, 1.1)}${tree(5.2, 18.6, .9)}${tree(12.6, 17.6, 1.1)}
+    ${walkers(kit)}${extras(s, kit)}${land.front}
+    ${dark ? nightfall([...(B.pitch >= 3 ? [[...P(8, 9.5), 175]] : []), [...spot('clubhouse'), 52], ...['shop', 'academy'].filter(k => B[k]).map(k => [...spot(k), 38]), ...(B.stand >= 4 ? [[...spot('stand'), 60]] : []), ...lamps('ground')]) : ''}
   </svg>`;
 }

@@ -1,6 +1,6 @@
 // All the numbers that shape the game live here, so balancing never means touching logic.
 
-export const MAX_LEVEL = 8;
+export const MAX_LEVEL = 10;
 export const SQUAD_MAX = 24;
 export const SQUAD_MIN = 14;
 export const MATCHES_PER_MARKET = 3;
@@ -10,27 +10,29 @@ export const SECOND_CREW_COST = 12000;
 
 const MIN = 60e3, HOUR = 60 * MIN;
 // Real time to reach each level (index = the level being built).
-export const BUILD_TIME = [0, 1 * MIN, 5 * MIN, 30 * MIN, 2 * HOUR, 5 * HOUR, 10 * HOUR, 18 * HOUR, 30 * HOUR];
+export const BUILD_TIME = [0, 1 * MIN, 5 * MIN, 30 * MIN, 2 * HOUR, 5 * HOUR, 10 * HOUR, 18 * HOUR, 30 * HOUR, 36 * HOUR, 48 * HOUR];
 
 export const TIERS = [
-  { name: 'County League',     short: 'County',   ticket: 5,  sponsor: 110,  prize: 2500,  fanCap: 900,   strength: [21, 37], market: 27 },
-  { name: 'Regional Premier',  short: 'Regional', ticket: 8,  sponsor: 350,  prize: 9000, fanCap: 3200,  strength: [36, 52], market: 42 },
-  { name: 'National Division', short: 'National', ticket: 9,  sponsor: 1200, prize: 45000, fanCap: 11000, strength: [51, 69], market: 58 },
+  { name: 'County League',     short: 'County',   ticket: 5,  sponsor: 110,  prize: 2500,  fanCap: 900,   strength: [22, 39], market: 26 },
+  { name: 'Regional Premier',  short: 'Regional', ticket: 8,  sponsor: 350,  prize: 9000, fanCap: 3200,  strength: [40, 58], market: 40 },
+  { name: 'National Division', short: 'National', ticket: 9,  sponsor: 1200, prize: 45000, fanCap: 11000, strength: [57, 73], market: 54 },
+  { name: 'Championship Division', short: 'Championship', ticket: 11, sponsor: 3200, prize: 160000, fanCap: 17000, strength: [73, 86], market: 67 },
+  { name: 'Elite League', short: 'Elite', ticket: 15, sponsor: 8000, prize: 600000, fanCap: 25000, strength: [84, 95], market: 78 },
 ];
 
 export const BUILDINGS = {
   clubhouse: { name: 'Clubhouse', base: 500, start: 1, blurb: 'The bar earns money while you are away. Everything else can only be built one level above it.',
-    hourly: [0, 60, 105, 185, 320, 560, 980, 1700, 3000], spend: [0, 1, 1.4, 1.8, 2.3, 2.9, 3.6, 4.4, 5.4] },
+    hourly: [0, 60, 105, 185, 320, 560, 980, 1700, 3000, 5000, 8000], spend: [0, 1, 1.4, 1.8, 2.3, 2.9, 3.6, 4.4, 5.4, 6.5, 8] },
   terrace: { name: 'Terrace', base: 350, start: 1, blurb: 'Cheap standing room behind the goal. More space means more tickets sold.',
-    capacity: [0, 180, 320, 550, 900, 1400, 2100, 3000, 4200] },
+    capacity: [0, 180, 320, 550, 900, 1400, 2100, 3000, 4200, 6000, 8500] },
   stand: { name: 'Main Stand', base: 450, start: 0, blurb: 'Proper seats along the touchline. Seats cost fans a little more than standing.',
-    capacity: [0, 120, 260, 500, 900, 1500, 2400, 3600, 5200] },
+    capacity: [0, 120, 260, 500, 900, 1500, 2400, 3600, 5200, 8200, 13000] },
   pitch: { name: 'Pitch', base: 300, start: 1, blurb: 'A better surface makes you stronger at home and takes less out of tired legs.',
-    home: [0, 0, 1, 2, 3, 4, 5, 6, 7] },
+    home: [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
   training: { name: 'Training Ground', base: 400, start: 0, blurb: 'Players improve faster and recover fitness sooner.' },
   academy: { name: 'Academy', base: 650, start: 0, blurb: 'Brings through a young player every few matches. Higher levels find better ones.' },
   shop: { name: 'Club Shop', base: 550, start: 0, blurb: 'Sells scarves and shirts around the clock. Fills up like the bar does.',
-    hourly: [0, 45, 85, 160, 290, 520, 930, 1650, 2900] },
+    hourly: [0, 45, 85, 160, 290, 520, 930, 1650, 2900, 4900, 8000] },
 };
 export const COST_GROWTH = 2.5;
 
@@ -58,28 +60,123 @@ export const TEAM_NAMES = [
   ['Marlow Fen Rovers', 'Pottersby Town', 'Eastwick Colliery', 'Dunmere Athletic', 'Saltby Harbour', 'Little Orton', 'Brackley Moor', 'Hexley Works', 'Coldbrook United', 'Tanner Street', 'Wickham Heath FC'],
   ['Thorncastle Town', 'Aldermoor City', 'Penhallow Athletic', 'Stoneferry Rangers', 'Ravensea', 'Kirkhollow United', 'Millgate Victoria', 'Fordingham Town', 'Oxley Park', 'Westering Albion', 'Harrowdale', 'Denborough'],
   ['Castlemere City', 'Northolme United', 'Blackwater Albion', 'Severnside', 'Kingsferry Town', 'Wolverdale', 'Port Ansley', 'Greyminster', 'Royal Ashdown', 'Trentham Forest', 'Easthaven Athletic', 'Holmbridge'],
+  ['Silverdock', 'Whitcombe Hall', 'Stanmere United', 'Ironbridge Vale', 'Cathedral Town', 'Lynwater', 'North Quay', 'Marchgate City', 'Fairhaven Rovers', 'Queensbarrow', 'Amberley Park', 'Thornwick'],
+  ['Capital Athletic', 'Imperial Docks', 'Great Westerby', 'Regent City', 'Mersham United', 'Tynehead', 'Solway Royals', 'Kingsminster', 'Old Harbour FC', 'Crownfield', 'Monarch Park', 'Westmoor Albion'],
 ];
 
 export const FIRST_NAMES = 'Alfie Ben Callum Danny Dev Ellis Femi Finn George Harvey Ibrahim Jack Jamal Jordan Kieran Kofi Lee Lewis Liam Luca Marcus Mason Mo Nathan Ollie Omar Owen Reece Rhys Ryan Sam Shaun Theo Tom Tyrone Will Yusuf Zak'.split(' ');
 export const LAST_NAMES = 'Abbott Adeyemi Ahmed Barlow Bell Boateng Briggs Carver Clarke Cole Dawson Doyle Ellison Farrow Fletcher Gill Grant Hale Hobbs Hussain Ingram Jarvis Kane Khan Lowe Marsh Mensah Moss Naylor Okafor Osborne Parry Pike Quinn Ramsay Rowe Shaw Singh Stokes Tate Turner Vance Walsh Webb Yates'.split(' ');
 
-// Shown one at a time as the chairman's next target.
+/* ---------- your own money: businesses, home, cars and extras for the ground ---------- */
+
+export const START_WALLET = 400;
+export const BIZ_MAX = 10;
+export const BIZ_COST_GROWTH = 1.85, BIZ_INCOME_GROWTH = 1.42;
+// Every business pays you by the hour and also gives the club a lift, so what you own matters on the pitch.
+export const BUSINESSES = {
+  van:     { name: 'Burger Van',    buy: 250,    hourly: 40,   perk: 6, link: 'matchday bar and food sales', blurb: 'Onions, steam and a queue. Fans spend more on match days.' },
+  taxi:    { name: 'Taxi Firm',     buy: 1500,   hourly: 150,   perk: 1.5, link: 'home crowds', blurb: 'Gets people to the ground who would have stayed in.' },
+  gym:     { name: 'Gym',           buy: 7000,   hourly: 480,  perk: 4, link: 'fitness recovery', blurb: 'Your players train here for free and recover faster.' },
+  brewery: { name: 'Brewery',       buy: 32000,  hourly: 1500,  perk: 7, link: 'clubhouse takings', blurb: 'Your own beer behind your own bar.' },
+  builder: { name: 'Building Firm', buy: 130000, hourly: 4600, perk: -4, link: 'building time at the ground', blurb: 'Your crews turn up when they say they will.' },
+  hotel:   { name: 'Hotel',         buy: 650000, hourly: 15000, perk: 5, link: 'sponsor money', blurb: 'Where sponsors stay, eat and sign things.' },
+};
+export const MANAGER_COST = 6;          // times the price of the business
+export const INVEST_LIMIT = [5000, 25000, 120000, 600000, 3000000]; // what the league lets you put in per season
+export const HOMES = [
+  { name: 'Bedsit above the chippy', cost: 0 }, { name: 'Terraced house', cost: 5000 }, { name: 'Semi with a drive', cost: 45000 },
+  { name: 'Farmhouse', cost: 320000 }, { name: 'Manor house', cost: 2500000 }, { name: 'Country estate', cost: 16000000 },
+];
+export const CARS = [
+  { name: 'Rusty hatchback', cost: 0, c: '#9a6b45' }, { name: 'Family estate', cost: 2200, c: '#5d7f99' }, { name: 'Company saloon', cost: 19000, c: '#2c3138' },
+  { name: 'Classic convertible', cost: 130000, c: '#b8232f' }, { name: 'Supercar', cost: 950000, c: '#f2b705' }, { name: 'Helicopter', cost: 7000000, c: '#1f4fb5' },
+];
+export const EXTRAS = {
+  flags:     { name: 'Flags round the pitch', cost: 700, perk: 'Players start each match in better spirits' },
+  mascot:    { name: 'Club mascot', cost: 3500, perk: 'Wins bring in 10% more new fans' },
+  board:     { name: 'Electronic scoreboard', cost: 16000, perk: 'Fans spend 10% more on match days' },
+  gates:     { name: 'Iron gates', cost: 60000, perk: 'Home crowds up 4%' },
+  statue:    { name: 'Statue outside', cost: 250000, perk: 'Sponsors pay 10% more', need: s => s.stats.titles.some(Boolean) ? null : 'Win a title first' },
+  fireworks: { name: 'Goal fireworks', cost: 900000, perk: 'Wins bring in another 10% more fans' },
+};
+
+/* ---------- players, scouting and the cup ---------- */
+
+export const TRAITS = {
+  engine:   { name: 'Engine', text: 'Barely tires' },
+  clinical: { name: 'Clinical', text: 'Scores more of the chances they get' },
+  leader:   { name: 'Leader', text: 'Lifts the whole team when they start' },
+  hero:     { name: 'Local hero', text: 'Brings extra fans through the gate' },
+  glass:    { name: 'Injury prone', text: 'Gets hurt twice as often' },
+  prodigy:  { name: 'Hard worker', text: 'Improves half as fast again' },
+};
+export const TRIPS = {
+  park:   { name: 'Sunday league pitches', time: 30 * MIN, cost: 0.25, miss: 0.25, text: 'Cheap and quick. Often comes back with nobody.' },
+  coast:  { name: 'Around the country', time: 4 * HOUR, cost: 0.9, miss: 0.1, text: 'A decent chance of someone who can play now.' },
+  abroad: { name: 'Overseas', time: 12 * HOUR, cost: 2.4, miss: 0.05, text: 'Young talent, and the best chance of a gem.' },
+};
+export const CUP_AFTER = [2, 6, 10, 15, 20];   // league matches played before each cup round
+export const CUP_ROUNDS = ['First round', 'Second round', 'Quarter-final', 'Semi-final', 'Final'];
+export const CUP_PRIZE = [0.12, 0.25, 0.5, 1, 2.5];  // share of the division's prize money
+
+// Shown one at a time as the chairman's next target. `id` is saved, so never change one.
 export const GOALS = [
-  { text: 'Play your first match', reward: 200, done: s => s.stats.played >= 1 },
-  { text: 'Upgrade the Terrace to level 2', reward: 200, done: s => s.buildings.terrace >= 2 },
-  { text: 'Win a match', reward: 250, done: s => s.stats.won >= 1 },
-  { text: 'Build a Training Ground', reward: 300, done: s => s.buildings.training >= 1 },
-  { text: 'Sign a player', reward: 250, done: s => s.stats.signed >= 1 },
-  { text: 'Upgrade the Clubhouse to level 2', reward: 400, done: s => s.buildings.clubhouse >= 2 },
-  { text: 'Build the Main Stand', reward: 400, done: s => s.buildings.stand >= 1 },
-  { text: 'Get 300 fans', reward: 500, done: s => s.fans >= 300 },
-  { text: 'Open an Academy', reward: 600, done: s => s.buildings.academy >= 1 },
-  { text: 'Win 10 matches', reward: 700, done: s => s.stats.won >= 10 },
-  { text: 'Open the Club Shop', reward: 700, done: s => s.buildings.shop >= 1 },
-  { text: 'Finish a season in the top half', reward: 1500, done: s => s.stats.bestFinish[0] <= 6 || s.tier > 0 },
-  { text: 'Upgrade the Clubhouse to level 4', reward: 2500, done: s => s.buildings.clubhouse >= 4 },
-  { text: 'Win promotion to the Regional Premier', reward: 5000, done: s => s.stats.topTier >= 1 },
-  { text: 'Fit 1,500 people in the ground', reward: 6000, done: (s, e) => e.capacity(s) >= 1500 },
-  { text: 'Win promotion to the National Division', reward: 25000, done: s => s.stats.topTier >= 2 },
-  { text: 'Win the National Division', reward: 100000, done: s => s.stats.titles[2] >= 1 },
+  { id: 'play', text: 'Play your first match', reward: 200, done: s => s.stats.played >= 1 },
+  { id: 'van', text: 'Buy the Burger Van in Town', reward: 200, done: s => s.biz.van >= 1 },
+  { id: 'terrace2', text: 'Upgrade the Terrace to level 2', reward: 200, done: s => s.buildings.terrace >= 2 },
+  { id: 'win', text: 'Win a match', reward: 250, done: s => s.stats.won >= 1 },
+  { id: 'training', text: 'Build a Training Ground', reward: 300, done: s => s.buildings.training >= 1 },
+  { id: 'trip', text: 'Send your scout on a trip', reward: 250, done: s => s.stats.trips >= 1 },
+  { id: 'sign', text: 'Sign a player', reward: 250, done: s => s.stats.signed >= 1 },
+  { id: 'club2', text: 'Upgrade the Clubhouse to level 2', reward: 400, done: s => s.buildings.clubhouse >= 2 },
+  { id: 'stand', text: 'Build the Main Stand', reward: 400, done: s => s.buildings.stand >= 1 },
+  { id: 'taxi', text: 'Buy the Taxi Firm', reward: 500, done: s => s.biz.taxi >= 1 },
+  { id: 'fans300', text: 'Get 300 fans', reward: 500, done: s => s.fans >= 300 },
+  { id: 'academy', text: 'Open an Academy', reward: 600, done: s => s.buildings.academy >= 1 },
+  { id: 'cup', text: 'Win a cup tie', reward: 700, done: s => s.stats.cupWins >= 1 },
+  { id: 'win10', text: 'Win 10 matches', reward: 700, done: s => s.stats.won >= 10 },
+  { id: 'shop', text: 'Open the Club Shop', reward: 700, done: s => s.buildings.shop >= 1 },
+  { id: 'half', text: 'Finish a season in the top half', reward: 1500, done: s => s.stats.bestFinish[0] <= 6 || s.tier > 0 },
+  { id: 'club4', text: 'Upgrade the Clubhouse to level 4', reward: 2500, done: s => s.buildings.clubhouse >= 4 },
+  { id: 'up1', text: 'Win promotion to the Regional Premier', reward: 5000, done: s => s.stats.topTier >= 1 },
+  { id: 'home1', text: 'Move out of the bedsit', reward: 3000, done: s => s.home >= 1 },
+  { id: 'cap1500', text: 'Fit 1,500 people in the ground', reward: 6000, done: (s, e) => e.capacity(s) >= 1500 },
+  { id: 'biz4', text: 'Own four businesses', reward: 12000, done: s => Object.values(s.biz).filter(Boolean).length >= 4 },
+  { id: 'up2', text: 'Win promotion to the National Division', reward: 25000, done: s => s.stats.topTier >= 2 },
+  { id: 'title3', text: 'Win promotion to the Championship Division', reward: 100000, done: s => s.stats.topTier >= 3 },
+  { id: 'biz6', text: 'Own every business in town', reward: 150000, done: s => Object.values(s.biz).every(Boolean) },
+  { id: 'up4', text: 'Win promotion to the Elite League', reward: 500000, done: s => s.stats.topTier >= 4 },
+  { id: 'cupwin', text: 'Win the cup', reward: 500000, done: s => s.stats.cups >= 1 },
+  { id: 'elite', text: 'Be champions of the Elite League', reward: 2000000, done: s => s.stats.titles[4] >= 1 },
+];
+export const LEGEND_GAMES = 60;       // matches for the club that earn a place on the wall
+// Three of these come up each day. `count` only ever goes up, so progress is the change since the morning.
+export const JOBS = [
+  { text: 'Play three matches', of: 3, count: s => s.stats.played }, { text: 'Win a match', of: 1, count: s => s.stats.won },
+  { text: 'Collect takings four times', of: 4, count: s => s.stats.collects }, { text: 'Start work on a building', of: 1, count: s => s.stats.works },
+  { text: 'Send your scout out', of: 1, count: s => s.stats.trips }, { text: 'Buy or expand a business', of: 1, count: s => s.stats.grown },
+];
+export const DAY_PAY = [120, 600, 3000, 15000, 70000];
+export const OLD_GOALS = ['play', 'terrace2', 'win', 'training', 'sign', 'club2', 'stand', 'fans300', 'academy', 'win10', 'shop', 'half', 'club4', 'up1', 'cap1500', 'up2', 'title3'];
+
+// Badges pay into your own pocket.
+export const BADGES = [
+  { id: 'first', name: 'Off the mark', text: 'Win a match', pay: 50, done: s => s.stats.won >= 1 },
+  { id: 'five', name: 'Hammering', text: 'Win by five goals', pay: 300, done: s => (s.records.win?.by || 0) >= 5 },
+  { id: 'streak', name: 'On a roll', text: 'Win five in a row', pay: 500, done: s => s.records.streak >= 5 },
+  { id: 'giant', name: 'Giant killers', text: 'Knock out a side from a higher division', pay: 1000, done: s => s.stats.giants >= 1 },
+  { id: 'gem', name: 'Diamond in the rough', text: 'Have your scout find a gem', pay: 1000, done: s => s.stats.gems >= 1 },
+  { id: 'full', name: 'Full house', text: 'Sell out the ground', pay: 300, done: s => s.stats.sellouts >= 1 },
+  { id: 'thousand', name: 'Four figures', text: 'Draw a crowd of 1,000', pay: 1500, done: s => s.records.crowd >= 1000 },
+  { id: 'fifteen', name: 'Goal machine', text: 'Have a player score 15 in a season', pay: 1500, done: s => (s.records.scorer?.goals || 0) >= 15 },
+  { id: 'own', name: 'One of our own', text: 'Have an academy player reach 50 matches', pay: 3000, done: s => s.squad.some(p => p.home && (p.total || 0) >= 50) },
+  { id: 'title', name: 'Champions', text: 'Win any division', pay: 5000, done: s => s.stats.titles.some(Boolean) },
+  { id: 'boss', name: 'Hands off', text: 'Put a manager in charge of a business', pay: 1000, done: s => Object.values(s.staff).some(Boolean) },
+  { id: 'hundred', name: 'Centurions', text: 'Win 100 matches', pay: 20000, done: s => s.stats.won >= 100 },
+  { id: 'car', name: 'Midlife crisis', text: 'Buy the classic convertible', pay: 10000, done: s => s.car >= 3 },
+  { id: 'ten', name: 'Ten thousand strong', text: 'Draw a crowd of 10,000', pay: 100000, done: s => s.records.crowd >= 10000 },
+  { id: 'cupb', name: 'Silverware', text: 'Win the cup', pay: 200000, done: s => s.stats.cups >= 1 },
+  { id: 'legend', name: 'On the wall', text: 'See a player off after 60 matches', pay: 5000, done: s => s.legends.length >= 1 },
+  { id: 'week', name: 'Good habits', text: 'Finish all three jobs on seven days', pay: 2000, done: s => s.stats.days >= 7 },
+  { id: 'estate', name: 'Lord of the manor', text: 'Buy the country estate', pay: 500000, done: s => s.home >= 5 },
 ];
