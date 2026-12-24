@@ -1,0 +1,14 @@
+# Groundwork
+
+A football club builder for iPhone. Plain HTML, CSS and JavaScript with no build step and no dependencies.
+
+- `docs/data.js`: every balance number (prices, build times, divisions, targets)
+- `docs/engine.js`: the rules, with no screen code. Goals are a Poisson process driven by attack minus defence
+- `docs/scene.js`: draws the ground from the building levels
+- `docs/ui.js`: screens and taps. `docs/save.js`: saving and backup codes. `docs/sw.js`: the offline copy
+
+Run it with `npm start`, test it with `npm test`, and check the pacing with `npm run balance`.
+`node tests/browser.mjs` plays the app at iPhone size and needs Playwright.
+
+After changing any file in `docs/`, bump `VERSION` in `docs/sw.js`, or phones will keep the old copy.
+GitHub Pages serves `docs/` from the `main` branch. On an iPhone, open that address in Safari and use Add to Home Screen.
