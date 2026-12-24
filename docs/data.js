@@ -8,8 +8,8 @@ export const MATCHES_PER_MARKET = 5;
 export const INCOME_CAP_HOURS = 4;       // takings pile up for this long, then wait to be collected
 export const FULL_RECOVERY_HOURS = 0.5;    // 0% to 100% fitness with no training ground
 export const MATCH_TIRE = 25;            // fitness one match takes out of a player
-export const MATCH_MONEY = 0.35;         // scales everything a match earns or costs
-export const GROWTH = 0.026;             // ability gained per match before age and coaching
+export const MATCH_MONEY = 0.28;         // scales everything a match earns or costs
+export const GROWTH = 0.022;             // ability gained per match before age and coaching
 export const FAN_PACE = 0.45;            // how far a result moves the fan base
 export const DESK_CHANCE = 0.18;         // matches that leave something on your desk
 export const ACADEMY_EVERY = 18;         // matches between prospects, less one for each academy level
@@ -21,11 +21,11 @@ const MIN = 60e3, HOUR = 60 * MIN;
 export const BUILD_TIME = [0, 1 * MIN, 5 * MIN, 30 * MIN, 2 * HOUR, 5 * HOUR, 10 * HOUR, 18 * HOUR, 30 * HOUR, 36 * HOUR, 48 * HOUR];
 
 export const TIERS = [
-  { name: 'County League',     short: 'County',   ticket: 5,  sponsor: 110,  prize: 1500,  fanCap: 900,   strength: [22, 39], market: 26 },
-  { name: 'Regional Premier',  short: 'Regional', ticket: 6.5,  sponsor: 330,  prize: 5500, fanCap: 3200,  strength: [40, 58], market: 40 },
-  { name: 'National Division', short: 'National', ticket: 5.5, sponsor: 950, prize: 27000, fanCap: 11000, strength: [58, 74], market: 54 },
-  { name: 'Championship Division', short: 'Championship', ticket: 6.5, sponsor: 2200, prize: 95000, fanCap: 17000, strength: [74, 87], market: 67 },
-  { name: 'Elite League', short: 'Elite', ticket: 9, sponsor: 5500, prize: 350000, fanCap: 25000, strength: [85, 95], market: 78 },
+  { name: 'County League',     short: 'County',   ticket: 5,  sponsor: 230,  prize: 1500,  fanCap: 900, keep: 1,   strength: [22, 39], market: 26 },
+  { name: 'Regional Premier',  short: 'Regional', ticket: 6.5,  sponsor: 420,  prize: 5500, fanCap: 3200, keep: 0.9,  strength: [40, 58], market: 40 },
+  { name: 'National Division', short: 'National', ticket: 6.5, sponsor: 950, prize: 27000, fanCap: 11000, keep: 0.7, strength: [58, 74], market: 54 },
+  { name: 'Championship Division', short: 'Championship', ticket: 7.5, sponsor: 2200, prize: 95000, fanCap: 17000, keep: 0.55, strength: [74, 87], market: 67 },
+  { name: 'Elite League', short: 'Elite', ticket: 9.5, sponsor: 5500, prize: 350000, fanCap: 25000, keep: 0.48, strength: [85, 95], market: 78 },
 ];
 
 export const BUILDINGS = {
@@ -42,7 +42,31 @@ export const BUILDINGS = {
   shop: { name: 'Club Shop', base: 550, start: 0, blurb: 'Sells scarves and shirts around the clock. Fills up like the bar does.',
     hourly: [0, 40, 80, 170, 390, 1000, 2500, 5400, 10500, 18500, 31000] },
 };
-export const COST_GROWTH = 2.5;
+export const COST_GROWTH = 2.6;
+
+// Smaller parts of the ground. They have their own staff, so they never hold up the main buildings.
+export const PARTS = {
+  away:   { name: 'Away End', base: 140, blurb: 'Standing room behind the near goal, for visitors and anyone else who will pay.', capacity: [0, 100, 240, 480, 950, 1700, 2800, 4200, 6000, 8500] },
+  roof:   { name: 'Roofs', base: 150, blurb: 'Dry fans will pay more for a ticket, and a roof keeps the noise in.', worth: 0.025, noise: 0.25 },
+  lights: { name: 'Floodlights', base: 130, blurb: 'Evening kick-offs suit people with jobs, so more of your fans turn up.', pull: 0.025 },
+  food:   { name: 'Food Stalls', base: 110, blurb: 'Pies, chips and shorter queues. Everyone who comes spends more.', spend: 0.1 },
+  boxes:  { name: 'Executive Boxes', base: 200, blurb: 'Local firms pay to watch from behind glass, whatever the score.', rent: [0, 0.15, 0.35, 0.65, 1, 1.5, 2.2, 3.2, 4.5, 6] },
+};
+export const PART_MAX = 9;
+export const PART_GROWTH = 3.3;
+export const PART_TIME = 0.5;           // against a main building of the same level
+// `size` scales the stands you already have, `worth` the fair ticket price, `parts` is the highest level of the parts above.
+export const SITES = [
+  { name: 'Your first ground', cost: 0, time: 0, tier: 0, size: 1, worth: 1, fans: 1, parts: 3 },
+  { name: 'A town stadium', cost: 45000, time: 4 * HOUR, tier: 1, size: 1.15, worth: 1.06, fans: 1.05, parts: 5 },
+  { name: 'A city stadium', cost: 650000, time: 10 * HOUR, tier: 2, size: 1.35, worth: 1.13, fans: 1.12, parts: 7 },
+  { name: 'A grand arena', cost: 8000000, time: 24 * HOUR, tier: 4, size: 1.6, worth: 1.25, fans: 1.2, parts: 9 },
+];
+export const STYLES = {
+  bowl:  { name: 'Big bowl', text: 'Stands that hold 10% more people' },
+  tight: { name: 'Tight and loud', text: '1.5 extra strength at home' },
+};
+export const NEW_GROUND_MATCHES = 10;   // home matches that draw a bigger crowd just to see the place
 
 export const FORMATIONS = {
   '4-4-2': { DEF: 4, MID: 4, FWD: 2, att: 0, def: 0 },
@@ -145,6 +169,8 @@ export const GOALS = [
   { id: 'fans300', text: 'Get 300 fans', reward: 500, done: s => s.fans >= 300 },
   { id: 'academy', text: 'Open an Academy', reward: 600, done: s => s.buildings.academy >= 1 },
   { id: 'cup', text: 'Win a cup tie', reward: 700, done: s => s.stats.cupWins >= 1 },
+  { id: 'price', text: 'Set your own ticket price', reward: 300, done: s => s.priceSet },
+  { id: 'part1', text: 'Improve a part of the stadium', reward: 500, done: s => Object.values(s.parts).some(Boolean) },
   { id: 'win10', text: 'Win 10 matches', reward: 700, done: s => s.stats.won >= 10 },
   { id: 'shop', text: 'Open the Club Shop', reward: 700, done: s => s.buildings.shop >= 1 },
   { id: 'half', text: 'Finish a season in the top half', reward: 1500, done: s => s.stats.bestFinish[0] <= 6 || s.tier > 0 },
@@ -152,11 +178,14 @@ export const GOALS = [
   { id: 'up1', text: 'Win promotion to the Regional Premier', reward: 5000, done: s => s.stats.topTier >= 1 },
   { id: 'home1', text: 'Move out of the bedsit', reward: 3000, done: s => s.home >= 1 },
   { id: 'cap1500', text: 'Fit 1,500 people in the ground', reward: 6000, done: (s, e) => e.capacity(s) >= 1500 },
+  { id: 'site1', text: 'Move to a town stadium', reward: 8000, done: s => s.site >= 1 },
   { id: 'biz4', text: 'Own four businesses', reward: 12000, done: s => Object.values(s.biz).filter(Boolean).length >= 4 },
   { id: 'up2', text: 'Win promotion to the National Division', reward: 25000, done: s => s.stats.topTier >= 2 },
   { id: 'title3', text: 'Win promotion to the Championship Division', reward: 100000, done: s => s.stats.topTier >= 3 },
+  { id: 'site2', text: 'Move to a city stadium', reward: 60000, done: s => s.site >= 2 },
   { id: 'biz6', text: 'Own every business in town', reward: 150000, done: s => Object.values(s.biz).every(Boolean) },
   { id: 'up4', text: 'Win promotion to the Elite League', reward: 500000, done: s => s.stats.topTier >= 4 },
+  { id: 'site3', text: 'Move to a grand arena', reward: 400000, done: s => s.site >= 3 },
   { id: 'cupwin', text: 'Win the cup', reward: 500000, done: s => s.stats.cups >= 1 },
   { id: 'elite', text: 'Be champions of the Elite League', reward: 2000000, done: s => s.stats.titles[4] >= 1 },
 ];

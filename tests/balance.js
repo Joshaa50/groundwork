@@ -12,7 +12,7 @@ export function career({ days = 60, checkins = PLAY.regular, matchesPer = 4 } = 
     now = d * 24 * HOUR + h * HOUR; E.tick(s, now);
     for (let i = 0; i < matchesPer; i++) {
       chores(s, now);
-      if (s.seasonEnd) { log.push({ day: d + 1, ...s.seasonEnd, cash: Math.round(s.cash), fans: s.fans, cap: E.capacity(s), team: +E.ratings(s).all.toFixed(1), b: Object.values(s.buildings).join('.'), biz: Object.values(s.biz).join('.'), wallet: Math.round(s.wallet) }); E.newSeason(s); s.deal = 'steady'; }
+      if (s.seasonEnd) { log.push({ day: d + 1, ...s.seasonEnd, cash: Math.round(s.cash), fans: s.fans, cap: E.capacity(s), team: +E.ratings(s).all.toFixed(1), b: Object.values(s.buildings).join('.'), biz: Object.values(s.biz).join('.'), site: `${s.site}/${Object.values(s.parts).join('.')} £${s.price}`, wallet: Math.round(s.wallet) }); E.newSeason(s); s.deal = 'steady'; }
       const xi = E.pickXI(s); if (xi.reduce((t, x) => t + x.p.fitness, 0) / 11 < 45) break;
       const tier = s.tier; E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.min === 60) for (let q = 0; q < 3; q++) { const o = s.live.xi.map(x => { const b = E.bench(s).map(p => [E.subGain(s, x.id, p.id), p.id]).sort((a, c) => c[0] - a[0])[0]; return b && [b[0], x.id, b[1]]; }).filter(Boolean).sort((a, c) => c[0] - a[0])[0]; if (o?.[0] > 1) E.substitute(s, o[1], o[2]); } if (s.live.moment) E.resolveMoment(s, Math.random() < 0.7 ? (MOMENTS[s.live.moment.i] || TALKS[s.live.moment.talk]).best : 0); } { const r = E.finishMatch(s); (clock[tier] ||= []).push([r.money.total - r.money.cup, E.hourly(s, 'clubhouse') + E.hourly(s, 'shop'), E.perHour(s), 25 / E.recoveryPerHour(s)]); } E.newBadges(s);
       if (s.desk) decide(s, 1) ?? decide(s, 0) ?? (s.desk = null);
@@ -22,6 +22,7 @@ export function career({ days = 60, checkins = PLAY.regular, matchesPer = 4 } = 
   }
   return { s, log, clock };
 }
+const worth = (s, p) => { const g = E.forecastGate(s, p); return (g.tickets + g.bar) * (1 + g.fans / s.fans * 12); };
 function chores(s, now) {
   E.claimDay(s, now); s.focus = [...s.squad].sort((a, b) => (b.potential - b.ability) - (a.potential - a.ability))[0].id;
   E.collect(s, 'clubhouse'); E.collect(s, 'shop'); while (E.claimGoal(s));
@@ -46,6 +47,10 @@ function chores(s, now) {
       E.buy(s, p.id); if (s.squad.length > 18 && same.length > 1) E.sell(s, same[0].id);
     }
   }
+  // Move when there is money to spare, otherwise do the cheapest part. Try a few prices and keep whichever pays best without driving fans off.
+  if (s.cash - (D.SITES[s.site + 1]?.cost ?? 1e15) > reserve) E.startMove(s, { style: 'bowl', name: 'New' }, now);
+  for (const k of Object.keys(D.PARTS).sort((a, b) => s.parts[a] - s.parts[b])) if (s.cash - E.partCost(k, s.parts[k]) * 1.5 > reserve) E.startPart(s, k, now);
+  E.setPrice(s, [.8, .9, 1, 1.1, 1.2].map(r => E.fairPrice(s) * r).sort((a, b) => worth(s, b) - worth(s, a))[0]);
   const order = Object.keys(D.BUILDINGS).sort((a, b) => E.upgradeCost(a, s.buildings[a]) - E.upgradeCost(b, s.buildings[b]));
   for (const k of order) if (s.cash - E.upgradeCost(k, s.buildings[k]) > reserve) E.startUpgrade(s, k, now);
 }
@@ -53,7 +58,7 @@ if (process.argv[1].endsWith('balance.js')) {
   const mode = process.argv[2] || 'log', opt = { checkins: PLAY[mode] || PLAY.regular };
   if (mode === 'log') {
     const { log, s } = career({ days: 70 });
-    console.log(log.map(l => `day ${String(l.day).padStart(2)} S${l.season} tier${l.tier + 1} pos ${String(l.pos).padStart(2)} move ${l.move} cash ${l.cash} wallet ${l.wallet} fans ${l.fans}/${l.cap} team ${l.team} lvls ${l.b} biz ${l.biz}`).join('\n'), '\n', s.home, s.car, Object.keys(s.extras).join(), 'cups', s.stats.cups, 'badges', Object.keys(s.badges).length, 'goals', s.goalsDone.length);
+    console.log(log.map(l => `day ${String(l.day).padStart(2)} S${l.season} tier${l.tier + 1} pos ${String(l.pos).padStart(2)} move ${l.move} cash ${l.cash} wallet ${l.wallet} fans ${l.fans}/${l.cap} team ${l.team} lvls ${l.b} biz ${l.biz} site ${l.site}`).join('\n'), '\n', s.home, s.car, Object.keys(s.extras).join(), 'cups', s.stats.cups, 'badges', Object.keys(s.badges).length, 'goals', s.goalsDone.length);
   } else if (mode === 'clock') {
     // What one match earns against what comes in while the squad gets over it.
     const all = [[], [], [], [], []]; for (let i = 0; i < 4; i++) career({ days: 50 }).clock.forEach((c, t) => all[t].push(...c));

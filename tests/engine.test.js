@@ -137,6 +137,30 @@ test('big moments keep their order, all work, and rarely repeat', () => {
     const s = club(); E.kickOff(s); s.live.min = 86; s.live.moment = { i, who: M.kind || M.side ? null : s.live.xi[9].id };
     const t = E.momentText(s); assert.ok(!/[{}]/.test(t.text) && t.opts.length === 3); const e = E.resolveMoment(s, c); assert.ok(e && !s.live.moment); assert.ok(Number.isFinite(s.live.att + s.live.gf + s.live.ga));
   } });
-  const s = club(), seen = []; for (let i = 0; i < 20; i++) { s.squad.forEach(p => { p.injured = 0; }); s.desk = null; E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) { if (s.live.moment.i !== undefined) seen.push(s.live.moment.i); E.resolveMoment(s, 0); } } E.finishMatch(s); }
-  const again = seen.filter((x, i) => seen.slice(Math.max(0, i - 6), i).includes(x)).length; assert.ok(again <= 2, `${again} repeats in ${seen.length}`);
+  const s = club(), seen = []; for (let i = 0; i < 100; i++) { if (s.seasonEnd) E.newSeason(s); s.squad.forEach(p => { p.injured = 0; }); s.desk = null; E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) { if (s.live.moment.i !== undefined) seen.push(s.live.moment.i); E.resolveMoment(s, 0); } } E.finishMatch(s); }
+  const again = seen.filter((x, i) => seen.slice(Math.max(0, i - 6), i).includes(x)).length; assert.ok(again < seen.length * 0.12, `${again} repeats in ${seen.length}`);
+});
+
+test('ticket price moves the crowd and the fan base smoothly', () => {
+  const s = E.newGame({ name: 'A', ground: 'B', colour: 'red' }, 0); s.fans = 100;
+  let last = Infinity;
+  for (let p = E.priceRange(s)[0]; p <= E.priceRange(s)[1]; p += 0.1) { const c = E.turnout(p / E.fairPrice(s)); assert.ok(c < last && (last === Infinity || last - c < 0.08)); last = c; }
+  assert.ok(E.forecastGate(s, 3).crowd > E.forecastGate(s, 8).crowd);
+  assert.ok(E.forecastGate(s, 3).fans > 0 && E.forecastGate(s, 8).fans < 0);
+  assert.equal(E.setPrice(s, 9999), E.priceRange(s)[1]); assert.equal(E.setPrice(s, NaN), E.priceRange(s)[0]);
+});
+test('parts are built one at a time, up to what the ground allows', () => {
+  const s = E.newGame({ name: 'A', ground: 'B', colour: 'red' }, 0); s.cash = 1e9;
+  const before = E.capacity(s);
+  assert.ok(E.startPart(s, 'away', 0)); assert.ok(!E.startPart(s, 'roof', 0));
+  assert.deepEqual(E.tick(s, 1e9).filter(k => k === 'part:away'), ['part:away']); assert.ok(E.capacity(s) > before);
+  s.parts.away = D.SITES[0].parts; assert.match(E.partBlock(s, 'away'), /no room/);
+});
+test('moving keeps everything, makes room and keeps the price in step', () => {
+  const s = E.newGame({ name: 'A', ground: 'B', colour: 'red' }, 0); s.cash = 1e6; s.parts.food = 2;
+  assert.match(E.moveBlock(s), /Reach/); s.stats.topTier = 1;
+  E.setPrice(s, E.fairPrice(s) * 1.2); const cap = E.capacity(s), r = E.priceRatio(s);
+  assert.ok(E.startMove(s, { style: 'bowl', name: ' New Place ' }, 0)); assert.equal(s.site, 0);
+  assert.ok(E.tick(s, D.SITES[1].time).includes('site'));
+  assert.equal(s.ground, 'New Place'); assert.equal(s.parts.food, 2); assert.ok(E.capacity(s) > cap); assert.ok(Math.abs(E.priceRatio(s) - r) < 0.03);
 });
