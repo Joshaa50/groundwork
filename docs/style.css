@@ -133,7 +133,6 @@ th:nth-child(2), td:nth-child(2) { text-align: left; width: 100%; max-width: 0; 
 td:last-child { font-weight: 700; padding-right: 12px; } th:last-child { padding-right: 12px; }
 td:first-child, th:first-child { padding-left: 12px; }
 tr.me td { background: var(--kit); color: var(--kit-ink); font-weight: 600; }
-tr.cut td { border-top: 2px solid var(--good); } tr.drop td { border-top: 2px solid var(--bad); }
 
 .face { width: 40px; height: 40px; border-radius: 8px; flex: none; display: block; }
 .who2 { position: relative; flex: none; } .who2 .pos { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); width: auto; padding: 2px 5px; font-size: 12px; border: 1px solid var(--card); }
@@ -216,3 +215,9 @@ textarea { width: 100%; height: 96px; border: 1px solid #aab5ab; border-radius: 
 #cash, .fans b { display: inline-block; } #cash { display: block; transform-origin: right; }
 .kv b { white-space: nowrap; } .kv b.txt, .kv b.l { white-space: normal; } .tag.cap2 { background: var(--gold); color: #231c04; }
 #app.hid .scene, #app.hid .snow { display: none; } /* nothing under the match needs drawing */
+
+/* leagues */
+.ladder { display: grid; gap: 4px; } .ladder button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 8px; color: var(--ink); font-size: 16px; } .ladder i { font: 800 18px/1 var(--head); width: 14px; color: var(--soft); } .ladder span { flex: 1; } .ladder em { font-style: normal; font-size: 13px; color: var(--soft); }
+.ladder .here { background: var(--kit); border-color: var(--kit); color: var(--kit-ink); font-weight: 700; } .ladder .here i, .ladder .here em { color: inherit; }
+tr.zone td { text-align: left; font: 600 14px/1 var(--head); padding: 7px 10px; background: #e6eae3; color: #4a574e; } tr.zone.up td { background: #2b7f45; color: #fff; } tr.zone.win td { background: var(--gold); color: #231c04; } tr.zone.down td { background: #b5342a; color: #fff; }
+tr.z-up:not(.me) td { background: #e2f2e4; } tr.z-down:not(.me) td { background: #fae5e2; } tr.z-win:not(.me) td { background: #fdf3d3; }
