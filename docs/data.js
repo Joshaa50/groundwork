@@ -165,21 +165,30 @@ export const OLD_GOALS = ['play', 'terrace2', 'win', 'training', 'sign', 'club2'
 // Badges pay into your own pocket.
 export const BADGES = [
   { id: 'first', name: 'Off the mark', text: 'Win a match', pay: 50, done: s => s.stats.won >= 1 },
-  { id: 'five', name: 'Hammering', text: 'Win by five goals', pay: 300, done: s => (s.records.win?.by || 0) >= 5 },
-  { id: 'streak', name: 'On a roll', text: 'Win five in a row', pay: 500, done: s => s.records.streak >= 5 },
+  { id: 'five', near: s => (s.records.win?.by || 0) / 5, name: 'Hammering', text: 'Win by five goals', pay: 300, done: s => (s.records.win?.by || 0) >= 5 },
+  { id: 'streak', near: s => s.streak / 5, name: 'On a roll', text: 'Win five in a row', pay: 500, done: s => s.records.streak >= 5 },
   { id: 'giant', name: 'Giant killers', text: 'Knock out a side from a higher division', pay: 1000, done: s => s.stats.giants >= 1 },
   { id: 'gem', name: 'Diamond in the rough', text: 'Have your scout find a gem', pay: 1000, done: s => s.stats.gems >= 1 },
   { id: 'full', name: 'Full house', text: 'Sell out the ground', pay: 300, done: s => s.stats.sellouts >= 1 },
-  { id: 'thousand', name: 'Four figures', text: 'Draw a crowd of 1,000', pay: 1500, done: s => s.records.crowd >= 1000 },
-  { id: 'fifteen', name: 'Goal machine', text: 'Have a player score 15 in a season', pay: 1500, done: s => (s.records.scorer?.goals || 0) >= 15 },
+  { id: 'thousand', near: s => s.records.crowd / 1000, name: 'Four figures', text: 'Draw a crowd of 1,000', pay: 1500, done: s => s.records.crowd >= 1000 },
+  { id: 'fifteen', near: s => Math.max(...s.squad.map(p => p.goals)) / 15, name: 'Goal machine', text: 'Have a player score 15 in a season', pay: 1500, done: s => (s.records.scorer?.goals || 0) >= 15 },
   { id: 'own', name: 'One of our own', text: 'Have an academy player reach 50 matches', pay: 3000, done: s => s.squad.some(p => p.home && (p.total || 0) >= 50) },
   { id: 'title', name: 'Champions', text: 'Win any division', pay: 5000, done: s => s.stats.titles.some(Boolean) },
   { id: 'boss', name: 'Hands off', text: 'Put a manager in charge of a business', pay: 1000, done: s => Object.values(s.staff).some(Boolean) },
-  { id: 'hundred', name: 'Centurions', text: 'Win 100 matches', pay: 20000, done: s => s.stats.won >= 100 },
+  { id: 'hundred', near: s => s.stats.won / 100, name: 'Centurions', text: 'Win 100 matches', pay: 20000, done: s => s.stats.won >= 100 },
   { id: 'car', name: 'Midlife crisis', text: 'Buy the classic convertible', pay: 10000, done: s => s.car >= 3 },
-  { id: 'ten', name: 'Ten thousand strong', text: 'Draw a crowd of 10,000', pay: 100000, done: s => s.records.crowd >= 10000 },
+  { id: 'ten', near: s => s.records.crowd / 10000, name: 'Ten thousand strong', text: 'Draw a crowd of 10,000', pay: 100000, done: s => s.records.crowd >= 10000 },
   { id: 'cupb', name: 'Silverware', text: 'Win the cup', pay: 200000, done: s => s.stats.cups >= 1 },
-  { id: 'legend', name: 'On the wall', text: 'See a player off after 60 matches', pay: 5000, done: s => s.legends.length >= 1 },
-  { id: 'week', name: 'Good habits', text: 'Finish all three jobs on seven days', pay: 2000, done: s => s.stats.days >= 7 },
+  { id: 'legend', near: s => Math.max(...s.squad.map(p => p.total || 0)) / 60, name: 'On the wall', text: 'See a player off after 60 matches', pay: 5000, done: s => s.legends.length >= 1 },
+  { id: 'week', near: s => s.stats.days / 7, name: 'Good habits', text: 'Finish all three jobs on seven days', pay: 2000, done: s => s.stats.days >= 7 },
   { id: 'estate', name: 'Lord of the manor', text: 'Buy the country estate', pay: 500000, done: s => s.home >= 5 },
 ];
+
+export const SUBS = 3;
+// One sponsor deal a season. `base` scales the usual cheque; `match` adds to it, in units of that cheque.
+export const DEALS = {
+  steady: { name: 'Hartley Insurance', text: 'The same good cheque every match, win or lose.', base: 1.2, match: () => 0 },
+  winner: { name: 'Volt Energy Drinks', text: 'A small cheque, but a big one every time you win.', base: 0.5, match: (m, r, lift) => r === 'W' ? 1.9 * lift : 0 },
+  goals:  { name: 'Boomer Fireworks', text: 'Pays for every goal you score.', base: 0.6, match: (m, r, lift) => m.gf * 0.5 * lift },
+  crowd:  { name: 'The Pie Company', text: 'Very little away from home. Doubles up when the ground is nearly full.', base: 0.4, match: (m, r, lift) => m.gate ? (m.gate.crowd >= m.gate.cap * 0.9 ? 2.4 : 1) * lift : 0 },
+};

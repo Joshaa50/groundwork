@@ -47,7 +47,7 @@ test('a club saved in the first version carries on, mid-match, with its targets 
 });
 test('every desk decision works in every division and never breaks the numbers', () => {
   for (let tier = 0; tier < 5; tier++) for (const e of EVENTS) for (const i of [0, 1]) {
-    const s = club(); s.tier = tier; s.cash = s.wallet = 1e7; s.biz.van = 5; s.squad[0].age = 33; s.squad[1].age = 18; s.form = ['L'];
+    const s = club(); s.tier = tier; s.cash = s.wallet = 1e7; for (const k in s.biz) s.biz[k] = 5; s.streak = 3; s.squad[0].age = 33; s.squad[1].age = 18; s.form = ['L'];
     if (e.when) assert.ok(e.when(s) || tier === 0, e.id);
     s.desk = { id: e.id, who: e.who?.(s) }; assert.ok(e.ask(s) && e.opts[i].label(s)); assert.equal(optionBlock(s, e.opts[i]), null);
     assert.ok(decide(s, i).length > 5); assert.equal(s.desk, null);
@@ -101,4 +101,26 @@ test('a tired team can always play, wins less the more tired it is, and the fore
     for (let i = 0; i < N; i++) { tire(50); s.live = null; assert.ok(E.kickOff(s)); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, null); } won += s.live.gf > s.live.ga; }
     assert.ok(Math.abs(won / N - win[2]) < 0.07, `${won / N} against ${win[2]}`);
   }
+});
+
+test('substitutes help when the legs have gone, are limited, and share the running', () => {
+  const s = club(); s.squad.forEach(p => { p.fitness = 40; p.trait = null; }); E.kickOff(s);
+  while (s.live.min < 60) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, null); }
+  const off = s.live.xi.find(x => x.pos === 'FWD').id, on = E.bench(s).find(p => p.pos === 'FWD') || E.bench(s)[0]; on.fitness = 100; on.ability = 40; on.pos = 'FWD';
+  const att = s.live.att; assert.ok(E.substitute(s, off, on.id)); assert.ok(s.live.att > att); assert.equal(E.substitute(s, on.id, off), null);
+  let n = 0; while (s.live.subs && E.bench(s).length && n++ < 5) E.substitute(s, s.live.xi[n].id, E.bench(s)[0].id);
+  assert.equal(s.live.xi.length, 11); assert.equal(E.substitute(s, s.live.xi[9].id, E.bench(s)[0]?.id), null);
+  while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, null); } E.finishMatch(s); assert.ok(on.fitness > 85 && on.apps === 1);
+});
+test('every sponsor deal pays, overtime halves a job once, and there is always something close', () => {
+  for (const deal of Object.keys(D.DEALS)) { const s = club(); s.deal = deal; E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, null); } const m = E.finishMatch(s).money; assert.ok(Number.isFinite(m.total) && m.sponsor > 0); assert.ok(E.closeTo(s, 0).length); }
+  const s = club(); s.cash = 1e5; s.wallet = 1e5; E.startUpgrade(s, 'terrace', 0); const end = s.building[0].end; assert.ok(E.overtime(s, 'terrace', 0)); assert.equal(s.building[0].end, end / 2); assert.ok(!E.overtime(s, 'terrace', 0));
+});
+
+test('fitness moves the win chance on a smooth slope, with no steps, alongside everything else', () => {
+  const s = club(); s.squad.forEach(p => { p.trait = null; }); s.cup.round = 9; let last = null, most = 0;
+  for (let f = 100; f >= 5; f -= 1) { s.squad.forEach(p => { p.fitness = f; }); const w = E.outlook(s).now[0]; if (last !== null) { assert.ok(w < last, `no change at ${f}%`); most = Math.max(most, last - w); } last = w; }
+  assert.ok(most < 0.01, `biggest single step ${most}`);
+  const by = () => Object.fromEntries(E.factors(s).map(x => [x.id, x.by])), a = by(); assert.ok(a.fitness < 0 && a.venue > 0);
+  s.squad.forEach(p => { p.ability += 10; }); assert.ok(by().players > a.players); s.morale = 90; assert.ok(by().spirit > 0);
 });

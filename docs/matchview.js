@@ -3,8 +3,8 @@ const SHAPES = { '4-4-2': [4, 4, 2], '4-3-3': [4, 3, 3], '5-3-2': [5, 3, 2] };
 const shape = f => { const out = [[0.04, 0.5]]; SHAPES[f].forEach((n, i) => { for (let j = 0; j < n; j++) out.push([0.2 + i * 0.19, (j + 1) / (n + 1)]); }); return out; };
 
 export class MatchView {
-  constructor(canvas, { mine, theirs, home, formation, live }) {
-    Object.assign(this, { c: canvas, x: canvas.getContext('2d'), mine, theirs, home, live });
+  constructor(canvas, { mine, theirs, home, formation, live, sky = 'clear', night = false }) {
+    Object.assign(this, { c: canvas, x: canvas.getContext('2d'), mine, theirs, home, live, sky, night });
     const dpr = Math.min(3, devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight;
     canvas.width = w * dpr; canvas.height = h * dpr; this.x.scale(dpr, dpr); this.w = w; this.h = h;
     this.dir = home ? 1 : -1; // which way you attack
@@ -67,6 +67,7 @@ export class MatchView {
     const [sx, sy] = M(this.ball.x, this.ball.y), lift = this.still ? 0 : Math.min(10, speed * 9);
     g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(sx + 1, sy + 1, 3.4, 1.6, 0, 0, 7); g.fill();
     g.fillStyle = '#fff'; g.strokeStyle = '#222'; g.lineWidth = 1; g.beginPath(); g.arc(sx, sy - 3 - lift, 3.4, 0, 7); g.fill(); g.stroke();
+    this.weather(g, w, top, ph, t);
     this.momentum(g, w, h, foot);
     this.bits = this.bits.filter(b => (b.life -= 0.012) > 0);
     for (const b of this.bits) { b.x += b.vx * .4; b.y += b.vy * .5; b.vy += 0.0011; const [a, c] = M(b.x, b.y); g.fillStyle = b.c; g.fillRect(a, c, 4, 4); }
@@ -75,12 +76,19 @@ export class MatchView {
       this.flash -= 0.012;
     }
   }
+  weather(g, w, top, ph, t) {
+    if (this.night) { const l = g.createRadialGradient(w / 2, top + ph / 2, ph * .25, w / 2, top + ph / 2, w * .62); l.addColorStop(0, 'rgba(255,240,190,.08)'); l.addColorStop(1, 'rgba(5,14,40,.42)'); g.fillStyle = l; g.fillRect(0, 0, w, top + ph + 8); }
+    if (this.sky === 'clear') return;
+    const snow = this.sky === 'snow', n = snow ? 70 : 90, time = this.still ? 0 : t; g.fillStyle = 'rgba(255,255,255,.85)'; g.strokeStyle = 'rgba(205,225,240,.45)'; g.lineWidth = 1; g.beginPath();
+    for (let i = 0; i < n; i++) { const r = this.fans[i], q = this.fans[i + n], x = (r * w + time * (snow ? .008 + q * .012 : .05)) % w, y = (q * 997 + time * (snow ? .045 + (i % 5) * .008 : .55)) % (top + ph); if (snow) { g.moveTo(x + 1.6, y); g.arc(x, y, 1.6, 0, 7); } else { g.moveTo(x, y); g.lineTo(x + 1.5, y + 11); } }
+    snow ? g.fill() : g.stroke();
+  }
   /** Who has been on top: bars above the line are you, below are them. */
   momentum(g, w, h, foot) {
     const y = h - foot / 2 + 3, step = (w - 20) / 90;
     g.fillStyle = '#10261a'; g.fillRect(0, h - foot + 8, w, foot); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(10, y, w - 20, 1);
     const v = new Float32Array(92); // each chance swells over a few minutes either side
-    for (const e of this.live.events) for (let d = -3; d <= 3; d++) if (v[e.min + d] !== undefined) v[e.min + d] += (e.side ? -1 : 1) * (e.goal ? 1.5 : e.big ? 1.2 : 0.8) * (1 - Math.abs(d) / 4);
+    for (const e of this.live.events) if (!e.sub) for (let d = -3; d <= 3; d++) if (v[e.min + d] !== undefined) v[e.min + d] += (e.side ? -1 : 1) * (e.goal ? 1.5 : e.big ? 1.2 : 0.8) * (1 - Math.abs(d) / 4);
     for (let i = 1; i <= this.live.min; i++) { const n = Math.max(-1, Math.min(1, v[i])) * 10; g.fillStyle = n > 0 ? this.mine.main === '#1b1b1b' ? '#fff' : this.mine.trim : '#c4d3c8'; g.fillRect(10 + (i - 1) * step, n > 0 ? y - n : y + 1, Math.max(1, step - 1), Math.abs(n)); }
     for (const e of this.live.events) if (e.goal) { g.fillStyle = '#fff'; g.beginPath(); g.arc(10 + (e.min - .5) * step, e.side ? y + 9 : y - 8, 2.6, 0, 7); g.fill(); }
   }

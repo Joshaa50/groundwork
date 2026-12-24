@@ -6,6 +6,7 @@ const u = (s, n) => Math.round(UNIT[s.tier] * n / 10) * 10;
 const gbp = n => '£' + n.toLocaleString('en-GB');
 const mood = (s, n) => { s.morale = Math.max(0, Math.min(100, s.morale + n)); };
 const crowd = (s, pct) => { s.fans = Math.max(80, Math.round(s.fans * (1 + (pct > 0 ? pct * Math.max(0, 1 - s.fans / D.TIERS[s.tier].fanCap) : pct) / 100))); };
+const rest = (s, n) => s.squad.forEach(p => { p.fitness = Math.max(5, Math.min(100, p.fitness + n)); });
 const star = s => [...s.squad].sort((a, b) => b.ability - a.ability)[0];
 const kid = s => [...s.squad].filter(p => p.age <= 22).sort((a, b) => b.potential - a.potential)[0];
 const old = s => s.squad.filter(p => p.age >= 31)[0];
@@ -66,13 +67,49 @@ export const EVENTS = [
   { id: 'song', ask: s => 'The fans have a new song about you. It is not entirely polite.', opts: [
     { label: () => 'Sing along', go: s => { crowd(s, 3); return 'The video does numbers.'; } },
     { label: () => 'Write to the supporters club', go: s => { crowd(s, -2); return 'There is now a second verse.'; } }] },
+  { id: 'physio', ask: () => 'The physio says the squad needs an ice bath. The only bath is a wheelie bin.', opts: [
+    { label: s => `Buy a proper one, ${gbp(u(s, 1.6))}`, cost: s => u(s, 1.6), go: s => { rest(s, 15); return 'Screams all afternoon. Legs like new.'; } },
+    { label: () => 'Use the bin', go: s => { rest(s, 6); mood(s, -3); return 'It works a bit. Nobody will ever speak of it.'; } }] },
+  { id: 'yoga', ask: s => `${star(s).name} has booked a yoga teacher and wants everyone to try it.`, opts: [
+    { label: () => 'Mats out', go: s => { rest(s, 8); mood(s, 3); return 'Two pulled faces, no pulled muscles.'; } },
+    { label: () => 'Hill sprints instead', go: s => { rest(s, -8); s.squad.forEach(p => { p.ability = Math.min(p.potential, p.ability + 0.25); }); return 'They hate you, but they are quicker.'; } }] },
+  { id: 'keys', ask: () => 'The groundsman has locked himself in the shed again.', opts: [
+    { label: () => 'Break the door', go: s => { s.cash -= u(s, 0.5); return 'He is free. The door is not.'; } },
+    { label: () => 'Pass him sandwiches', go: s => { mood(s, 4); return 'He has never been happier. The players take turns to visit.'; } }] },
+  { id: 'raffle', ask: () => 'The supporters club wants a prize for its raffle.', opts: [
+    { label: s => `Give them ${gbp(u(s, 1))} of your own`, own: s => u(s, 1), go: s => { crowd(s, 4); return 'Won by a nan of nine. All nine now come every week.'; } },
+    { label: () => 'A signed ball', go: s => { crowd(s, 1.5); return 'Most of the signatures are even real.'; } }] },
+  { id: 'agent', when: s => s.squad.length > 15, ask: () => 'An agent in a shiny suit says he can sharpen up your worst player in a week.', opts: [
+    { label: s => `Pay him ${gbp(u(s, 1.5))}`, cost: s => u(s, 1.5), go: s => { const p = [...s.squad].sort((a, b) => a.ability - b.ability)[0]; if (Math.random() < 0.55) { p.ability = Math.min(95, p.ability + 3); p.potential = Math.max(p.potential, p.ability); return `It worked. ${p.name} looks a different player.`; } return 'The agent has changed his number.'; } },
+    { label: () => 'Show him the door', go: s => { mood(s, 2); return 'He leaves a card. You bin it.'; } }] },
+  { id: 'wedding', ask: () => 'A couple want to get married on the centre circle.', opts: [
+    { label: s => `Charge them ${gbp(u(s, 2))}`, go: s => { s.cash += u(s, 2); return 'Lovely day. Confetti in the goalmouth until spring.'; } },
+    { label: () => 'It is on the house', go: s => { crowd(s, 3.5); mood(s, 2); return 'The photos are everywhere, and so is the club badge.'; } }] },
+  { id: 'taxis', when: s => s.biz.taxi >= 2, ask: () => 'One of your taxi drivers picked up a rival scout who talks too much.', opts: [
+    { label: () => 'Buy the driver lunch', go: s => { s.wallet += u(s, 1.5); mood(s, 3); return 'You hear all about their line-up, and a tip worth having.'; } },
+    { label: () => 'It would not be right', go: s => { crowd(s, 1.5); return 'Word gets out that you run a decent club.'; } }] },
+  { id: 'brewday', when: s => s.biz.brewery >= 1, ask: () => 'The brewery wants to make a beer named after the club.', opts: [
+    { label: () => 'Strong and dark', go: s => { s.wallet += u(s, 2.5); mood(s, -2); return 'It sells out. Training on Sunday was quiet.'; } },
+    { label: () => 'Light and cheap', go: s => { s.cash += u(s, 2); crowd(s, 1); return 'The bar shifts it by the barrel.'; } }] },
+  { id: 'keeper', ask: () => 'Your keeper has started bringing a lucky garden gnome to matches.', opts: [
+    { label: () => 'Give the gnome a scarf', go: s => { mood(s, 6); return 'He is now the most popular man at the club.'; } },
+    { label: () => 'No gnomes', go: s => { mood(s, -5); return 'You will be blamed for the next goal you let in.'; } }] },
+  { id: 'gym2', when: s => s.biz.gym >= 1, ask: () => 'Your gym is quiet on weekday mornings.', opts: [
+    { label: () => 'Players only until noon', go: s => { rest(s, 12); s.wallet = Math.max(0, s.wallet - u(s, 0.6)); return 'Fresher legs, slightly emptier till.'; } },
+    { label: () => 'Pensioners half price', go: s => { s.wallet += u(s, 1.5); crowd(s, 1); return 'Fierce competition on the rowing machine.'; } }] },
+  { id: 'fog', ask: () => 'Thick fog. The away side want to call the next match off.', opts: [
+    { label: () => 'Agree and rest up', go: s => { rest(s, 18); s.cash -= u(s, 0.8); return 'The lads get their feet up. You refund a few tickets.'; } },
+    { label: () => 'It will clear', go: s => { mood(s, 3); return 'It mostly clears.'; } }] },
+  { id: 'statueidea', when: s => s.streak >= 3, ask: s => `${s.streak} wins in a row and the town is buzzing. The mayor offers a parade.`, opts: [
+    { label: () => 'Open-top bus', go: s => { crowd(s, 6); rest(s, -6); return 'Half the town turned out. The bus broke down twice.'; } },
+    { label: () => 'Save it for a trophy', go: s => { mood(s, 5); return 'The players like that. They want the real one.'; } }] },
 ];
 export function rollEvent(s, rng) {
   const recent = s.lastEvents || [];
   const pool = EVENTS.filter(e => !recent.includes(e.id) && (!e.when || e.when(s)));
   if (!pool.length) return null;
   const e = pool[Math.floor(rng() * pool.length)];
-  s.lastEvents = [...recent, e.id].slice(-9);
+  s.lastEvents = [...recent, e.id].slice(-14);
   return { id: e.id, who: e.who ? e.who(s) : null };
 }
 export const eventOf = s => s.desk ? EVENTS.find(e => e.id === s.desk.id) || null : null;

@@ -66,3 +66,16 @@ export function townLand(size) {
     + poolAt(20.2, 21.4) + row(9, i => tree(18.2 + (i % 3) * 2.6 + rand(), 17 + Math.floor(i / 3) * 2.7 + rand(), .7 + rand() * .4)) + row(1 + size * 2, i => house(15.4 + (i % 2) * -2.3, 25 + Math.floor(i / 2) * 2.3));
   return { back, front };
 }
+
+/* ---------- the time of year ---------- */
+
+/** A season runs from summer to spring, so the view changes as the matches go by. */
+export const timeOfYear = round => round < 6 ? 'summer' : round < 11 ? 'autumn' : round < 17 ? 'winter' : 'spring';
+const GRASS = ['#6fa04c', '#76a852', '#7cb056', '#83ab5e', '#8ab265', '#a9b98a', '#7bb255', '#5f9a4a', '#7fb85a', '#c9b458', '#9b7c50'];
+const pairs = {
+  autumn: [['#2f6b3a', '#a9521f'], ['#458a4b', '#d9862b'], ['#6fa04c', '#8a9a48'], ['#76a852', '#93a24e'], ['#7cb056', '#97a852'], ['#83ab5e', '#9aa356'], ['#8ab265', '#a2ab5e'], ['#c9b458', '#a68a4e'], ['#7bb255', '#98a656'], ['#5f9a4a', '#87974a'], ['#7fb85a', '#a0ad5c'], ['#a9b98a', '#b3ad82']],
+  winter: [...GRASS.map((c, i) => [c, ['#dbe5e8', '#e3ebed', '#e8eff1', '#dbe5e8', '#e3ebed', '#d3dee1', '#e6edef', '#d8e2e4', '#e8eff1', '#e0e6e2', '#d2d3cc'][i]]), ['#2f6b3a', '#5c7a6d'], ['#458a4b', '#eef4f5'], ['#3f7a3c', '#a9bab4'], ['#b9ab86', '#cfcdc2'],
+    ...ROOFS.flatMap(c => [[shade(c, .12), '#f1f5f6'], [shade(c, -.18), '#cfdadd']])],
+  spring: [['#2f6b3a', '#5d9a47'], ['#458a4b', '#f0b7cd'], ['#6fa04c', '#79b04f'], ['#76a852', '#81b956'], ['#c9b458', '#8dbb52'], ['#9b7c50', '#7fae55']],
+};
+export const dress = (svg, when) => (pairs[when] || []).reduce((t, [a, b]) => t.replaceAll(a, b), svg);
