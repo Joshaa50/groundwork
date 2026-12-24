@@ -17,7 +17,7 @@ const go = async () => { if (await p.locator('.next [data-act=desk]').count()) {
 const clear = async () => { for (let i = 0; i < 6 && await p.locator('.sheet').count(); i++) { if (await p.locator('.sheet [data-act=review], .sheet [data-act=newseason]').count()) return; const d = p.locator('.sheet [data-act=decide]:not([disabled]), .sheet [data-act=desk], .sheet .btn[data-act=close]').first(); (await d.count()) ? await d.tap() : await p.locator('.sheet .x').first().tap(); await p.waitForTimeout(60); } };
 await p.goto(url); await p.waitForTimeout(500); ok(await p.getByText('Add to Home Screen').count(), 'Safari visitors are told to install first'); await shot('0-install');
 await ctx.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true })); await p.reload(); await p.waitForTimeout(500);
-await shot('1-start'); await p.fill('#nm', 'Josh & <b>Sons</b>'); await act('kit', 'royal'); ok(await p.inputValue('#nm') === 'Josh & <b>Sons</b>', 'typed name survives picking colours'); await act('begin');
+await shot('1-start'); await p.fill('#nm', 'Josh & <b>Sons</b>'); await act('kit', 'royal'); ok(await p.inputValue('#nm') === 'Josh & <b>Sons</b>', 'typed name survives picking colours'); await act('begin'); await shot('17-welcome'); await clear();
 ok(await p.locator('.top h1').innerText() === 'Josh & <b>Sons</b>', 'club name is escaped'); await p.waitForTimeout(3200); await shot('2-ground');
 await act('building', 'terrace'); await p.waitForTimeout(300); await shot('3-building'); await act('upgrade', 'terrace'); await p.waitForTimeout(400);
 await act('prematch'); await p.waitForTimeout(300); await shot('4-prematch'); await act('kickoff'); await act('speed'); await p.waitForTimeout(2600); await shot('5-match');

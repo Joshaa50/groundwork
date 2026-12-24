@@ -6,7 +6,7 @@ import { drawTown, townSpot, TOWN } from './town.js';
 import { dress, timeOfYear } from './land.js';
 import { face } from './face.js';
 import { MatchView, awayKit } from './matchview.js';
-import { play, setSound } from './sound.js';
+import { play, setSound, ambience } from './sound.js';
 import { eventOf, optionBlock, decide } from './events.js';
 
 const $ = s => document.querySelector(s);
@@ -72,7 +72,7 @@ function ground() {
     <div class="plan"><div class="field">${dress(drawGround(S, kit(), isNight()), season())}${snowing()}${hits}${tills}</div></div>
     ${S.seasonEnd ? `<div class="next"><h2>Season over</h2><p>You finished ${ord(S.seasonEnd.pos)}</p><button class="btn" data-act="review">Review</button></div>`
       : S.desk ? '<div class="next desk"><h2>On your desk</h2><p>Something needs a decision.</p><button class="btn" data-act="desk">Look</button></div>'
-      : `${legsBar()}<div class="next ${f.cup ? 'cup' : ''}"><h2>${esc(f.opp.name)}</h2><p>${f.cup ? `Cup ${f.round.toLowerCase()}, ${f.home ? 'home' : 'away'}.` : `${f.derby ? `Derby, ${f.home ? 'home' : 'away'}` : f.home ? 'Home' : 'Away'}, match ${S.round + 1} of 22.`} ${strengthWord(f)}</p><button class="btn" data-act="prematch">Match day</button></div>`}`;
+      : `${legsBar()}<div class="next ${f.cup ? 'cup' : ''}"><h2>${esc(f.opp.name)}</h2><p>${f.cup ? `Cup ${f.round.toLowerCase()}, ${f.home ? 'home' : 'away'}.` : `${f.derby ? `Derby, ${f.home ? 'home' : 'away'}` : f.home ? 'Home' : 'Away'}, match ${S.round + 1} of 22.`} ${strengthWord(f)}</p><button class="btn ${S.stats.played < 1 ? 'nudge' : ''}" data-act="prematch">Match day</button></div>`}`;
 }
 
 function todayPill() {
@@ -157,6 +157,18 @@ function trophySheet() {
     <h3 class="mini-h">Club records</h3>${kv([['Biggest win', r.win ? `${r.win.score}, ${esc(r.win.opp)}` : 'None yet'], ['Biggest home crowd', r.crowd ? r.crowd.toLocaleString('en-GB') : 'None yet'], ['Most goals in a season', r.scorer ? `${esc(r.scorer.name)}, ${r.scorer.goals}` : 'None yet'], ['Longest winning run', r.streak]])}
     <h3 class="mini-h">${S.clubs?.length ? `Clubs before this one</h3>${kv(S.clubs.map(c => [esc(c.name), `${plural(c.seasons, 'season')}, ${plural(c.won, 'win')}`]))}<h3 class="mini-h">` : ''}${S.legends.length ? `Club legends</h3>${kv(S.legends.map(l => [`${esc(l.name)}, ${POSN[l.pos].toLowerCase()}${l.home ? ', from the academy' : ''}`, plural(l.games, 'game')]))}<h3 class="mini-h">` : ''}Badges, ${Object.keys(S.badges).length} of ${D.BADGES.length}</h3><div class="rows">${D.BADGES.map(b => `<div class="kv ${S.badges[b.id] ? '' : 'todo'}"><span><b class="l">${b.name}</b>${b.text}</span><b class="${S.badges[b.id] ? 'good' : ''}">${S.badges[b.id] ? 'Done' : short(b.pay)}</b></div>`).join('')}</div>`);
 }
+/** Coins hop from what was tapped to the balance it pays into. */
+function coins(from, own) {
+  if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const a = from.getBoundingClientRect(), x = a.left + a.width / 2, y = a.top + a.height / 2;
+  requestAnimationFrame(() => {
+    const to = $(own ? '.fans b' : '#cash')?.getBoundingClientRect(); if (!to) return;
+    for (let i = 0; i < 8; i++) {
+      const c = document.createElement('i'), dx = to.left + to.width / 2 - x, dy = to.top + to.height / 2 - y, sx = (Math.random() - .5) * 90, sy = -20 - Math.random() * 40; c.className = 'fly'; c.style.left = x + 'px'; c.style.top = y + 'px'; document.body.append(c);
+      c.animate([{ transform: 'none' }, { transform: `translate(${sx}px, ${sy}px)`, offset: .35 }, { transform: `translate(${dx}px, ${dy}px) scale(.6)` }], { duration: 620 + i * 45, easing: 'cubic-bezier(.4, 0, .5, 1)' }).onfinish = () => { c.remove(); if (!i) $(own ? '.fans b' : '#cash')?.animate([{ transform: 'scale(1.18)' }, { transform: 'none' }], 220); };
+    }
+  });
+}
 function party() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const k = kit(), el = document.createElement('div'); el.className = 'party';
@@ -175,7 +187,7 @@ const fitCol = f => f >= 70 ? '#2f9a4f' : f >= 45 ? '#d99a16' : '#c8372d';
 const POS = { GK: 0, DEF: 1, MID: 2, FWD: 3 };
 function playerRow(p, { act = 'player', right, on, sub } = {}) {
   const pot = E.scouted(p);
-  return `<button class="row ${on ? 'in' : ''}" data-act="${act}" data-v="${p.id}"><span class="who2">${face(p, kit())}<span class="pos">${p.pos}</span></span><span class="mid"><div class="nm">${esc(p.name)}${tag(p)}${S.focus === p.id ? '<em class="tag">Coached</em>' : ''}</div><div class="sm">${sub ?? `Age ${p.age}${pot ? `, could reach ${pot[0]}–${pot[1]}` : ''}`}</div></span>${right}<span class="ab num">${Math.floor(p.ability)}</span></button>`;
+  return `<button class="row ${on ? 'in' : ''}" data-act="${act}" data-v="${p.id}"><span class="who2">${face(p, kit())}<span class="pos">${p.pos}</span></span><span class="mid"><div class="nm">${esc(p.name)}${tag(p)}${S.focus === p.id ? '<em class="tag">Coached</em>' : ''}${S.captain === p.id ? '<em class="tag cap2">Captain</em>' : ''}</div><div class="sm">${sub ?? `Age ${p.age}${pot ? `, could reach ${pot[0]}–${pot[1]}` : ''}`}</div></span>${right}<span class="ab num">${Math.floor(p.ability)}</span></button>`;
 }
 function squad() {
   const xi = new Set(E.pickXI(S).map(x => x.p.id)), r = E.ratings(S);
@@ -247,8 +259,8 @@ const idCard = (p, text) => `<div class="card">${face(p, kit())}<div><h2>${esc(p
 function playerSheet(p) {
   const pot = E.scouted(p), min = S.squad.length <= D.SQUAD_MIN;
   sheet(`${idCard(p, `${POSN[p.pos]}, age ${p.age}`)}
-    ${kv([['Ability', Math.floor(p.ability)], ['Could reach', pot ? `${pot[0]}–${pot[1]}` : 'At or past their peak'], ...traitRow(p), ['Fitness', Math.round(p.fitness) + '%'], ['Wage', money(E.wage(p)) + ' a match'], ['This season', `${plural(p.goals, 'goal')} in ${plural(p.apps, 'game')}`], ['For the club', `${plural(p.total || 0, 'game')}${p.stars ? `, player of the match ${p.stars === 1 ? 'once' : `${p.stars} times`}` : ''}`]])}
-    <div class="stack">${p.ability < p.potential ? `<button class="btn wide plain" data-act="focus" data-v="${p.id}">${S.focus === p.id ? 'Stop extra coaching' : 'Give extra coaching'}</button><p class="note">One player at a time improves much faster.${S.focus && S.focus !== p.id && find(S.squad, S.focus) ? ` That is ${esc(find(S.squad, S.focus).name)} now.` : ''}</p>` : ''}<button class="btn wide plain" data-act="rest" data-v="${p.id}">${p.rest ? 'Make available again' : 'Rest this player'}</button>
+    ${kv([['Ability', Math.floor(p.ability)], ['Could reach', pot ? `${pot[0]}–${pot[1]}` : 'At or past their peak'], ...traitRow(p), ['Fitness', Math.round(p.fitness) + '%'], ['Wage', money(E.wage(p)) + ' a match'], ['This season', `${plural(p.goals, 'goal')} in ${plural(p.apps, 'game')}`], ['For the club', `${plural(p.total || 0, 'game')}, ${plural(p.scored ?? p.goals, 'goal')}${p.stars ? `, player of the match ${p.stars === 1 ? 'once' : `${p.stars} times`}` : ''}`]])}
+    <div class="stack">${pot ? `<button class="btn wide plain" data-act="focus" data-v="${p.id}">${S.focus === p.id ? 'Stop extra coaching' : 'Give extra coaching'}</button><p class="note">One player at a time improves much faster.${S.focus && S.focus !== p.id && find(S.squad, S.focus) ? ` That is ${esc(find(S.squad, S.focus).name)} now.` : ''}</p>` : ''}<button class="btn wide plain" data-act="captain" data-v="${p.id}">${S.captain === p.id ? 'Take the armband back' : 'Make captain'}</button>${S.captain ? '' : '<p class="note">The team is a little stronger whenever its captain plays.</p>'}<button class="btn wide plain" data-act="rest" data-v="${p.id}">${p.rest ? 'Make available again' : 'Rest this player'}</button>
     <button class="btn wide" data-act="sell" data-v="${p.id}" ${min ? 'disabled' : ''}>Sell for ${money(E.salePrice(p))}</button>${min ? `<p class="note">You need at least ${D.SQUAD_MIN} players.</p>` : ''}</div>`);
 }
 function targetSheet(p) {
@@ -325,6 +337,7 @@ function showMatch() {
     <div class="feed" id="feed">${[...m.events].reverse().map(e => evRow(e, m)).join('')}</div>
     <div class="ctl" id="ctl">${ctl()}</div></div>`;
   view = new MatchView($('#play'), { mine: kit(), theirs: awayKit(m.opp, kit()), home: m.home, formation: S.formation, live: m, sky: season() === 'winter' ? (S.round % 2 ? 'snow' : 'clear') : (S.round * 7 + S.season) % 5 < 2 ? 'rain' : 'clear', night: isNight() });
+  hush?.(); hush = ambience(m.gate ? Math.min(1, .25 + m.gate.crowd / 6000) : .35); lastLine = m.min;
   openSheet = 'match'; board(); if (m.moment) return ask(); clearTimeout(matchTimer); matchTimer = setTimeout(step, 500);
 }
 function board() {
@@ -333,11 +346,27 @@ function board() {
   $('#ck').style.width = m.min / 90 * 100 + '%'; $('#mn').textContent = m.min >= 90 ? 'Full time' : `${m.min} min`;
   $('#sh').textContent = `Shots ${m.home ? m.shots.join('–') : [...m.shots].reverse().join('–')}`;
 }
+// Something to read when nothing much is happening. Only on screen: it is never saved.
+const COLOUR = {
+  start: ['We are under way.', 'The whistle goes and so does the ball, straight into touch.', 'Off we go.'],
+  any: ['A dog walker stops to watch.', 'The burger queue is longer than the one for the toilets.', 'Plenty of effort. Not much football.', 'Someone in the crowd has a trumpet. Nobody has asked them to stop.', 'The ball goes over the fence and takes an age to come back.', 'The linesman is getting an earful.', 'A nice spell of passing, then a throw-in.', 'Your captain is pointing at things.', 'The keeper claims it and takes his time.', 'Both benches are up and shouting about the same throw-in.'],
+  up: ['The home end is bouncing.', 'You are managing this well.', 'They look out of ideas.'], down: ['It has gone quiet in your end.', 'They are happy to slow it down now.', 'You need something here.'],
+  late: ['Legs are heavy all over the pitch.', 'Fans are checking their watches.'], tired: ['Your lot are blowing hard.', 'Your midfield has stopped running back.'], rain: ['The rain is coming sideways.'], snow: ['They have switched to the orange ball.'],
+};
+let hush = null, lastLine = 0;
+function chatter(m) {
+  if (fast || (m.min !== 1 && m.min - lastLine < 9)) return;
+  if (m.min !== 1 && Math.random() > .16) return;
+  const legs = m.xi.reduce((t, x) => t + E.fitNow(S, x), 0) / m.xi.length;
+  const pool = m.min === 1 ? COLOUR.start : [...COLOUR.any, ...(m.gf > m.ga ? COLOUR.up : m.ga > m.gf ? COLOUR.down : []), ...(m.min > 70 ? COLOUR.late : []), ...(legs < 45 ? [...COLOUR.tired, ...COLOUR.tired] : []), ...(COLOUR[view?.sky] || [])];
+  lastLine = m.min; $('#feed').insertAdjacentHTML('afterbegin', `<div class="ev quiet"><b>${m.min}'</b><span>${pool[Math.floor(Math.random() * pool.length)]}</span></div>`);
+}
 function step() {
   const m = S?.live; if (!m) return;
   const ev = E.playMinute(S); view?.minute();
   ev.forEach(e => { view?.event(e); if (e.goal) e.side ? play.groan() : play.goal(); });
   ev.forEach(e => $('#feed').insertAdjacentHTML('afterbegin', evRow(e, m)));
+  if (!ev.length && !m.moment) chatter(m);
   board();
   if (m.moment) { persist(); return ask(); }
   if (m.min % 10 === 0 || ev.some(e => e.goal)) persist();
@@ -376,6 +405,7 @@ function choose(v) {
 }
 function fullTime() {
   clearTimeout(matchTimer);
+  hush?.(); hush = null;
   E.tick(S, Date.now());
   const r = E.finishMatch(S); if (!r) return;
   view = null; persist(); render(); play.whistle(); badges();
@@ -392,12 +422,13 @@ function fullTime() {
   if (r.gate?.away) news.push(`${plural(r.gate.away, 'fan')} couldn't get in. A bigger ground would pay.`);
   if (r.fans) news.push(r.fans > 0 ? `${plural(r.fans, 'new fan')} after that.` : `${plural(-r.fans, 'fan')} drifted away.`);
   r.hurt.forEach(h => news.push(`${esc(h.name)} is injured for ${h.games} ${h.games === 1 ? 'match' : 'matches'}.`));
+  r.marks.forEach(k => news.push(`<b>${esc(k.name)} has reached ${k.n} ${k.what} for the club.</b> The dressing room is buzzing.`));
   { const o = E.outlook(S); if (o) news.push(`Team fitness is now ${Math.round(o.fit)}%. Fully fresh in ${readyIn(o.wait)}.`); }
   if (r.improved.length) news.push(`Improved: ${r.improved.map(esc).join(', ')}.`);
   if (r.youth) news.push(`The academy has brought through ${esc(r.youth)}. See Transfers.`);
-  const ace = r.best && find(S.squad, r.best.id), star = ace ? `<div class="ace">${face(ace, kit())}<div><small>Player of the match</small><b>${esc(ace.name)}</b><span>${r.best.goals ? plural(r.best.goals, 'goal') : { GK: 'Kept them out', DEF: 'Nothing got past', MID: 'Ran the game', FWD: 'Never stopped' }[ace.pos]}</span></div></div>` : '';
-  sheet(`<h2>${{ W: 'Won', D: 'Drew', L: 'Lost' }[r.res]} ${r.gf}–${r.ga}${r.cup?.pens ? ` (${r.cup.pens.join('–')} on penalties)` : ''}</h2><p>${r.home ? 'Against' : 'Away at'} ${esc(r.opp)}. You are ${ord(E.position(S))} in the table.</p>${star}${kv(rows)}
-    ${news.length ? `<div class="stack">${news.map(n => `<p class="note" style="color:var(--ink)">${n}</p>`).join('')}</div>` : ''}${S.seasonEnd ? '' : almost()}<div class="stack"><button class="btn wide" data-act="${S.seasonEnd ? 'review' : S.desk ? 'desk' : 'close'}">${S.seasonEnd ? 'See how the season ended' : S.desk ? 'Something is on your desk' : 'Back to the ground'}</button></div>`);
+  const ace = r.best && find(S.squad, r.best.id), star = ace ? `<div class="ace">${face(ace, kit())}<div><small>Player of the match</small><b>${esc(ace.name)}</b><span>${r.best.goals ? plural(r.best.goals, 'goal') : r.best.clean && ['GK', 'DEF'].includes(ace.pos) ? 'Nothing got past' : r.res === 'L' ? 'Deserved better' : { GK: 'Safe hands', DEF: 'A rock all day', MID: 'Ran the game', FWD: 'Never stopped' }[ace.pos]}</span></div></div>` : '';
+  sheet(`<h2>${{ W: 'Won', D: 'Drew', L: 'Lost' }[r.res]} ${r.gf}–${r.ga}${r.cup?.pens ? ` (${r.cup.pens.join('–')} on penalties)` : ''}</h2><p>${r.home ? 'Against' : 'Away at'} ${esc(r.opp)}. ${(at => at < r.was ? `Up from ${ord(r.was)} to ${ord(at)}` : at > r.was ? `Down from ${ord(r.was)} to ${ord(at)}` : `Still ${ord(at)}`)(E.position(S))} in the table.</p>${star}${kv(rows)}
+    ${news.length ? `<div class="stack">${news.map(n => `<p class="note" style="color:var(--ink)">${n}</p>`).join('')}</div>` : ''}${S.seasonEnd ? '' : almost()}${r.around.length ? `<h3 class="mini-h">Around the league</h3>${kv(r.around.map(g => [`${esc(g.h)} v ${esc(g.a)}${g.rival ? ' <em class="tag">Rivals</em>' : ''}`, `${g.hg}–${g.ag}`]))}` : ''}<div class="stack stick"><button class="btn wide" data-act="${S.seasonEnd ? 'review' : S.desk ? 'desk' : 'close'}">${S.seasonEnd ? 'See how the season ended' : S.desk ? 'Something is on your desk' : 'Back to the ground'}</button></div>`);
 }
 /** What is nearly there, so there is always a reason to play one more. */
 function almost() {
@@ -419,6 +450,14 @@ function review() {
 }
 
 /* ---------- first launch ---------- */
+
+function welcome() {
+  sheet(`<h2>Welcome to ${esc(S.name)}</h2><p>Here is all you need to know.</p><div class="rows">
+    <div class="kv"><span><b class="l">Play matches</b>They bring in money and fans. Tired players win less, and they recover in real time, even when the game is closed.</span></div>
+    <div class="kv"><span><b class="l">Build the ground</b>Tap any building or empty plot. Gold outlines mean you can afford it now.</span></div>
+    <div class="kv"><span><b class="l">Run the town</b>The gold number at the top right is your own money. Spend it in Town.</span></div>
+    <div class="kv"><span><b class="l">Follow the target</b>The bar at the top says what to do next. Tap it and it takes you there.</span></div></div><div class="stack"><button class="btn wide" data-act="close">Get started</button></div>`);
+}
 
 let draft = { name: '', ground: '', colour: 'claret' }, skipInstall = false;
 function renderStart() {
@@ -446,7 +485,7 @@ const ACT = {
   biz: v => bizSheet(v),
   growbiz: v => { if (E.growBiz(S, v)) { refresh(); bizSheet(v); play.build(); badges(); toast(S.biz[v] === 1 ? `The ${D.BUSINESSES[v].name} is yours` : `${D.BUSINESSES[v].name} is now level ${S.biz[v]}`); } },
   manager: v => { if (E.hireManager(S, v)) { refresh(); bizSheet(v); play.coin(); badges(); } },
-  bizcollect: v => { const n = E.collectBiz(S, v); refresh(); play.coin(); toast(`${money(n)} from the ${D.BUSINESSES[v].name}`); },
+  bizcollect: (v, b) => { coins(b, true); const n = E.collectBiz(S, v); refresh(); play.coin(); toast(`${money(n)} from the ${D.BUSINESSES[v].name}`); },
   putin: v => { const n = E.invest(S, +v); if (n) { refresh(); investSheet(); play.coin(); toast(`${money(n)} put into the club`); } },
   takeout: v => { const n = E.takeDividend(S, +v); if (n) { refresh(); investSheet(); play.coin(); toast(`${money(n)} taken out of the club`); } },
   buyhome: () => { const n = E.buyHome(S); if (n) { refresh(); livingSheet(); party(); play.win(); badges(); toast(`Welcome to your ${n.name.toLowerCase()}`); } },
@@ -473,13 +512,14 @@ const ACT = {
   building: v => buildingSheet(v),
   upgrade: v => { if (E.startUpgrade(S, v, Date.now())) { refresh(); close(); play.build(); toast(`Work has started on the ${D.BUILDINGS[v].name}`); } },
   crew: () => { if (E.hireCrew(S)) { refresh(); close(); toast('Second crew hired. You can build two things at once.'); } },
-  collect: v => { const n = E.collect(S, v); refresh(); play.coin(); toast(`${money(n)} from the ${v === 'shop' ? 'shop' : 'bar'}`); },
-  goal: () => { const r = E.claimGoal(S); if (r) { refresh(); play.coin(); toast(`${money(r)} from the board`); return; } const g = E.currentGoal(S), [act, v] = (LEADS[g?.id] || 'tab:league').split(':'); if (act === 'biz') { tab = 'town'; render(); } if (act !== 'prematch' || !S.seasonEnd) ACT[act](v); else review(); },
+  collect: (v, b) => { coins(b); const n = E.collect(S, v); refresh(); play.coin(); toast(`${money(n)} from the ${v === 'shop' ? 'shop' : 'bar'}`); },
+  goal: (_, b) => { if (E.goalDone(S)) coins(b); const r = E.claimGoal(S); if (r) { refresh(); play.coin(); toast(`${money(r)} from the board`); return; } const g = E.currentGoal(S), [act, v] = (LEADS[g?.id] || 'tab:league').split(':'); if (act === 'biz') { tab = 'town'; render(); } if (act !== 'prematch' || !S.seasonEnd) ACT[act](v); else review(); },
   today: () => todaySheet(),
   claimday: () => { const n = E.claimDay(S, Date.now()); if (n) { refresh(); close(); party(); play.win(); badges(); toast(`${money(n)} for a good day's work`); } },
   formation: v => { S.formation = v; refresh(); },
   approach: v => { S.approach = v; persist(); if (openSheet === 'prematch') return again(); layer.querySelectorAll('[data-act=approach]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); },
   player: v => playerSheet(find(S.squad, v)), target: v => targetSheet(find(S.market, v)), youth: v => youthSheet(find(S.youth, v)),
+  captain: v => { S.captain = S.captain === +v ? null : +v; refresh(); playerSheet(find(S.squad, v)); play.win(); },
   focus: v => { S.focus = S.focus === +v ? null : +v; refresh(); playerSheet(find(S.squad, v)); play.tap(); },
   moveon: () => sheet(`<h2>Take on a new club</h2><p>Hand over ${esc(S.name)} and start again in the ${D.TIERS[0].name}. You keep your home, car, badges, titles and club legends. The club and the town businesses go.</p>${kv([['Business income, from now on', `+${25 * (S.legacy + 1)}%`, 'good'], ['Sponsor money, from now on', `+${25 * (S.legacy + 1)}%`, 'good']])}<p class="note" style="margin-top:10px">It can't be undone unless you copy a backup code first.</p><label class="nlab" for="nn">New club's name</label><input id="nn" class="nin" maxlength="22" placeholder="Muddy Lane FC" autocomplete="off"><label class="nlab" for="ng">Name of the ground</label><input id="ng" class="nin" maxlength="22" placeholder="The Rec" autocomplete="off"><div class="stack"><button class="btn wide" data-act="domoveon">Take over</button><button class="btn wide plain" data-act="backup">Copy backup code</button></div>`),
   domoveon: () => { const n = E.moveOn(S, { name: $('#nn').value.trim() || 'Muddy Lane FC', ground: $('#ng').value.trim() || 'The Rec', colour: S.colour }, Date.now()); if (!n) return; S = n; tab = 'ground'; refresh(); close(); party(); play.win(); },
@@ -494,7 +534,7 @@ const ACT = {
   newseason: () => { const gone = E.newSeason(S); refresh(); close(); if (gone?.length) toast(`Retired: ${gone.join(', ')}`); dealSheet(); },
   skipinstall: () => { skipInstall = true; render(); },
   kit: v => { keepDraft(); draft.colour = v; render(); },
-  begin: () => { keepDraft(); S = E.newGame({ name: draft.name.trim() || 'Muddy Lane FC', ground: draft.ground.trim() || 'The Rec', colour: draft.colour }, Date.now()); navigator.storage?.persist?.().catch(() => {}); tab = 'ground'; refresh(); },
+  begin: () => { keepDraft(); S = E.newGame({ name: draft.name.trim() || 'Muddy Lane FC', ground: draft.ground.trim() || 'The Rec', colour: draft.colour }, Date.now()); navigator.storage?.persist?.().catch(() => {}); tab = 'ground'; refresh(); welcome(); },
   backup: async () => {
     const code = Save.toCode(S);
     try { await navigator.clipboard.writeText(code); toast('Backup code copied'); }
@@ -535,7 +575,7 @@ setInterval(beat, 1000);
 setInterval(persist, 20e3);
 addEventListener('pagehide', persist);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { persist(); clearTimeout(matchTimer); }
+  if (document.hidden) { persist(); clearTimeout(matchTimer); hush?.(); hush = null; }
   else { beat(); if (S && !S.live && tab === 'squad' && !openSheet) render(); if (S?.live && openSheet === 'match' && !S.live.moment && !$('.subs')) matchTimer = setTimeout(S.live.min >= 90 ? fullTime : step, 400); }
 });
 

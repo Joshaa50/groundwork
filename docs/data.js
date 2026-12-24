@@ -18,9 +18,9 @@ export const BUILD_TIME = [0, 1 * MIN, 5 * MIN, 30 * MIN, 2 * HOUR, 5 * HOUR, 10
 export const TIERS = [
   { name: 'County League',     short: 'County',   ticket: 5,  sponsor: 110,  prize: 2500,  fanCap: 900,   strength: [22, 39], market: 26 },
   { name: 'Regional Premier',  short: 'Regional', ticket: 8,  sponsor: 350,  prize: 9000, fanCap: 3200,  strength: [40, 58], market: 40 },
-  { name: 'National Division', short: 'National', ticket: 8,  sponsor: 1200, prize: 45000, fanCap: 11000, strength: [57, 73], market: 54 },
-  { name: 'Championship Division', short: 'Championship', ticket: 9.5, sponsor: 3200, prize: 160000, fanCap: 17000, strength: [73, 86], market: 67 },
-  { name: 'Elite League', short: 'Elite', ticket: 13, sponsor: 8000, prize: 600000, fanCap: 25000, strength: [84, 95], market: 78 },
+  { name: 'National Division', short: 'National', ticket: 8,  sponsor: 1200, prize: 45000, fanCap: 11000, strength: [58, 74], market: 54 },
+  { name: 'Championship Division', short: 'Championship', ticket: 9.5, sponsor: 3200, prize: 160000, fanCap: 17000, strength: [74, 87], market: 67 },
+  { name: 'Elite League', short: 'Elite', ticket: 13, sponsor: 8000, prize: 600000, fanCap: 25000, strength: [85, 95], market: 78 },
 ];
 
 export const BUILDINGS = {
@@ -100,6 +100,9 @@ export const EXTRAS = {
   board:     { name: 'Electronic scoreboard', cost: 16000, perk: 'Fans spend 10% more on match days' },
   gates:     { name: 'Iron gates', cost: 60000, perk: 'Home crowds up 4%' },
   statue:    { name: 'Statue outside', cost: 250000, perk: 'Sponsors pay 10% more', need: s => s.stats.titles.some(Boolean) ? null : 'Win a title first' },
+  museum:    { name: 'Club museum', cost: 6000000, perk: 'Sponsors pay another 15% more', need: s => s.stats.titles.reduce((a, b) => a + b, 0) >= 3 ? null : 'Win three titles first' },
+  station:   { name: 'Railway halt', cost: 20000000, perk: 'Home crowds up 12%', need: s => s.stats.topTier >= 3 ? null : 'Reach the Championship Division first' },
+  lab:       { name: 'Sports science centre', cost: 45000000, perk: 'The whole team plays above itself in every match', need: s => s.stats.topTier >= 4 ? null : 'Reach the Elite League first' },
   fireworks: { name: 'Goal fireworks', cost: 900000, perk: 'Wins bring in another 10% more fans' },
 };
 
@@ -185,6 +188,8 @@ export const BADGES = [
 ];
 
 export const SUBS = 3;
+export const CAPTAIN = 0.6;            // strength the armband adds while they are on the pitch
+export const MARKS = { games: [50, 100, 150, 200, 300], goals: [10, 25, 50, 100, 200] };
 // One sponsor deal a season. `base` scales the usual cheque; `match` adds to it, in units of that cheque.
 export const DEALS = {
   steady: { name: 'Hartley Insurance', text: 'The same good cheque every match, win or lose.', base: 1.2, match: () => 0 },

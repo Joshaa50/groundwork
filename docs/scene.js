@@ -46,6 +46,9 @@ function walkers(kit) {
     return `<g class="moving"><g>${[0, 1].slice(0, 1 + i % 2).map(j => `<g transform="translate(${j * 7} ${j * 2})"><ellipse rx="3" ry="1.400" fill="#12301c" opacity=".3"/><rect x="-2" y="-7" width="4" height="6.500" rx="1.600" fill="${j ? kit.trim : kit.main}"/><circle cy="-8.600" r="2" fill="${['#f0c9a4', '#8d5b3c'][(i + j) % 2]}"/></g>`).join('')}</g><animateMotion dur="${secs}s" begin="${begin.toFixed(2)}s" repeatCount="indefinite" path="M${a[0]} ${a[1]}L${b[0]} ${b[1]}"/></g>`;
   }).join('');
 }
+/** The railway halt sits behind the main stand, so it is drawn before everything else. */
+const station = s => !s.extras?.station ? '' : poly([[-1.8, -.5], [-.6, -.5], [-.6, 20], [-1.8, 20]], '#8d8578') + [-1.5, -.95].map(x => poly([[x, -.5], [x + .1, -.5], [x + .1, 20], [x, 20]], '#d5dadd')).join('')
+  + traffic([[-1.2, 0], [-1.2, 19]], '#1f4fb5', 11) + box(-.4, .6, .6, 4.4, 0, 5, '#c9c4b6') + box(-.2, 1.4, .5, 3.6, 5, 19, '#b9674a') + windowsR(1.5, 3.5, .5, 8, 6, 3) + gable(-.3, 1.3, .6, 3.7, 19, 7, '#4a5560', '#b9674a');
 /** Night is a blue wash with pools of light put back on top. */
 export function nightfall(glows) {
   return `<defs><radialGradient id="lamp"><stop offset="0" stop-color="#ffdf8a" stop-opacity=".5"/><stop offset="1" stop-color="#ffd870" stop-opacity="0"/></radialGradient></defs><rect class="dusk" x="-700" y="-700" width="1900" height="2000" fill="#5a6fb8"/>${glows.map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * .68}" fill="url(#lamp)"/>`).join('')}`;
@@ -59,12 +62,14 @@ export function miniGround(s, kit, x, y, scale) {
 export const isNight = (h = new Date().getHours()) => h >= 18 || h < 7;
 
 function extras(s, kit) {
-  const X = s.extras || {}, back = [], front = [];
+  const X = s.extras || {}, front = [];
   if (X.flags) for (let i = 0; i < 5; i++) { const [a, b] = P(11.35, 5.4 + i * 2); front.push(`<path d="M${a} ${b}v-21" stroke="#eee" stroke-width="1.300"/><path class="wave" d="M${a} ${b - 21}l11 3-11 4z" fill="${i % 2 ? kit.trim : kit.main}" stroke="${kit.main}" stroke-width=".6"/>`); }
   if (X.board) { const [a, b] = P(4.3, 15.1); front.push(`<path d="M${a - 9} ${b}v-24M${a + 9} ${b}v-24" stroke="#59636b" stroke-width="2.400"/><rect x="${a - 19}" y="${b - 44}" width="38" height="22" rx="2" fill="#15191c" stroke="#59636b"/><text x="${a}" y="${b - 29}" text-anchor="middle" font-family="Barlow Condensed" font-weight="800" font-size="13" fill="#ffcf3f">${s.form.at(-1) === 'W' ? 'WIN!' : s.name.slice(0, 5).toUpperCase().replace(/[<>&"]/g, '')}</text>`); }
   if (X.gates) { const [a, b] = P(11.95, 16.3); front.push(`<g stroke="#222a2e" stroke-width="2" fill="none"><path d="M${a - 15} ${b}v-20M${a + 15} ${b}v-20M${a - 15} ${b - 18}q15 -13 30 0M${a - 8} ${b}v-21M${a} ${b}v-24M${a + 8} ${b}v-21"/></g><circle cx="${a}" cy="${b - 27}" r="4" fill="${kit.main}" stroke="#f2c744" stroke-width="1.500"/>`); }
   if (X.statue) { const [a, b] = P(14.7, 9); front.push(`<path d="M${a - 7} ${b}v-9h14v9z" fill="#c9c9c2"/><path d="M${a - 3} ${b - 9}l1-10-4-6 2-1 4 4 5-5 1 2-3 7 2 9z" fill="#8d6a35"/><circle cx="${a + .5}" cy="${b - 27}" r="3.200" fill="#8d6a35"/>`); }
   if (X.mascot) { const [a, b] = P(10.6, 14.8); front.push(`<g class="hop"><ellipse cx="${a}" cy="${b - 7}" rx="6" ry="7" fill="${kit.main}"/><circle cx="${a}" cy="${b - 17}" r="6.500" fill="#d9964a"/><circle cx="${a - 5}" cy="${b - 22}" r="2.500" fill="#d9964a"/><circle cx="${a + 5}" cy="${b - 22}" r="2.500" fill="#d9964a"/><circle cx="${a - 2}" cy="${b - 18}" r="1"/><circle cx="${a + 2.500}" cy="${b - 18}" r="1"/></g>`); }
+  if (X.lab) front.push(shadow(10.2, 17.6, 12.5, 19.3) + box(10.2, 17.6, 12.5, 19.3, 0, 24, '#f4f7f8') + [3, 14].map(z => windowsL(10.3, 12.4, 19.3, z, 7, 4, '#cfe7f2') + windowsR(17.7, 19.2, 12.5, z, 7, 3, '#cfe7f2')).join('') + box(10.2, 17.6, 12.5, 19.3, 24, 27, kit.main));
+  if (X.museum) front.push(shadow(13.3, 17.9, 15.6, 19.4) + box(13.3, 17.9, 15.6, 19.4, 0, 17, '#e9e1cf') + windowsL(13.4, 15.5, 19.4, 0, 13, 5, '#8c6d3f') + gable(13.2, 17.8, 15.7, 19.5, 17, 9, '#8c6d3f', '#e9e1cf'));
   return front.join('');
 }
 
@@ -204,7 +209,7 @@ export function drawGround(s, kit, dark = false) {
   const sc = k => busy.has(k) ? scaffold(SPOTS[k][0], SPOTS[k][1] + .6, k === 'pitch' ? 26 : 38, 28) : '';
   const path = poly([[11.75, 3], [12.15, 3], [12.15, 16], [11.75, 16]], '#b9ab86') + poly([[5, 14.9], [12.1, 14.9], [12.1, 15.3], [5, 15.3]], '#b9ab86');
   return `<svg class="scene" viewBox="0 0 ${SIZE[0]} ${SIZE[1]}" aria-hidden="true">
-    ${land.back}<g class="plotland">${poly([[1.2, 1.6], [15.7, 1.6], [15.7, 19], [1.2, 19]], '#7cb056')}</g>${path}${tree(3, 2.4)}${tree(1.6, 3.2, 1.15)}${tree(12.4, 2.6, .9)}${tree(14.6, 3.8, 1.1)}
+    ${land.back}<g class="plotland">${poly([[1.2, 1.6], [15.7, 1.6], [15.7, 19], [1.2, 19]], '#7cb056')}</g>${station(s)}${path}${tree(3, 2.4)}${tree(1.6, 3.2, 1.15)}${tree(12.4, 2.6, .9)}${tree(14.6, 3.8, 1.1)}
     ${terrace(B.terrace, kit, fill)}${sc('terrace')}${fb}${p.ground}${p.flags}
     ${mainStand(B.stand, kit, fill)}${sc('stand')}${sc('pitch')}
     ${clubhouse(B.clubhouse, kit)}${sc('clubhouse')}${shop(B.shop, kit)}${sc('shop')}${p.front}${ff}

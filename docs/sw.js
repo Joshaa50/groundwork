@@ -1,5 +1,5 @@
 // Keeps a complete copy of the game on the phone. Bump VERSION whenever any file changes.
-const VERSION = 'groundwork-5';
+const VERSION = 'groundwork-6';
 const FILES = ['./', './index.html', './style.css', './ui.js', './engine.js', './data.js', './scene.js', './save.js',
   './town.js', './events.js', './matchview.js', './sound.js', './land.js', './face.js',
   './manifest.webmanifest', './fonts/barlow-condensed-600.woff2', './fonts/barlow-condensed-800.woff2',

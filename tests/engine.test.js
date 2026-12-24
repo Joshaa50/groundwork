@@ -124,3 +124,9 @@ test('fitness moves the win chance on a smooth slope, with no steps, alongside e
   const by = () => Object.fromEntries(E.factors(s).map(x => [x.id, x.by])), a = by(); assert.ok(a.fitness < 0 && a.venue > 0);
   s.squad.forEach(p => { p.ability += 10; }); assert.ok(by().players > a.players); s.morale = 90; assert.ok(by().spirit > 0);
 });
+
+test('the armband helps, milestones are noticed, and the big projects pay off', () => {
+  const s = club(), xi = E.pickXI(s), before = E.ratings(s, xi).all; s.captain = xi[5].p.id; assert.ok(E.ratings(s, xi).all > before);
+  const p = xi[5].p; p.total = 49; E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, null); } assert.ok(E.finishMatch(s).marks.some(k => k.name === p.name && k.n === 50));
+  s.wallet = 1e9; assert.ok(!E.buyExtra(s, 'lab')); s.stats.topTier = 4; const lift = E.outlook(s).now[0]; assert.ok(E.buyExtra(s, 'lab')); assert.ok(E.outlook(s).now[0] > lift);
+});
