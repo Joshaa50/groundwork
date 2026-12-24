@@ -3,13 +3,14 @@ const SHAPES = { '4-4-2': [4, 4, 2], '4-3-3': [4, 3, 3], '5-3-2': [5, 3, 2] };
 const shape = f => { const out = [[0.04, 0.5]]; SHAPES[f].forEach((n, i) => { for (let j = 0; j < n; j++) out.push([0.2 + i * 0.19, (j + 1) / (n + 1)]); }); return out; };
 
 export class MatchView {
-  constructor(canvas, { mine, theirs, home, formation, live, sky = 'clear', night = false }) {
+  constructor(canvas, { mine, theirs, home, formation, live, sky = 'clear', night = false, crowd = 5000 }) {
     Object.assign(this, { c: canvas, x: canvas.getContext('2d'), mine, theirs, home, live, sky, night });
     const dpr = Math.min(3, devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight;
     canvas.width = w * dpr; canvas.height = h * dpr; this.x.scale(dpr, dpr); this.w = w; this.h = h;
     this.dir = home ? 1 : -1; // which way you attack
     this.men = [...shape(formation).map(p => ({ side: 0, p })), ...shape('4-4-2').map(p => ({ side: 1, p }))].map(m => ({ ...m, x: 0.5, y: 0.5, j: Math.random() * 6 }));
     this.ball = { x: 0.5, y: 0.5 }; this.aim = { x: 0.5, y: 0.5 }; this.flash = 0; this.bits = [];
+    this.full = Math.max(.12, Math.min(1, Math.log10(Math.max(41, crowd) / 40) / 2.1)); // a few dozen people leave gaps, a few thousand fill it
     this.fans = Array.from({ length: Math.ceil(w / 5) * 4 }, () => Math.random());
     this.men.forEach(m => Object.assign(m, this.spot(m)));
     this.still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -73,7 +74,7 @@ export class MatchView {
     }
   }
   crowd(g, hop) {
-    this.fans.forEach((r, i) => { const row = i % 4, col = (i - row) / 4; g.fillStyle = r < 0.5 ? this.mine.main : r < 0.7 ? this.mine.trim : r < 0.85 ? '#d9d3c3' : '#55606b'; g.beginPath(); g.arc(col * 5 + (row % 2) * 2.5, 4 + row * 6 - (r > 0.3 ? hop : 0), 2.3, 0, 7); g.fill(); });
+    this.fans.forEach((r, i) => { const row = i % 4, col = (i - row) / 4; if ((r * 7919 + row * .13) % 1 > this.full) { if (hop) return; g.fillStyle = '#1d3a29'; g.fillRect(col * 5 + (row % 2) * 2.5 - 1.5, 5 + row * 6, 3, 1.5); return; } g.fillStyle = r < 0.5 ? this.mine.main : r < 0.7 ? this.mine.trim : r < 0.85 ? '#d9d3c3' : '#55606b'; g.beginPath(); g.arc(col * 5 + (row % 2) * 2.5, 4 + row * 6 - (r > 0.3 ? hop : 0), 2.3, 0, 7); g.fill(); });
   }
   pitch(g, M, w, h, top, foot) {
     const path = (pts, close) => { g.beginPath(); pts.forEach((p, i) => { const [a, b] = M(...p); i ? g.lineTo(a, b) : g.moveTo(a, b); }); if (close) g.closePath(); };

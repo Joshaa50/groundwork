@@ -92,9 +92,19 @@ function startSeason(s) {
   s.fixtures = fixtures(12);
   // The first match of a new club is at home, so the first gate money arrives straight away.
   if (s.season === 1 && s.fixtures[0].some(g => g[1] === 0)) s.fixtures = s.fixtures.map(r => r.map(([h, a]) => [a, h]));
+  if (s.season === 1 && !s.legacy) easeIn(s);
   s.round = 0; s.form = []; s.invested = 0; s.taken = 0; s.bet = 0; s.cup = { round: 0, out: false, tie: null };
   if (!s.table.some(t => t.name === s.rival)) s.rival = pick(s.table.filter(t => !t.me)).name;
   s.squad.forEach(p => { p.goals = 0; p.apps = 0; });
+}
+
+/** A brand new club gets the two weakest sides in its first two home matches, so an early win is likely. */
+function easeIn(s) {
+  const homes = s.fixtures.map(r => r.find(g => g[0] === 0)?.[1]).filter(i => i !== undefined).slice(0, 2);
+  homes.forEach((at, n) => {
+    const weak = s.table.map((t, i) => i).filter(i => i && !homes.slice(0, n).includes(i)).sort((a, b) => s.table[a].str - s.table[b].str)[0];
+    [s.table[at], s.table[weak]] = [s.table[weak], s.table[at]];
+  });
 }
 
 /** Circle method: everyone meets twice, once at each ground. */
@@ -124,8 +134,9 @@ export function nextFixture(s) {
 export const cupDue = s => !s.seasonEnd && !s.cup.out && s.cup.round < D.CUP_AFTER.length && s.round === D.CUP_AFTER[s.cup.round];
 /** Later rounds bring in clubs from higher up, which is where the big prizes and the shocks are. */
 function drawCup(s) {
-  const r = s.cup.round, t = Math.min(D.TIERS.length - 1, s.tier + (r >= 4 ? 2 : r >= 2 ? 1 : rng() < 0.3 ? 1 : 0));
-  const o = pick(s.pools[t].filter(x => x.name !== s.name));
+  const r = s.cup.round, [up, from, to] = D.CUP_DRAW[r], t = Math.min(D.TIERS.length - 1, s.tier + (rng() < up ? 1 : 0));
+  const all = s.pools[t].filter(x => x.name !== s.name).sort((a, b) => a.str - b.str);
+  const o = pick(all.slice(Math.floor(all.length * from), Math.ceil(all.length * to)));
   return { name: o.name, str: o.str, tier: t, home: rng() < 0.5 };
 }
 
@@ -237,6 +248,18 @@ function lineUp(s, f, xi, neutral = false) {
   const r = ratings(s, xi), venue = f.home ? HOME_EDGE + D.BUILDINGS.pitch.home[s.buildings.pitch] : 0, lift = (s.winBonus ? 1.5 : 0) + (s.extras.flags ? 0.5 : 0) + (s.extras.lab ? 1 : 0) + (neutral ? 0 : venue);
   return { att: r.att + lift, def: r.def + lift, str: f.opp.str + (f.home || neutral ? 0 : HOME_EDGE) };
 }
+/** Roughly what the next match will add to the club's cash if you don't win it. */
+export function purse(s) {
+  const f = nextFixture(s); if (!f) return 0;
+  const real = rng; let g = null;
+  if (f.home) { rng = () => 0.5; try { g = gate(s, f); } finally { rng = real; } }
+  return Math.round((g ? g.tickets + g.bar : 0) + cheque(s) * sponsorLift(s) * D.DEALS[s.deal].base + (f.cup ? D.TIERS[s.tier].prize * D.CUP_PRIZE[s.cup.round] * 0.35 : 0) - wageBill(s) - upkeep(s));
+}
+/** The line of the team furthest behind the rest. */
+export function weakLine(s) {
+  const xi = pickXI(s);
+  return ['GK', 'DEF', 'MID', 'FWD'].map(pos => { const a = xi.filter(x => x.pos === pos); return { pos, avg: a.length ? avg(a.map(x => x.p.ability * (x.p.pos === pos ? 1 : 0.8))) : 0 }; }).sort((a, b) => a.avg - b.avg)[0];
+}
 export const teamFitness = (s, xi = pickXI(s)) => avg(xi.map(x => x.p.fitness));
 /** Chance of a win, draw and defeat in the next match with the squad as it is. */
 function odds(s, f, neutral) {
@@ -319,14 +342,15 @@ export function playMinute(s) {
       m.moments++; m.moment = { i: nextMoment(s, x => !x.kind && x.side === side), who: side ? null : chooseScorer(s).id };
     } else if (!m.gambled && m.min >= 55 && rng() < (m.min >= 80 ? 0.05 : 0.008)) {
       const i = nextMoment(s, x => x.kind === 'gamble'); if (i !== undefined) { m.gambled = true; m.moment = { i, who: null }; }
-    } else if (!m.planned && m.min > 10 && m.min < 75 && rng() < 0.009) { m.planned = true; m.moment = { i: nextMoment(s, x => x.kind === 'plan'), who: null }; }
+    } else if (!m.planned && m.min > 10 && m.min < 75 && rng() < 0.009) { const i = nextMoment(s, x => x.kind === 'plan'); if (i !== undefined) { m.planned = true; m.moment = { i, who: null }; } }
   }
   return out;
 }
-/** Picks a moment that fits the match and has not come up lately. Ones tied to the score, weather or occasion come first. */
+/** Picks a moment that fits the match and has not come up lately, or the one seen longest ago if they all have. Ones tied to the score, weather or occasion come first. */
 function nextMoment(s, fits) {
   const recent = s.lastMoments || [], all = MOMENTS.map((x, i) => i).filter(i => fits(MOMENTS[i]) && (!MOMENTS[i].when || MOMENTS[i].when(s.live)));
-  const fresh = all.filter(i => !recent.includes(i)), pool = fresh.length ? fresh : all, special = pool.filter(i => MOMENTS[i].when);
+  const fresh = all.filter(i => !recent.includes(i)), pool = fresh.length ? fresh : [...all].sort((a, b) => recent.indexOf(a) - recent.indexOf(b)).slice(0, 1), special = pool.filter(i => MOMENTS[i].when);
+  if (!fresh.length && recent.slice(-8).includes(pool[0])) return undefined; // better nothing than the same one again
   const i = pick(special.length && rng() < 0.4 ? special : pool);
   if (i !== undefined) s.lastMoments = [...recent.filter(x => x !== i), i].slice(-26);
   return i;
@@ -456,7 +480,7 @@ export function finishMatch(s) {
   s.live = null;
   if (s.round >= s.fixtures.length) endSeason(s);
   else if (rng() < D.DESK_CHANCE) s.desk = rollEvent(s, rng);
-  return { res, gf: m.gf, ga: m.ga, opp: m.opp, home: m.home, gate: m.gate, money, fans: s.fans - before, improved, hurt, youth: youth?.name, events: m.events, cup, derby: m.derby, best, around, was, marks };
+  return { res, str: m.str, gf: m.gf, ga: m.ga, opp: m.opp, home: m.home, gate: m.gate, money, fans: s.fans - before, improved, hurt, youth: youth?.name, events: m.events, cup, derby: m.derby, best, around, was, marks };
 }
 /** Goals count most, then a good day at the back when nothing got past. */
 function manOfTheMatch(s, m) {

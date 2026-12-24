@@ -127,6 +127,8 @@ export const TRIPS = {
   abroad: { name: 'Overseas', time: 12 * HOUR, cost: 2.4, miss: 0.05, text: 'Young talent, and the best chance of a gem.' },
 };
 export const CUP_AFTER = [2, 6, 10, 15, 20];   // league matches played before each cup round
+// Who you can draw in each round: chance of a side from the division above, then which part of that division, weakest (0) to strongest (1).
+export const CUP_DRAW = [[0, 0, 0.7], [0.3, 0, 0.8], [1, 0, 0.5], [1, 0.2, 0.8], [1, 0.6, 1]];
 export const CUP_ROUNDS = ['First round', 'Second round', 'Quarter-final', 'Semi-final', 'Final'];
 export const CUP_PRIZE = [0.12, 0.25, 0.5, 1, 2.5];  // share of the division's prize money
 

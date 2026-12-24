@@ -140,3 +140,19 @@ test('big moments keep their order, all work, and rarely repeat', () => {
   const s = club(), seen = []; for (let i = 0; i < 20; i++) { s.squad.forEach(p => { p.injured = 0; }); s.desk = null; E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) { if (s.live.moment.i !== undefined) seen.push(s.live.moment.i); E.resolveMoment(s, 0); } } E.finishMatch(s); }
   const again = seen.filter((x, i) => seen.slice(Math.max(0, i - 6), i).includes(x)).length; assert.ok(again <= 2, `${again} repeats in ${seen.length}`);
 });
+test('a new club starts against beatable sides, and the league is still whole', () => {
+  for (let i = 0; i < 60; i++) {
+    const s = club(), rows = s.table.slice(1).map(t => t.str).sort((a, b) => a - b);
+    assert.equal(E.nextFixture(s).opp.str, rows[0]); assert.ok(E.outlook(s).now[0] > 0.35);
+    assert.ok(s.table[0].me); assert.equal(new Set(s.table.map(t => t.name)).size, 12);
+  }
+});
+test('cup draws get harder as the rounds go by', () => {
+  const mean = r => { let t = 0; for (let i = 0; i < 200; i++) { const s = club(); s.round = D.CUP_AFTER[r]; s.cup = { round: r, out: false, tie: null }; const f = E.nextFixture(s); assert.ok(f.cup && f.opp.name !== s.name); if (!r) assert.equal(f.opp.tier, 0); t += f.opp.str; } return t / 200; };
+  const all = [0, 1, 2, 3, 4].map(mean); all.slice(1).forEach((m, i) => assert.ok(m > all[i], all.join()));
+});
+test('the money forecast is close to what a defeat pays', () => {
+  let gap = 0, n = 0; const s = club();
+  for (let i = 0; i < 22; i++) { s.squad.forEach(p => { p.fitness = 100; p.injured = 0; }); const said = E.purse(s), r = play(s); if (r.res === 'L') { gap += Math.abs(said - r.money.total); n++; } }
+  assert.ok(!n || gap / n < 45, `${gap / n}`);
+});

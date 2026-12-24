@@ -34,7 +34,7 @@ function persist() {
   if (S && !Save.save(S) && !saveWarned) { saveWarned = true; toast('This browser is blocking saves, so progress will be lost when you close it.'); }
 }
 let toastTimer;
-function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2800); }
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.toggle('low', !!$('.sheet')); el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2800); }
 function paintKit() { const k = kit(), r = document.documentElement.style; r.setProperty('--kit', k.main); r.setProperty('--kit-ink', k.ink); r.setProperty('--kit-trim', k.trim); }
 
 const crest = () => { const k = kit(); return `<svg class="crest" viewBox="0 0 40 44" aria-hidden="true"><path d="M3 3h34v21c0 9-8 15-17 18C11 39 3 33 3 24z" fill="${k.main}" stroke="#fff" stroke-width="2.5"/><path d="M4 25h32c-1 8-8 13-16 16C12 38 5 33 4 25z" fill="${k.trim}" opacity=".9"/><circle cx="20" cy="15" r="6.5" fill="#fff"/><path d="M20 11.5l3.3 2.4-1.2 3.9h-4.2l-1.2-3.9z" fill="#1b1b1b"/></svg>`; };
@@ -227,7 +227,7 @@ function transfers() {
 /* ---------- sheets ---------- */
 
 function sheet(html, id = null) {
-  openSheet = id;
+  openSheet = id; $('#toast').classList.remove('on');
   layer.innerHTML = `<div class="veil"><section class="sheet" role="dialog" aria-modal="true">${id === 'forced' ? '' : '<button class="x" data-act="close" aria-label="Close">×</button>'}${html}</section></div>`;
 }
 function close() { layer.innerHTML = ''; openSheet = null; }
@@ -283,7 +283,7 @@ const readyIn = ms => ms < 60e3 ? 'under a minute' : dur(Math.ceil(ms / 60e3) * 
 function legsBar() {
   const o = E.outlook(S); if (!o) return '';
   const gap = Math.round(o.fresh[0] * 100) - Math.round(o.now[0] * 100);
-  return `<button class="legs" data-act="prematch"><span class="lbl"><b>${legsWord(o.fit)}</b>Team fitness ${Math.round(o.fit)}%</span><span class="lbl r"><b>${pct(o.now[0])} to win</b>${gap >= 1 ? `${pct(o.fresh[0])} if you wait ${readyIn(o.wait)}` : 'As good as it gets'}</span>
+  return `<button class="legs" data-act="prematch"><span class="lbl"><b>${legsWord(o.fit)}</b>Team fitness ${Math.round(o.fit)}%</span><span class="lbl r"><b>${pct(o.now[0])} to win</b>${gap >= 1 ? `${pct(o.fresh[0])} if you wait ${readyIn(o.wait)}` : o.fit >= 98 ? 'At full strength' : 'Waiting won\'t change it'}</span>
     <i class="meter"><i style="width:${o.fit}%;background:${fitCol(o.fit)}"></i></i></button>`;
 }
 const oddsBar = (label, o) => `<div class="odds"><div class="cap"><span>${label}</span><b>${pct(o[0])} to win</b></div><div class="split" role="img" aria-label="Win ${pct(o[0])}, draw ${pct(o[1])}, lose ${pct(o[2])}"><i style="flex:${o[0]}"></i><i style="flex:${o[1]}"></i><i style="flex:${o[2]}"></i></div></div>`;
@@ -298,12 +298,14 @@ function prematch() {
     <div class="state"><div class="cap"><span>Team fitness</span><b style="color:${fitCol(o.fit)}">${Math.round(o.fit)}%, ${legsWord(o.fit).toLowerCase()}</b></div><i class="meter"><i style="width:${o.fit}%;background:${fitCol(o.fit)}"></i></i>
       ${oddsBar('If you play now', o.now)}${gap >= 1 ? oddsBar(`If you wait ${readyIn(o.wait)}`, o.fresh) : ''}
       <div class="key"><span>Win</span><span>Draw</span><span>Lose</span></div></div>
-    <p class="note" style="margin-top:10px">${gap >= 1 ? 'The more tired they are, the more likely injuries get. ' : ''}You can play whenever you like. This match should leave them at about ${Math.round(left)}%.</p>
+    <p class="note" style="margin-top:10px">${gap >= 1 ? 'The more tired they are, the more likely injuries get. ' : ''}You can play whenever you like. This match should leave them at about ${Math.round(left)}%. ${purseText(E.purse(S))}</p>
     <h3 class="mini-h">What decides it</h3>${whyRows()}
     <h3 style="font-size:20px;margin:16px 0 8px">How to play it</h3>${approachSeg()}
     <button class="check" data-act="bonus" aria-pressed="${S.winBonus}"><i></i><span>Offer a win bonus of ${money(E.bonusCost(S))}<small>The players try harder. You only pay if they win.</small></span></button>
     <div class="stack stick"><button class="btn wide" data-act="kickoff">${gap >= 1 ? 'Play now' : 'Kick off'}</button></div>`, 'prematch');
 }
+const purseText = n => n >= 0 ? `The club should make about ${money(round2(n))}, and more for a win.` : `Expect it to cost the club about ${money(round2(-n))}${E.nextFixture(S).home ? '' : ', as there are no ticket sales away from home'}.`;
+const round2 = n => { const k = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1); return Math.round(n / k) * k; };
 const approachSeg = () => `<div class="seg" role="group" aria-label="Approach">${Object.entries(D.APPROACHES).map(([k, a]) => `<button data-act="approach" data-v="${k}" aria-pressed="${S.approach === k}">${a.name}</button>`).join('')}</div>`;
 
 function clubSheet() {
@@ -320,14 +322,14 @@ function clubSheet() {
 
 const SAY = {
   nothing: ['It comes to nothing.', 'Plenty of noise, no goal.', 'It fizzles out.'], paid: ['It works! {p} finishes it off.', 'The gamble pays off, and {p} is buried under team-mates.'], caught: ['It backfires. {o} go down the other end and score.', '{o} punish you for it.'],
-  goalUs: ['GOAL! {p} buries it.', 'GOAL! {p} bundles it over the line.', 'GOAL! {p} rises highest and heads it in.', 'GOAL! {p} hits it from distance and it flies in.', 'GOAL! Scramble in the box and {p} pokes it home.'],
-  goalThem: ['{o} score. Nobody picked up the runner.', '{o} score with a tap-in at the back post.', '{o} score. The keeper got a hand to it.', '{o} score from a corner.'],
-  us: ['{p} drags one wide.', '{p} forces a good save.', '{p} hits the post!', '{p} skies it into the car park.', '{p} is denied by a last-ditch block.', '{p} heads straight at the keeper.'],
+  goalUs: ['GOAL! {p} buries it.', 'GOAL! {p} bundles it over the line.', 'GOAL! {p} rises highest and heads it in.', 'GOAL! {p} hits it from distance and it flies in.', 'GOAL! Scramble in the box and {p} pokes it home.', 'GOAL! {p} goes round the keeper and rolls it in.', 'GOAL! {p} lets it bounce once and volleys it.', 'GOAL! The free kick comes in and {p} gets there first.', 'GOAL! {p} picks his spot, bottom corner.'],
+  goalThem: ['{o} score. Nobody picked up the runner.', '{o} score with a tap-in at the back post.', '{o} score. The keeper got a hand to it.', '{o} score from a corner.', '{o} score. It takes a horrible deflection.', '{o} score on the break. You had too many men forward.', '{o} score from the edge of the box.'],
+  us: ['{p} drags one wide.', '{p} forces a good save.', '{p} hits the post!', '{p} skies it into the car park.', '{p} is denied by a last-ditch block.', '{p} heads straight at the keeper.', '{p} takes one touch too many.', '{p} cuts inside and curls it just past the post.', '{p} tries it from the halfway line. Ambitious.', '{p} gets in behind, but the keeper is out quickly.', '{p} shoots through a crowd of legs. Cleared.', '{p} swings and misses completely.'],
   bigUs: ['What a finish! {p} makes it look easy.', '{p} does it! The bench is on the pitch.', 'Perfect. {p} was never missing that.'], bigUsNo: ['The keeper reads it. So close.', '{p} puts it wide. Heads in hands.', 'Blocked. That was the chance.'],
   bigThem: ['{o} score. You were caught out.', '{o} score. Nothing the keeper could do.'], bigThemNo: ['Danger over. Good call.', 'Your keeper smothers it. The fans sing their name.', 'Cleared off the line!'],
-  them: ['{o} shoot over the bar.', 'Good stop from your keeper.', '{o} rattle the crossbar.', 'Your defence hacks it off the line.', '{o} break, but the shot is tame.'],
+  them: ['{o} shoot over the bar.', 'Good stop from your keeper.', '{o} rattle the crossbar.', 'Your defence hacks it off the line.', '{o} break, but the shot is tame.', '{o} have a header cleared by your centre half.', 'Your keeper tips one round the post.', '{o} waste a free kick.', '{o} are through, but the flag is up.', '{o} hit the side netting. Half the ground thought it was in.', 'A big block at the near post keeps {o} out.', '{o} try their luck from a long way out.'],
 };
-const line = (e, m) => { const set = SAY[e.gamble && !e.goal ? 'nothing' : e.gamble ? (e.side ? 'caught' : 'paid') : e.big ? (e.side ? 'bigThem' : 'bigUs') + (e.goal ? '' : 'No') : e.goal ? (e.side ? 'goalThem' : 'goalUs') : (e.side ? 'them' : 'us')]; return set[e.v % set.length].replace('{p}', esc(e.who || 'Your man')).replace('{o}', esc(m.opp)); };
+const line = (e, m) => { const set = SAY[e.gamble && !e.goal ? 'nothing' : e.gamble ? (e.side ? 'caught' : 'paid') : e.big ? (e.side ? 'bigThem' : 'bigUs') + (e.goal ? '' : 'No') : e.goal ? (e.side ? 'goalThem' : 'goalUs') : (e.side ? 'them' : 'us')]; return set[(e.v + e.min) % set.length].replace('{p}', esc(e.who || 'Your man')).replace('{o}', esc(m.opp)); };
 const evRow = (e, m) => e.sub ? `<div class="ev"><b>${e.min}'</b><span>${esc(e.on)} comes on for ${esc(e.off)}.</span></div>` : `<div class="ev ${e.goal ? (e.side ? 'c' : 'g') : ''}"><b>${e.min}'</b><span>${line(e, m)}</span></div>`;
 
 function showMatch() {
@@ -337,7 +339,7 @@ function showMatch() {
     <canvas class="play" id="play" aria-hidden="true"></canvas>
     <div class="feed" id="feed">${[...m.events].reverse().map(e => evRow(e, m)).join('')}</div>
     <div class="ctl" id="ctl">${ctl()}</div></div>`;
-  view = new MatchView($('#play'), { mine: kit(), theirs: awayKit(m.opp, kit()), home: m.home, formation: S.formation, live: m, sky: m.sky || 'clear', night: isNight() });
+  view = new MatchView($('#play'), { mine: kit(), theirs: awayKit(m.opp, kit()), home: m.home, formation: S.formation, live: m, sky: m.sky || 'clear', night: isNight(), crowd: m.gate?.crowd ?? AWAY_CROWD[S.tier] });
   hush?.(); hush = ambience(m.gate ? Math.min(1, .25 + m.gate.crowd / 6000) : .35); lastLine = m.min;
   openSheet = 'match'; board(); if (m.moment) return ask(); clearTimeout(matchTimer); matchTimer = setTimeout(step, 500);
 }
@@ -354,6 +356,7 @@ const COLOUR = {
   up: ['Your fans are singing.', 'The stewards are dancing.', 'Somebody has started the olés.', 'You are managing this well.', 'They look out of ideas.'], down: ['A few heads are dropping.', 'Your bench has gone very still.', 'Somebody shouts for a substitution.', 'They are happy to slow it down now.', 'You need something here.'],
   late: ['Shirts are out, socks are down.', 'Nobody is leaving early.', 'Fans are checking their watches.'], tired: ['Your lot are blowing hard.', 'Your midfield has stopped running back.'], rain: ['The rain is coming sideways.', 'Umbrellas up all round the ground.', 'A sliding tackle that goes on for ten yards.'], snow: ['They have switched to the orange ball.', 'Someone has built a snowman by the corner flag.', 'You can see everyone\'s breath.'],
 };
+const AWAY_CROWD = [220, 1200, 4000, 9000, 16000];
 let hush = null, lastLine = 0, told = [];
 function chatter(m) {
   if (fast || (m.min !== 1 && m.min - lastLine < 9)) return;
@@ -429,8 +432,23 @@ function fullTime() {
   if (r.improved.length) news.push(`Improved: ${r.improved.map(esc).join(', ')}.`);
   if (r.youth) news.push(`The academy has brought through ${esc(r.youth)}. See Transfers.`);
   const ace = r.best && find(S.squad, r.best.id), star = ace ? `<div class="ace">${face(ace, kit())}<div><small>Player of the match</small><b>${esc(ace.name)}</b><span>${r.best.goals ? plural(r.best.goals, 'goal') : r.best.clean && ['GK', 'DEF'].includes(ace.pos) ? 'Nothing got past' : r.res === 'L' ? 'Deserved better' : { GK: 'Safe hands', DEF: 'A rock all day', MID: 'Ran the game', FWD: 'Never stopped' }[ace.pos]}</span></div></div>` : '';
-  sheet(`<h2>${{ W: 'Won', D: 'Drew', L: 'Lost' }[r.res]} ${r.gf}–${r.ga}${r.cup?.pens ? ` (${r.cup.pens.join('–')} on penalties)` : ''}</h2><p>${r.home ? 'Against' : 'Away at'} ${esc(r.opp)}. ${(at => at < r.was ? `Up from ${ord(r.was)} to ${ord(at)}` : at > r.was ? `Down from ${ord(r.was)} to ${ord(at)}` : `Still ${ord(at)}`)(E.position(S))} in the table.</p>${star}${kv(rows)}
+  if (S.cash < 0) news.push(`<b>The club is ${money(-S.cash)} overdrawn.</b> You can't build or sign anyone until that is paid off. A home match, the bar or your own money will do it.`);
+  sheet(`<h2>${{ W: 'Won', D: 'Drew', L: 'Lost' }[r.res]} ${r.gf}–${r.ga}${r.cup?.pens ? ` (${r.cup.pens.join('–')} on penalties)` : ''}</h2><p>${r.home ? 'Against' : 'Away at'} ${esc(r.opp)}. ${(at => at < r.was ? `Up from ${ord(r.was)} to ${ord(at)}` : at > r.was ? `Down from ${ord(r.was)} to ${ord(at)}` : `Still ${ord(at)}`)(E.position(S))} in the table.</p>${scorers(r)}${star}${tip(r)}${kv(rows)}
     ${news.length ? `<div class="stack">${news.map(n => `<p class="note" style="color:var(--ink)">${n}</p>`).join('')}</div>` : ''}${S.seasonEnd ? '' : almost()}${r.around.length ? `<h3 class="mini-h">Around the league</h3>${kv(r.around.map(g => [`${esc(g.h)} v ${esc(g.a)}${g.rival ? ' <em class="tag">Rivals</em>' : ''}`, `${g.hg}–${g.ag}`]))}` : ''}<div class="stack stick"><button class="btn wide" data-act="${S.seasonEnd ? 'review' : S.desk ? 'desk' : 'close'}">${S.seasonEnd ? 'See how the season ended' : S.desk ? 'Something is on your desk' : 'Back to the ground'}</button></div>`);
+}
+/** Who scored and when, yours and theirs. */
+function scorers(r) {
+  const goals = r.events.filter(e => e.goal); if (!goals.length) return '';
+  const by = new Map(); goals.filter(e => !e.side).forEach(e => by.set(e.who, [...(by.get(e.who) || []), `${e.min}'`]));
+  const mine = [...by].map(([who, at]) => `<b>${esc(who || 'Own goal')}</b> ${at.join(', ')}`), theirs = goals.filter(e => e.side).map(e => `${e.min}'`);
+  return `<div class="goals ${r.res}">${mine.length ? `<div>${mine.map(t => `<span>${t}</span>`).join('')}</div>` : ''}${theirs.length ? `<div class="opp"><span>${esc(r.opp)} ${theirs.join(', ')}</span></div>` : ''}</div>`;
+}
+/** After a defeat, the one thing most likely to help. */
+function tip(r) {
+  if (r.res !== 'L') return '';
+  const w = E.weakLine(S), us = E.ratings(S).all, legs = E.teamFitness(S);
+  if (r.str - us < 1.5) return `<p class="tip">${legs < 55 ? 'The two sides were close, and tired legs did not help. A short rest would.' : 'There was little between the sides. Play that one again and you might win it.'}</p>`;
+  return `<div class="tip"><p>They were stronger, ${r.str.toFixed(0)} against your ${us.toFixed(0)}. Your weakest spot is ${{ GK: 'in goal', DEF: 'in defence', MID: 'in midfield', FWD: 'up front' }[w.pos]}, averaging ${w.avg.toFixed(0)}.</p><button class="btn small plain" data-act="totransfers">Find someone better</button></div>`;
 }
 /** What is nearly there, so there is always a reason to play one more. */
 function almost() {
@@ -483,6 +501,7 @@ const refresh = () => { persist(); render(); };
 const ACT = {
   tab: v => { tab = v; render(); }, club: clubSheet, review, trophies: trophySheet, desk: deskSheet, living: livingSheet, extras: extrasSheet, invest: investSheet,
   close: () => { close(); if (S?.news && !S.live) newsSheet(); },
+  totransfers: () => { close(); tab = 'transfers'; render(); $('main').scrollTop = 0; },
   prematch: () => S.dealDue ? dealSheet() : S.desk ? deskSheet() : prematch(),
   biz: v => bizSheet(v),
   growbiz: v => { if (E.growBiz(S, v)) { refresh(); bizSheet(v); play.build(); badges(); toast(S.biz[v] === 1 ? `The ${D.BUSINESSES[v].name} is yours` : `${D.BUSINESSES[v].name} is now level ${S.biz[v]}`); } },
@@ -530,7 +549,7 @@ const ACT = {
   buy: v => { const p = E.buy(S, +v); if (p) { refresh(); close(); play.win(); toast(`${p.name} has signed`); } },
   promote: v => { const p = E.promoteYouth(S, +v); if (p) { refresh(); close(); toast(`${p.name} joins the squad`); } },
   release: v => { E.releaseYouth(S, +v); refresh(); close(); },
-  kickoff: () => { E.tick(S, Date.now()); if (E.kickOff(S)) { persist(); play.whistle(); showMatch(); } },
+  kickoff: () => { $('#toast').classList.remove('on'); E.tick(S, Date.now()); if (E.kickOff(S)) { persist(); play.whistle(); showMatch(); } },
   speed: (v, b) => { fast = !fast; b.textContent = fast ? 'Slower' : 'Faster'; },
   skip: () => { while (S.live && S.live.min < 90) { E.playMinute(S); if (S.live.moment) E.resolveMoment(S, null); } fullTime(); },
   newseason: () => { const gone = E.newSeason(S); refresh(); close(); if (gone?.length) toast(`Retired: ${gone.join(', ')}`); dealSheet(); },
