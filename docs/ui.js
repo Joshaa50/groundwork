@@ -280,6 +280,7 @@ function playerSheet(p) {
   sheet(`${idCard(p, `${POSN[p.pos]}, age ${p.age}${p.nick ? `. Known as “${esc(p.nick)}”` : ''}`)}
     <div class="facts"><div>Ability<b>${Math.floor(p.ability)}</b></div><div>Could reach<b>${pot ? `${pot[0]}–${pot[1]}` : 'Peak'}</b></div><div>Fitness<b style="color:${fitInk(p.fitness)}">${Math.round(p.fitness)}%</b><i class="meter"><i style="width:${p.fitness}%;background:${fitCol(p.fitness)}"></i></i></div></div>
     ${kv([...traitRow(p), ['Wage', money(E.wage(p)) + ' a match'], ['This season', `${plural(p.goals, 'goal')} in ${plural(p.apps, 'game')}`], ['For the club', `${plural(p.scored ?? p.goals, 'goal')} in ${plural(p.total || 0, 'game')}`], ...(p.stars ? [['Player of the match', p.stars === 1 ? 'Once' : `${p.stars} times`]] : [])])}
+    <h3 class="mini-h">Skills</h3>${market.ownSkills(p)}
     ${p.story?.length ? `<h3 class="mini-h">Their story</h3>${world.storyOf(p)}` : ''}
     <div class="trio3">${pot ? `<button class="btn small plain" data-act="focus" data-v="${p.id}" aria-pressed="${S.focus === p.id}">${icon('up')}${S.focus === p.id ? 'Coached' : 'Coach'}</button>` : ''}<button class="btn small plain" data-act="captain" data-v="${p.id}" aria-pressed="${S.captain === p.id}">${icon('star')}Captain</button><button class="btn small plain" data-act="rest" data-v="${p.id}" aria-pressed="${!!p.rest}">${icon('clock')}${p.rest ? 'Resting' : 'Rest'}</button></div>
     <p class="note">${pot ? `Extra coaching makes one player improve much faster.${S.focus && S.focus !== p.id && find(S.squad, S.focus) ? ` ${esc(find(S.squad, S.focus).name)} has it now.` : ''} ` : ''}The team is a little stronger when its captain plays.</p>
@@ -506,7 +507,7 @@ function renderStart() {
 /* ---------- transfers ---------- */
 
 const world = worldUI({ get S() { return S; }, esc, money, short, plural, ord, sheet, kv: rows => kv(rows), kit, bdg, crest, zoneOf });
-const market = marketUI({ get S() { return S; }, kit, esc, money, short, dur, sheet, close, kv, toast, party, coins, idCard, badges, render, playerSheet, refresh: () => refresh(),
+const market = marketUI({ get S() { return S; }, kit, esc, money, short, dur, sheet, close, kv, toast, party, coins, idCard, badges, render, playerSheet, tab: () => tab, refresh: () => refresh(),
   sheetTop: () => $('.sheet').scrollTop, hold: y => { $('.veil').classList.add('still'); $('.sheet').scrollTop = y; } });
 
 /* ---------- actions ---------- */
@@ -608,6 +609,7 @@ function beat() {
     if (openSheet === 'stadium' || openSheet === 'move') stad.stadium(); else if (openSheet?.startsWith('part:') && done.includes(openSheet)) stad.part(openSheet.slice(5));
     if (openSheet?.startsWith('building:') && done.includes(openSheet.slice(9))) buildingSheet(openSheet.slice(9));
   }
+  market.pulse(openSheet);
   document.querySelectorAll('[data-end]').forEach(el => { el.textContent = dur(+el.dataset.end - Date.now()); });
   // Recovery is quick enough to watch, so the figures move while you look at them.
   if (openSheet === 'prematch' && Date.now() - lastOdds > 8e3) again();
