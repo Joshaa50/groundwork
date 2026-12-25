@@ -21,7 +21,7 @@ export function upgradeCondition(s) {
   s.session ??= null; s.treated ??= 0; s.idle ??= false;
 }
 /** Neither up nor down, for comparing like with like. */
-export const neutral = p => ({ ...p, form: 0, morale: 50, fitness: D.FIT_NORMAL, injured: 0 });
+export const neutral = p => ({ ...p, form: 0, morale: 50, fitness: D.FIT_NORMAL, injured: 0, banned: 0 });
 
 /* ---------- morale ---------- */
 

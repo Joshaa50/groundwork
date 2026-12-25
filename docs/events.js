@@ -1,6 +1,7 @@
 // Things that land on the chairman's desk between matches, and the big moments inside them.
 import * as D from './data.js';
 import { cheer, spirit } from './condition.js';
+import { loseBoss, compensation } from './office.js';
 
 const UNIT = [100, 350, 1200, 5000, 18000];
 const u = (s, n) => Math.round(UNIT[s.tier] * n / 10) * 10;
@@ -11,6 +12,8 @@ const crowd = (s, pct) => { s.fans = Math.max(80, Math.round(s.fans * (1 + (pct 
 const rest = (s, n) => s.squad.forEach(p => { p.fitness = Math.max(D.FIT_LEAST, Math.min(100, p.fitness + n)); });
 const star = s => [...s.squad].sort((a, b) => b.ability - a.ability)[0];
 const kid = s => [...s.squad].filter(p => p.age <= 22).sort((a, b) => b.potential - a.potential)[0];
+const banned = s => s.squad.find(p => p.id === s.desk?.who) || s.squad.find(p => p.banned) || s.squad[0];
+const fine = p => Math.max(5, (p.pay ?? 5) * 2);
 const old = s => s.squad.filter(p => p.age >= 31)[0];
 
 // Each option returns what the player is told happened. `cost` comes out of club cash, `own` out of your pocket.
@@ -157,6 +160,21 @@ export const EVENTS = [
   { id: 'mayor', when: s => s.fans > 1500, ask: () => 'The mayor wants to be seen at the next home match, in the best seat.', opts: [
     { label: () => 'Give up your own seat', go: s => { s.cash += u(s, 2); return 'You stand behind the goal and have the best afternoon in years. The council grant comes through too.'; } },
     { label: () => 'There is room on the terrace', go: s => { crowd(s, 3); return 'He is given a pie and a song about his hat. The fans love it.'; } }] },
+  // The boardroom. `sentoff` is put on the desk by a red card.
+  { id: 'sentoff', sequel: true, who: s => (s.squad.find(p => p.banned) || s.squad[0]).id, ask: s => { const p = banned(s); return `${p.name} was sent off and is banned for ${p.banned === 1 ? 'a match' : `${p.banned} matches`}. What do you do?`; }, opts: [
+    { label: s => `Appeal, ${gbp(u(s, 0.8))}`, cost: s => u(s, 0.8), go: (s, p) => { if (!p) return 'The panel cannot find the paperwork.'; if (Math.random() < D.APPEAL) { p.banned = 0; return 'The panel watch it again and tear up the ban.'; } p.banned++; return 'The panel are not amused, and add a match for wasting their time.'; } },
+    { label: s => `Fine them ${gbp(fine(banned(s)))}`, go: (s, p) => { if (!p) return 'Nobody owns up.'; s.cash += fine(p); p.morale = Math.max(0, p.morale - 12); p.cards = Math.max(0, p.cards - 1); return `${p.name} pays up and sulks, but promises to calm down.`; } },
+    { label: () => 'Stand by them', go: (s, p) => { if (p) p.morale = Math.min(100, p.morale + 10); mood(s, 2); return 'It means a lot, to them and to the rest of the dressing room.'; } }] },
+  { id: 'poach', when: s => !!s.boss && s.boss.games >= 10 && s.boss.won / s.boss.games > 0.45, ask: s => `A bigger club wants to talk to your manager, ${s.boss.name}.`, opts: [
+    { label: s => `Give them a rise, to ${gbp(Math.ceil(s.boss.pay * 1.25))} a match`, go: s => { s.boss.pay = Math.ceil(s.boss.pay * 1.25); s.boss.years = Math.max(s.boss.years, 2); return `${s.boss.name} is staying, and says so to everyone who will listen.`; } },
+    { label: s => `Let them go for ${gbp(compensation(s))}`, go: s => { s.cash += compensation(s); const b = loseBoss(s); mood(s, -5); return `${b.name} shakes every hand on the way out. Your assistant is in charge until you hire someone.`; } },
+    { label: () => 'Refuse permission', go: s => { if (Math.random() < 0.65) return `${s.boss.name} shrugs and gets back to work.`; s.boss.skill = Math.max(10, s.boss.skill - 3); return `${s.boss.name} stays, but the spark has gone. The training ground is quiet.`; } }] },
+  { id: 'fallout', when: s => !!s.boss && !!star(s), who: s => star(s).id, ask: s => `${s.boss.name} and ${star(s).name} are not speaking. Both have come to you.`, opts: [
+    { label: () => 'Back the manager', go: (s, p) => { s.boss.skill = Math.min(96, s.boss.skill + 0.8); if (p) p.morale = Math.max(0, p.morale - 18); return 'The manager walks taller. Your best player walks out of the room.'; } },
+    { label: () => 'Back the player', go: (s, p) => { s.boss.skill = Math.max(10, s.boss.skill - 0.8); if (p) p.morale = Math.min(100, p.morale + 15); return 'The player is delighted. The manager says it is fine, in a voice that says it is not.'; } }] },
+  { id: 'warchest', when: s => !!s.boss, ask: s => `${s.boss.name} says other clubs at this level have better training kit, and has brought a catalogue.`, opts: [
+    { label: s => `Order it all, ${gbp(u(s, 2))}`, cost: s => u(s, 2), go: s => { s.squad.forEach(p => { p.ability = Math.min(p.potential, p.ability + 0.35); }); return 'Cones, poles, a machine that fires footballs. Everyone looks sharper.'; } },
+    { label: () => 'Put the catalogue back', go: s => { mood(s, -3); return 'It is left open on your desk, at the page with the football machine.'; } }] },
 ];
 /** Puts something back on the desk a few matches from now. */
 const later = (s, id, n) => { s.later = [...(s.later || []).filter(x => x.id !== id), { id, in: n }]; };

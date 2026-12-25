@@ -52,8 +52,8 @@ test('a club saved in the first version carries on, mid-match, with its targets 
   assert.deepEqual(E.upgradeSave(JSON.parse(JSON.stringify(s))), JSON.parse(JSON.stringify(s)));
 });
 test('every desk decision works in every division and never breaks the numbers', () => {
-  for (let tier = 0; tier < 5; tier++) for (const e of EVENTS) for (const i of [0, 1]) {
-    const s = club(); s.tier = tier; s.cash = s.wallet = 1e7; for (const k in s.biz) s.biz[k] = 5; s.streak = 3; s.season = 3; s.fans = 2000; s.parts.lights = 1; s.squad[0].age = 33; s.squad[1].age = 18; s.form = ['L'];
+  for (let tier = 0; tier < 5; tier++) for (const e of EVENTS) for (const i of e.opts.keys()) {
+    const s = club(); s.tier = tier; s.cash = s.wallet = 1e7; for (const k in s.biz) s.biz[k] = 5; s.streak = 3; s.season = 3; s.fans = 2000; s.parts.lights = 1; Object.assign(s.boss, { games: 20, won: 14 }); s.squad[0].age = 33; s.squad[1].age = 18; s.form = ['L'];
     if (e.id === 'slump') s.form = ['L', 'L', 'L']; if (e.when) assert.ok(e.when(s) || tier === 0, e.id);
     s.desk = { id: e.id, who: e.who?.(s) }; assert.ok(e.ask(s) && e.opts[i].label(s)); assert.equal(optionBlock(s, e.opts[i]), null);
     assert.ok(decide(s, i).length > 5); assert.equal(s.desk, null);
@@ -99,8 +99,8 @@ test('a chairman who has won it all can take on a new club and keep what is thei
 
 test('a tired team can always play, wins less the more tired it is, and the forecast matches what happens', () => {
   for (const [tier, ability] of [[0, 31], [4, 90]]) {
-    const s = club(); s.tier = tier; s.squad.forEach(p => { p.ability = ability; p.trait = null; }); s.cup.round = 9;
-    s.table.forEach((t, i) => { if (i) t.str = ability - 1; });
+    const s = club(); s.tier = tier; s.squad.forEach(p => { p.ability = ability; p.trait = null; }); s.cup.round = 9;  s.boss.skill = D.TIERS[tier].market;
+    s.table.forEach((t, i) => { if (i) t.str = ability - 1; }); E.planAhead(s);
     const tire = f => s.squad.forEach(p => { p.fitness = f; p.injured = 0; }), win = [100, 80, 55, 25].map(f => { tire(f); return E.outlook(s).now[0]; });
     win.slice(1).forEach((w, i) => assert.ok(w < win[i] - 0.025, `${win}`));
     let won = 0; const N = 1500;
@@ -115,7 +115,7 @@ test('the manager makes the changes alone, up to the limit, and a substitute onl
     s.squad.forEach(p => { p.fitness = 50; p.injured = 0; p.trait = null; }); const xi = new Set(E.pickXI(s).map(x => x.p.id)); s.squad.forEach(p => { if (!xi.has(p.id)) p.fitness = 100; });
     if (s.seasonEnd) E.newSeason(s); if (!E.kickOff(s)) continue; const start = s.live.xi.map(x => x.id), m = s.live;
     while (m.min < 90) { E.playMinute(s); if (m.moment) E.resolveMoment(s, null); }
-    const subs = m.events.filter(e => e.sub); assert.ok(subs.length <= D.SUBS); assert.equal(m.xi.length, 11); assert.equal(new Set(m.xi.map(x => x.id)).size, 11); assert.equal(m.xi.filter(x => x.pos === 'GK').length, 1);
+    const subs = m.events.filter(e => e.sub); assert.ok(subs.length <= D.SUBS); assert.equal(m.xi.length, 11 - (m.reds?.length || 0)); assert.equal(new Set(m.xi.map(x => x.id)).size, m.xi.length); assert.equal(m.xi.filter(x => x.pos === 'GK').length, 1);
     subs.forEach(e => { seen[e.why] = (seen[e.why] || 0) + 1; }); const late = m.xi.filter(x => !start.includes(x.id) && x.on > 50).map(x => { const p = s.squad.find(p => p.id === x.id); return [p, 90 - x.on, p.fitness]; });
     const r = E.finishMatch(s); s.desk = null; late.forEach(([p, min, was]) => { assert.equal(p.mins, min); assert.ok(was - p.fitness < 7); }); assert.ok(r.hurt.every(h => m.hurt.includes(s.squad.find(p => p.name === h.name && p.injured).id)));
   }
@@ -249,14 +249,16 @@ test('what the run-in says is always true', () => {
   for (let i = 0; i < 40; i++) {
     const s = club(); s.squad.forEach(p => { p.ability += (i % 8) * 3; }); if (i % 2) { s.tier = 1; } const claims = [];
     while (!s.seasonEnd) { s.squad.forEach(p => { p.fitness = 100; }); const cup = E.cupDue(s), k = cup ? null : E.stakes(s), r = play(s); if (k) claims.push([k.text, r.res]); }
-    const { pos } = s.seasonEnd;
+    const { pos, playoff } = s.seasonEnd;
     for (const [t, res] of claims) {
       const won = res === 'W';
       if (/title is yours, whatever/.test(t) || (won && /Win this and the title/.test(t))) { said++; assert.equal(pos, 1, t); }
-      if (/Promotion is certain/.test(t) || (won && /you are promoted/.test(t))) { said++; assert.ok(pos <= 2, `${t} ${pos}`); }
+      if (/Promotion is certain/.test(t) || (won && /you are promoted/.test(t))) { said++; assert.ok(pos <= 2 || playoff.won, `${t} ${pos}`); }
+      if (won && /you are in the play-offs/.test(t)) { said++; assert.ok(pos <= 6, `${t} ${pos}`); }
+      if (!won && /keeps the play-offs/.test(t)) { said++; assert.ok(pos > 6, `${t} ${pos}`); }
       if (/You are going down/.test(t) || (!won && /and you are relegated/.test(t))) { said++; assert.ok(pos >= 11, `${t} ${pos}`); }
       if (won && /you are safe/.test(t)) { said++; assert.ok(pos <= 10, `${t} ${pos}`); }
-      if (!won && /Only a win keeps promotion/.test(t)) { said++; assert.ok(pos > 2, `${t} ${pos}`); }
+      if (!won && /Only a win keeps the top two/.test(t)) { said++; assert.ok(pos > 2, `${t} ${pos}`); }
     }
   }
   assert.ok(said > 20, `${said}`);

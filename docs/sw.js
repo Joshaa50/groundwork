@@ -1,7 +1,7 @@
 // Keeps a complete copy of the game on the phone. Bump VERSION whenever any file changes.
-const VERSION = 'groundwork-15';
+const VERSION = 'groundwork-16';
 const FILES = ['./', './index.html', './style.css', './ui.js', './engine.js', './data.js', './scene.js', './save.js',
-  './town.js', './events.js', './matchview.js', './sound.js', './land.js', './face.js', './market.js', './marketui.js', './stadium.js', './stadiumui.js', './world.js', './worldui.js', './look.js', './condition.js',
+  './town.js', './events.js', './matchview.js', './sound.js', './land.js', './face.js', './market.js', './marketui.js', './stadium.js', './stadiumui.js', './world.js', './worldui.js', './look.js', './condition.js', './office.js', './officeui.js',
   './manifest.webmanifest', './fonts/barlow-condensed-600.woff2', './fonts/barlow-condensed-800.woff2',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 

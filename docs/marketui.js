@@ -140,7 +140,7 @@ export function marketUI(ui) {
   }
   function dealsSheet() {
     const S = ui.S;
-    sheet(`<h2>Past deals</h2><p>The last 30, newest first.</p>${kv([['Spent on players', money(S.stats.spent)], ['Made from sales', money(S.stats.sold), 'good']])}<div class="rows" style="margin-top:12px">${S.deals.map(d => `<div class="kv"><span><b class="l">${esc(d.name)}, ${d.pos}</b>${d.in ? d.loan ? `Borrowed from ${esc(d.club)}` : d.club ? `Signed from ${esc(d.club)}` : d.free ? 'Signed without a club' : 'Found by your scout' : d.club ? `Sold to ${esc(d.club)}` : 'Sold on the spot'}, season ${d.season}${!d.in && d.paid !== null && d.fee > d.paid ? `. Profit ${money(d.fee - d.paid)}` : ''}</span><b class="${d.in ? '' : 'good'}">${d.fee ? money(d.fee) : 'Free'}</b></div>`).join('')}</div>`);
+    sheet(`<h2>Past deals</h2><p>The last 30, newest first.</p>${kv([['Spent on players', money(S.stats.spent)], ['Made from sales', money(S.stats.sold), 'good']])}<div class="rows" style="margin-top:12px">${S.deals.map(d => `<div class="kv"><span><b class="l">${esc(d.name)}, ${d.pos}</b>${d.in ? d.loan ? `Borrowed from ${esc(d.club)}` : d.club ? `Signed from ${esc(d.club)}` : d.free ? 'Signed without a club' : 'Found by your scout' : d.left ? 'Left when their contract ended' : d.club ? `Sold to ${esc(d.club)}` : 'Sold on the spot'}, season ${d.season}${!d.in && d.paid !== null && d.fee > d.paid ? `. Profit ${money(d.fee - d.paid)}` : ''}</span><b class="${d.in ? '' : 'good'}">${d.fee ? money(d.fee) : 'Free'}</b></div>`).join('')}</div>`);
   }
   /** The selling half of a squad player's sheet. */
   function sellButtons(p) {

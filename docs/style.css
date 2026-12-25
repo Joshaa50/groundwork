@@ -352,3 +352,12 @@ main.ground .plan, main.town .plan { margin-bottom: 0; } main.ground .stadium, m
 .ratesum span { padding: 9px 2px 10px; border-left: 1px solid var(--line); } .ratesum span:first-child { border-left: 0; } .ratesum small, .ratesum em { display: block; font-size: 13px; font-style: normal; color: var(--soft); white-space: nowrap; } .ratesum b { display: block; font: 800 25px/1.15 var(--head); }
 .ratesum .sum { background: var(--kit); } .ratesum .sum * { color: var(--kit-ink); }
 .mcard button.legs { font: inherit; font-size: 14px; border: 0; text-align: left; position: relative; } .mcard button.legs u { float: right; text-decoration: none; font: 700 15px/1.2 var(--head); color: var(--good); }
+
+/* the boardroom */
+.bosscard { background: var(--card); border-radius: var(--r); box-shadow: var(--lift); padding: 14px; margin-bottom: 12px; } .bosscard .card { margin-bottom: 12px; } .bosscard h2 { font-size: 25px; } .bosscard .stakes { margin-bottom: 0; }
+.skillno { text-align: center; font-size: 13px; color: var(--soft); flex: none; } .skillno b { display: block; font: 800 38px/1 var(--head); color: var(--ink); }
+.styles3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; } .styles3 div { background: var(--paper); border-radius: 10px; padding: 8px 10px; } .styles3 small { display: block; font-size: 13px; color: var(--soft); } .styles3 b { font: 800 18px/1.1 var(--head); }
+.two2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin-top: 12px; }
+.mood { font-weight: 600; margin: 12px 0 0; text-align: center; } .pricebox .seg { margin-top: 6px; }
+.cardic { width: 13px; height: 18px; border-radius: 3px; background: #f2c21b; flex: none; margin: 2px 4px 0 5px; } .cardic.red { background: #d3291c; } .ev.sentoff { background: #f9deda; font-weight: 600; }
+tr.zone.po td { background: #cfe0f3; color: #1c3a5e; } tr.z-po:not(.me) td { background: #edf4fb; }
