@@ -103,11 +103,11 @@ function pitch(L, kit) {
   return { ground: o + goal(y0), front: goal(y1), flags: [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => { const [a, b] = P(x, y); return `<path d="M${a} ${b}v-10l6 2.5-6 2.5" fill="${kit.main}" stroke="#eee" stroke-width=".8"/>`; }).join('') };
 }
 
-function mainStand(L, kit, fill) {
+function mainStand(L, kit, fill, boxes = 0) {
   if (!L) return plot(2.4, 5.6, 4.4, 13.4);
   const half = Math.min(4.5, 1.2 + L * 0.36), y0 = 9.5 - half, y1 = 9.5 + half, rows = Math.min(7, 2 + Math.ceil(L / 2)), depth = .36, front = 4.4, seat = L >= 3 ? kit.main : '#a7855a';
   const back = front - rows * depth, H = rows * 6 + 8, people = [];
-  let o = shadow(back, y0, front, y1, .4) + box(back - .25, y0, back, y1, 0, H + 13, L >= 5 ? '#d8dcdf' : '#9a6a50');
+  let o = shadow(back, y0, front, y1, .4) + box(back - .25, y0, back, y1, 0, H + 13, L >= 5 ? '#d8dcdf' : '#9a6a50') + (boxes ? windowsR(y0 + .1, y1 - .1, back, H + 2, 8, 4 + boxes, '#cfe7f2') : '');
   for (let r = rows - 1; r >= 0; r--) {
     const x1 = front - r * depth, z = 5 + r * 6;
     o += box(x1 - depth, y0, x1, y1, 0, z, seat, .16);
@@ -122,7 +122,7 @@ function mainStand(L, kit, fill) {
   }
   return o;
 }
-function terrace(L, kit, fill) {
+function terrace(L, kit, fill, roof = 0) {
   const half = Math.min(3, 1.3 + L * 0.21), x0 = 8 - half, x1 = 8 + half, rows = Math.min(7, 1 + L), depth = .3, front = 4.35, people = [];
   const back = front - rows * depth, H = rows * 4.5;
   let o = shadow(x0, back, x1, front, .4);
@@ -132,7 +132,7 @@ function terrace(L, kit, fill) {
     people.push([[x0 + .15, y1 - depth * .5, z], [x1 - .15, y1 - depth * .5, z], Math.round((x1 - x0) * 4)]);
   }
   o += crowd(people, fill, kit);
-  if (L >= 4) {
+  if (L >= 4 || roof) {
     const z = H + 19, post = x => { const a = P(x, front - .2, 3), b = P(x, front - .2, z); return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#dfe4e6" stroke-width="1.6"/>`; };
     o += post(x0 + .1) + post(x1 - .1) + '<g opacity=".93">' + box(x0 - .1, back - .1, x1 + .1, front - .9, z, z + 4, L >= 6 ? kit.main : '#7d8890') + '</g>';
   }
@@ -201,21 +201,42 @@ export const SPOTS = {
 export const SIZE = [424, 496];
 export const spot = k => { const [x, y, z] = SPOTS[k]; return P(x, y, z); };
 
+/** Paving and outer walls. Each move adds more: a side stand, then filled corners, then a rim of lights. */
+function surrounds(s, kit, fill) {
+  const n = s.site || 0; if (!n) return { floor: '', back: '', corner: '', side: '' };
+  const wall = ['', '#c3ab8c', '#d5d9dc', '#eef1f2'][n], floor = ['', '#c2b89a', '#bfc1bd', '#cfd2d1'][n], people = [];
+  const paving = poly([[1.5, 1.8], [12.1, 1.8], [12.1, 15.3], [1.5, 15.3]], floor), rows = n + 1, d = .17, z0 = 4;
+  let side = shadow(11.25, 5, 11.25 + rows * d + .1, 14, .2);
+  for (let r = 0; r < rows; r++) { const x = 11.25 + r * d, z = z0 + r * 4; side += box(x, 5, x + d, 14, 0, z, n > 1 ? kit.main : '#b9bdbd', .16); people.push([[x + d / 2, 5.2, z], [x + d / 2, 13.8, z], 30]); }
+  side += crowd(people, fill, kit) + box(11.25 + rows * d, 4.9, 11.35 + rows * d, 14.1, 0, z0 + rows * 4 + 2, wall);
+  const h = 26 + n * 10, corner = n < 2 ? '' : box(1.7, 1.9, 4.5, 4.4, 0, h, wall) + windowsL(1.9, 4.4, 4.4, h - 14, 6, 6, '#cfe7f2') + windowsR(2.1, 4.3, 4.5, h - 14, 6, 5, '#cfe7f2') + box(1.6, 1.8, 4.6, 4.5, h, h + 3, kit.main);
+  const [a, b] = P(3.1, 3.1, h + 4), rim = n < 3 ? '' : box(2.4, 2.4, 3.9, 3.7, h + 3, h + 24, '#dfe5e8') + windowsL(2.5, 3.8, 3.7, h + 6, 12, 4, '#8fd0ee') + windowsR(2.5, 3.6, 3.9, h + 6, 12, 3, '#8fd0ee') + `<path d="M${a} ${b - 18}v-26" stroke="#eee" stroke-width="1.600"/><path class="wave" d="M${a} ${b - 44}l18 5-18 6z" fill="${kit.main}" stroke="${kit.trim}" stroke-width=".8"/>`;
+  return { floor: paving, corner: corner + rim, side };
+}
+/** Standing room behind the near goal, seen from the back: a wall with heads along the top. */
+function awayEnd(L, kit, fill) {
+  if (!L) return '';
+  const half = Math.min(3, 1.4 + L * .2), x0 = 8 - half, x1 = 8 + half, h = 5 + L * 1.1, d = .3 + L * .02;
+  return shadow(x0, 14.5, x1, 14.5 + d, .3) + box(x0, 14.5, x1, 14.5 + d, 0, h, L >= 5 ? '#c9ced0' : '#a89878') + crowd([[[x0 + .1, 14.55, h], [x1 - .1, 14.55, h], Math.round(half * 9)], [[x0 + .15, 14.5 + d * .7, h], [x1 - .05, 14.5 + d * .7, h], Math.round(half * 9)]], fill, kit);
+}
+const stalls = (L, kit) => Array.from({ length: Math.ceil(L / 3) }, (_, i) => { const y = 3.1 + i * .75; return shadow(12.35, y, 12.95, y + .5, .2) + box(12.35, y, 12.95, y + .5, 0, 9, '#efe6d2') + windowsR(y + .05, y + .45, 12.95, 3, 4, 1) + box(12.28, y - .06, 13.05, y + .56, 9, 11.5, i % 2 ? kit.trim : kit.main); }).join('');
+
 export function drawGround(s, kit, dark = false) {
   seed = 7;
   const B = s.buildings, cap = capacity(s), fill = Math.min(0.95, 0.12 + 0.8 * Math.min(1, s.fans / cap));
   const land = scenery('g', s.tier, Math.round(fill * 10));
-  const p = pitch(B.pitch, kit), [fb, ff] = floodlights(B.pitch), busy = new Set(s.building.map(b => b.k));
+  const X = { away: 0, roof: 0, lights: 0, food: 0, boxes: 0, ...s.parts }, around = surrounds(s, kit, fill), lit = Math.max(B.pitch, X.lights ? X.lights + 2 : 0);
+  const p = pitch(B.pitch, kit), [fb, ff] = floodlights(lit), busy = new Set(s.building.map(b => b.k));
   const sc = k => busy.has(k) ? scaffold(SPOTS[k][0], SPOTS[k][1] + .6, k === 'pitch' ? 26 : 38, 28) : '';
   const path = poly([[11.75, 3], [12.15, 3], [12.15, 16], [11.75, 16]], '#b9ab86') + poly([[5, 14.9], [12.1, 14.9], [12.1, 15.3], [5, 15.3]], '#b9ab86');
   return `<svg class="scene" viewBox="0 0 ${SIZE[0]} ${SIZE[1]}" aria-hidden="true">
-    ${land.back}<g class="plotland">${poly([[1.2, 1.6], [15.7, 1.6], [15.7, 19], [1.2, 19]], '#7cb056')}</g>${station(s)}${path}${tree(3, 2.4)}${tree(1.6, 3.2, 1.15)}${tree(12.4, 2.6, .9)}${tree(14.6, 3.8, 1.1)}
-    ${terrace(B.terrace, kit, fill)}${sc('terrace')}${fb}${p.ground}${p.flags}
-    ${mainStand(B.stand, kit, fill)}${sc('stand')}${sc('pitch')}
-    ${clubhouse(B.clubhouse, kit)}${sc('clubhouse')}${shop(B.shop, kit)}${sc('shop')}${p.front}${ff}
+    ${land.back}<g class="plotland">${poly([[1.2, 1.6], [15.7, 1.6], [15.7, 19], [1.2, 19]], '#7cb056')}</g>${around.floor}${station(s)}${path}${tree(3, 2.4)}${tree(1.6, 3.2, 1.15)}${tree(12.4, 2.6, .9)}${tree(14.6, 3.8, 1.1)}
+    ${around.corner}${terrace(B.terrace, kit, fill, X.roof)}${sc('terrace')}${fb}${p.ground}${p.flags}
+    ${mainStand(B.stand, kit, fill, X.boxes)}${sc('stand')}${sc('pitch')}${around.side}${stalls(X.food, kit)}
+    ${clubhouse(B.clubhouse, kit)}${sc('clubhouse')}${shop(B.shop, kit)}${sc('shop')}${p.front}${awayEnd(X.away, kit, fill)}${ff}
     ${academy(B.academy, kit)}${sc('academy')}${training(B.training, kit)}${sc('training')}
     ${tree(4, 17.2, 1.1)}${tree(5.2, 18.6, .9)}${tree(12.6, 17.6, 1.1)}
     ${walkers(kit)}${extras(s, kit)}${land.front}
-    ${dark ? nightfall([...(B.pitch >= 3 ? [[...P(8, 9.5), 175]] : []), [...spot('clubhouse'), 52], ...['shop', 'academy'].filter(k => B[k]).map(k => [...spot(k), 38]), ...(B.stand >= 4 ? [[...spot('stand'), 60]] : []), ...lamps('ground')]) : ''}
+    ${dark ? nightfall([...(lit >= 3 ? [[...P(8, 9.5), 175]] : []), [...spot('clubhouse'), 52], ...['shop', 'academy'].filter(k => B[k]).map(k => [...spot(k), 38]), ...(B.stand >= 4 ? [[...spot('stand'), 60]] : []), ...lamps('ground')]) : ''}
   </svg>`;
 }
