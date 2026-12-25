@@ -214,7 +214,7 @@ export function cards(s) {
     if (!yellow && !red) continue;
     if (yellow && !again) { m.booked.push(p.id); out.push({ min: m.min, side: 0, card: 'yellow', who: p.name }); continue; }
     if ((m.reds || []).length >= 2) continue;
-    (m.reds ||= []).push({ id: p.id, ban: again ? 1 : E.int(2, 3) }); (m.off ||= []).push({ id: p.id, min: m.min - (x.on || 0) }); m.xi = m.xi.filter(y => y !== x);
+    (m.reds ||= []).push({ id: p.id, ban: again ? 1 : E.int(2, 3) }); (m.off ||= []).push({ id: p.id, pos: x.pos, at: m.min, min: m.min - (x.on || 0) }); m.xi = m.xi.filter(y => y !== x);
     m.att -= D.SHORT_MAN; m.def -= D.SHORT_MAN; out.push({ min: m.min, side: 0, card: 'red', second: again, who: p.name });
   }
   if (!m.theirRed && hit(D.RED * 10 * 1.5 / 90)) { m.theirRed = true; m.str -= D.SHORT_MAN; out.push({ min: m.min, side: 1, card: 'red' }); }

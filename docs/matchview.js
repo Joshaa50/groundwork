@@ -25,7 +25,12 @@ export class MatchView {
     return { x: x + (this.ball.x - 0.42 * (right ? 1 : 0) - 0.58 * (right ? 0 : 1)) * pull * 1.3, y: y + (this.ball.y - y) * pull * 0.6 };
   }
   goalX(side) { return (side === 0) === (this.dir === 1) ? 0.985 : 0.015; }
-  minute() { if (!this.lock) this.aim = { x: 0.2 + Math.random() * 0.6, y: 0.12 + Math.random() * 0.76 }; }
+  /** The ball spends each minute mostly in the half that whoever has it is attacking. */
+  minute() {
+    if (this.lock) return;
+    const x = 0.32 + Math.random() * 0.52, up = this.live.has === undefined || this.goalX(this.live.has) > 0.5;
+    this.aim = { x: up ? x : 1 - x, y: 0.12 + Math.random() * 0.76 };
+  }
   event(e) {
     this.lock = true;
     const gx = this.goalX(e.side);

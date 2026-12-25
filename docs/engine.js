@@ -15,6 +15,8 @@ import * as Room from './staff.js';
 export * from './staff.js';
 import * as Train from './training.js';
 export * from './training.js';
+import * as Stats from './stats.js';
+export * from './stats.js';
 import * as Cond from './condition.js';
 export { shown, spirit, fitnessMod, moraleMod, sessionGain, physioSlots, physioGain, neutral } from './condition.js';
 
@@ -107,7 +109,7 @@ export function upgradeSave(s) {
   World.upgradeWorld(s);
   s.euro ??= null;
   Office.upgradeOffice(s);
-  Room.upgradeRoom(s); Train.upgradeTraining(s);
+  Room.upgradeRoom(s); Train.upgradeTraining(s); Stats.upgradeStats(s);
   return s;
 }
 
@@ -130,7 +132,7 @@ function startSeason(s) {
   s.round = 0; s.form = []; s.invested = 0; s.taken = 0; s.bet = 0; s.cup = { round: 0, out: false, tie: null }; s.euro = null;
   if (!s.table.some(t => t.name === s.rival)) s.rival = pick(s.table.filter(t => !t.me)).name;
   s.playoff = null; s.squad.forEach(p => { p.goals = 0; p.apps = 0; p.cards = 0; p.banned = 0; });
-  World.newWorldSeason(s);
+  Stats.newStatSeason(s); World.newWorldSeason(s);
 }
 
 /** A brand new club gets the two weakest sides in its first two home matches, so an early win is likely. */
@@ -351,6 +353,7 @@ export function kickOff(s) {
   const xi = pickXI(s), n = lineUp(s, f, xi), day = normal(0, DAY_SD);
   s.live = { cup: !!f.cup, po: f.po ? { final: f.final } : null, eu: f.eu ? { stage: f.stage, round: f.round, neutral: !!f.neutral } : null, derby: !!f.derby, bonus: s.winBonus, sky: World.twistOn(s, 'wet') && s.round % 3 ? 'rain' : D.skyOf(s.round, s.season), moments: 0, moment: null, home: f.home, opp: f.opp.name, xi: xi.map(x => ({ id: x.p.id, pos: x.pos, on: 0 })), off: [], subs: D.SUBS, att: n.att, def: n.def,
     str: n.str + day, min: 0, gf: 0, ga: 0, shots: [0, 0], tire: 0, events: [], gate: f.home ? gate(s, f) : null };
+  Stats.openStats(s.live); s.live.first = xi.map(x => ({ id: x.p.id, pos: x.pos })); s.live.fit = Math.round(teamFitness(s, xi));
   s.winBonus = false;
   return s.live;
 }
@@ -385,15 +388,17 @@ export function playMinute(s) {
   if (m.min >= 90 || m.moment) return out;
   m.min++; m.tire += a.tire;
   out.push(...manage(s), ...Office.cards(s));
-  const up = World.matchUp(s, m.opp), mine = goalRate(m.att + a.att + up, m.str) / 90 * PLAY, theirs = goalRate(m.str, m.def + a.def + up) / 90 * PLAY;
-  // Each shot goes in about one time in nine, so shots happen nine times as often as goals.
+  const up = World.matchUp(s, m.opp), mine = goalRate(m.att + a.att + up, m.str) / 90 * PLAY, theirs = goalRate(m.str, m.def + a.def + up) / 90 * PLAY, shotBy = [];
+  // An ordinary shot goes in one time in nine on average, so shots happen nine times as often as goals.
   for (const [rate, side] of [[mine, 0], [theirs, 1]]) {
-    if (rng() >= rate * 9) continue;
-    m.shots[side]++;
-    const goal = rng() < 1 / 9, who = side === 0 ? chooseScorer(s) : null;
+    if (rng() >= rate / Stats.OPEN_CHANCE) continue;
+    m.shots[side]++; shotBy.push(side);
+    const chance = Stats.chanceOf(rng()), goal = rng() < chance, who = side === 0 ? chooseScorer(s) : null;
     if (goal) { side ? m.ga++ : m.gf++; if (who) who.goals++; }
-    if (goal || rng() < 0.45) out.push({ min: m.min, side, goal, who: who?.name, v: int(0, 99), ...star(side && goal) });
+    const end = Stats.shot(s, m, { side, goal, chance, p: who });
+    if (goal || rng() < 0.45) out.push({ min: m.min, side, goal, who: who?.name, ...end, v: int(0, 99), ...star(side && goal) });
   }
+  Stats.keepBall(s, m, shotBy.length === 1 ? shotBy[0] : undefined);
   m.events.push(...out.filter(e => !e.sub && !e.knock && !e.card));
   if (m.min === 45 && !m.talked) { m.talked = true; m.moment = { talk: int(0, TALKS.length - 1) }; return out; }
   if (!out.some(e => !e.sub && e.card !== 'yellow') && m.min > 4 && m.min < 90 && m.moments < 3) {
@@ -432,7 +437,7 @@ function substitute(s, offId, onId, why) {
   const x = m.xi[i], gain = subGain(s, offId, onId), n = m.xi.filter(q => q.pos === x.pos).length;
   // The same weights as `ratings`, shared among the players in that line.
   m.att += gain / n * ({ FWD: 0.6, MID: 0.4 }[x.pos] || 0); m.def += gain / n * ({ GK: 0.25, DEF: 0.45, MID: 0.3 }[x.pos] || 0);
-  (m.off ||= []).push({ id: offId, min: m.min - (x.on || 0) }); m.xi[i] = { id: onId, pos: x.pos, on: m.min }; m.subs--;
+  (m.off ||= []).push({ id: offId, pos: x.pos, min: m.min - (x.on || 0) }); m.xi[i] = { id: onId, pos: x.pos, on: m.min }; m.subs--;
   const e = { min: m.min, sub: true, side: 0, on: s.squad.find(p => p.id === onId).name, off: s.squad.find(p => p.id === offId).name, why };
   m.events.push(e); return e;
 }
@@ -475,14 +480,19 @@ export function resolveMoment(s, choice) {
     const [f, a] = M.odds[choice] || [0.08, 0.06], r = rng(), won = r < f, lost = !won && r < f + a, who = won ? chooseScorer(s) : null; m.moment = null;
     if (won) { m.gf++; who.goals++; } if (lost) m.ga++;
     if (won || !lost) m.shots[0]++; if (lost) m.shots[1]++;
-    const e = { min: m.min, side: lost ? 1 : 0, goal: won || lost, who: who?.name, v: int(0, 99), big: true, gamble: true, ...star(lost) };
+    // Both sides had a chance here, whichever of them took it.
+    m.chances[0].push(f); m.chances[1].push(a);
+    const end = Stats.shot(s, m, { side: lost ? 1 : 0, goal: won || lost, chance: lost ? a : f, p: who || chooseScorer(s), blame: false, count: false });
+    const e = { min: m.min, side: lost ? 1 : 0, goal: won || lost, who: who?.name, ...end, v: int(0, 99), big: true, gamble: true, ...star(lost) };
     m.events.push(e); return e;
   }
   const chance = M.side ? (choice === null ? 0.3 : good ? 0.12 : 0.48) : (choice === null ? 0.36 : good ? 0.58 : 0.2) + (p?.trait === 'clinical' ? 0.08 : 0);
   const goal = rng() < chance;
   m.shots[M.side]++; m.moment = null;
   if (goal) { M.side ? m.ga++ : m.gf++; if (p) p.goals++; }
-  const e = { min: m.min, side: M.side, goal, who: p?.name, v: int(0, 99), big: true, good, ...star(M.side && goal) };
+  if (choice !== null) { m.calls[1]++; if (good) m.calls[0]++; }
+  const end = Stats.shot(s, m, { side: M.side, goal, chance, p: p || chooseScorer(s), open: !/penalty|free kick/i.test(M.text), blame: good || choice === null });
+  const e = { min: m.min, side: M.side, goal, who: p?.name, ...end, v: int(0, 99), big: true, good, ...star(M.side && goal) };
   m.events.push(e);
   return e;
 }
@@ -522,7 +532,7 @@ export function finishMatch(s) {
   s.fans = Math.max(80, Math.round(s.fans * (1 + swing * D.FAN_PACE + mood) + (room ? { W: 4, D: 1, L: 0 }[res] : 0)));
   // Players
   const marks = [], improved = [], hurt = [], drills = [], share = new Map([...(m.off || []), ...m.xi.map(x => ({ id: x.id, min: 90 - (x.on || 0) }))].map(x => [x.id, x.min / 90]));
-  const best = manOfTheMatch(s, m), around = !league ? [] : played.sort((a, b) => b.say - a.say).slice(0, 3);
+  const report = Stats.fileMatch(s, m, res), markOf = new Map(report.players.map(x => [x.id, x.mark])), best = manOfTheMatch(s, m, report), around = !league ? [] : played.sort((a, b) => b.say - a.say).slice(0, 3);
   s.squad.forEach(p => { if (p.injured) p.injured--; if (p.injured && rng() < Room.healChance(s)) p.injured--; });
   const feel = { W: Office.bossIs(s, 'fiery') ? 7.5 : 5, D: 0, L: Office.bossIs(s, 'calm') ? -2.5 : -5 }[res] * (m.derby ? 1.6 : 1), first = [...s.squad].sort((a, b) => b.ability - a.ability).slice(0, 13);
   for (const p of s.squad) {
@@ -539,7 +549,7 @@ export function finishMatch(s) {
     const got = m.events.filter(e => e.goal && !e.side && e.who === p.name).length, before = p.scored ?? Math.max(0, p.goals - got); p.scored = before + got;
     if (D.MARKS.games.includes(p.total)) marks.push({ name: p.name, n: p.total, what: 'games' });
     const g = D.MARKS.goals.find(n => before < n && p.scored >= n); if (g) marks.push({ name: p.name, n: g, what: 'goals' });
-    p.mark = Cond.markOf({ res, goals: got, clean: m.ga === 0, best: best?.id === p.id, pos: p.pos, luck: normal(0, 0.55) }); Cond.newForm(p, p.mark);
+    p.mark = markOf.get(p.id) ?? 6.5; Cond.newForm(p, p.mark);
     p.morale = clamp(p.morale + Math.min(6, got * 3) + (best?.id === p.id ? 3 : 0), 0, 100);
     p.fitness = Math.max(D.FIT_LEAST, p.fitness - matchTire(s, m.home) * (m.tire / 90) * share.get(p.id) * legs(p) * between(0.85, 1.15));
     if (m.hurt?.includes(p.id)) { p.injured = int(1, 5); hurt.push({ name: p.name, games: p.injured }); }
@@ -573,14 +583,13 @@ export function finishMatch(s) {
   else if (m.po) s.desk = null;
   else { s.later.forEach(x => x.in--); s.desk = dueEvent(s) || (rng() < D.DESK_CHANCE ? rollEvent(s, rng) : null); const off = office.bans.find(b => b.red); if (off) s.desk = { id: 'sentoff', who: off.id }; }
   Office.planAhead(s);
-  return { res, str: m.str, gf: m.gf, ga: m.ga, opp: m.opp, home: m.home, gate: m.gate, money, fans: s.fans - before, improved, drills, hurt, youth: youth?.name, events: m.events, cup, eu: eu && { ...eu, neutral: m.eu.neutral, pens: m.pens }, po: m.po && { ...m.po, pens: m.pens }, bans: office.bans, derby: m.derby, best, around, was, marks, moves, press, names, done, made };
+  return { res, str: m.str, gf: m.gf, ga: m.ga, opp: m.opp, home: m.home, gate: m.gate, money, fans: s.fans - before, improved, drills, hurt, youth: youth?.name, events: m.events, cup, eu: eu && { ...eu, neutral: m.eu.neutral, pens: m.pens }, po: m.po && { ...m.po, pens: m.pens }, bans: office.bans, derby: m.derby, best, report, around, was, marks, moves, press, names, done, made };
 }
-/** Goals count most, then a good day at the back when nothing got past. */
-function manOfTheMatch(s, m) {
-  const score = x => { const p = s.squad.find(q => q.id === x.id); return p ? { p, v: m.events.filter(e => e.goal && !e.side && e.who === p.name).length * 3 + (x.pos === 'GK' || x.pos === 'DEF' ? (m.ga === 0 ? 2 : 0) : 0) + rng() * 2 + p.ability / 60 } : null; };
-  const top = m.xi.map(score).filter(Boolean).sort((a, b) => b.v - a.v)[0]?.p;
-  if (top) { top.stars = (top.stars || 0) + 1; top.seasonStars = (top.seasonStars || 0) + 1; }
-  return top ? { id: top.id, clean: m.ga === 0, goals: m.events.filter(e => e.goal && !e.side && e.who === top.name).length } : null;
+/** Whoever has the highest mark, out of those who played half the match or had a hand in a goal. */
+function manOfTheMatch(s, m, report) {
+  const x = report.players.find(x => x.mins >= 45 || x.goals || x.assists), top = x && s.squad.find(q => q.id === x.id); if (!top) return null;
+  top.stars = (top.stars || 0) + 1; top.seasonStars = (top.seasonStars || 0) + 1;
+  return { id: top.id, mark: x.mark, clean: m.ga === 0, goals: x.goals, assists: x.assists, saves: x.saves };
 }
 function shootOut(p) {
   let a = 0, b = 0;
