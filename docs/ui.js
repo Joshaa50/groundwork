@@ -82,8 +82,8 @@ const venue = f => f.home ? 'Home' : 'Away';
 /** The next match at a glance: who, how likely a win is, how fresh the team is, and the button to play it. */
 function matchCard(f) {
   const o = E.outlook(S), k = E.stakes(S), gap = Math.round(o.fresh[0] * 100) - Math.round(o.now[0] * 100), row = S.table.find(t => t.name === f.opp.name);
-  return `<section class="mcard next ${f.cup ? 'cup' : ''}">${k?.big ? `<p class="stakes big">${icon('bolt')}<span>${k.text}</span></p>` : ''}
-    <button class="fix" data-act="prematch">${bdg(f.opp.name)}<span class="who"><small>${f.cup ? `Cup, ${f.round.toLowerCase()}` : f.po ? f.round : f.derby ? 'Derby day' : `Match ${S.round + 1} of 22`}, ${f.neutral ? 'neutral ground' : venue(f).toLowerCase()}</small><h2>${esc(f.opp.name)}</h2><span>${row && row.p ? `${ord(E.standings(S).indexOf(row) + 1)} in the table` : f.cup ? D.TIERS[f.opp.tier].name : D.PLAYS[E.playOf(f.opp.name)].name}</span></span>${ring(o.now[0], pct(o.now[0]).replace('under ', '<'))}<small class="rl">to win</small></button>
+  return `<section class="mcard next ${f.cup || f.eu ? 'cup' : ''}">${k?.big ? `<p class="stakes big">${icon('bolt')}<span>${k.text}</span></p>` : ''}
+    <button class="fix" data-act="prematch">${bdg(f.opp.name)}<span class="who"><small>${f.eu ? `Europe, ${f.round}` : f.cup ? `Cup, ${f.round.toLowerCase()}` : f.po ? f.round : f.derby ? 'Derby day' : `Match ${S.round + 1} of 22`}, ${f.neutral ? 'neutral ground' : venue(f).toLowerCase()}</small><h2>${esc(f.opp.name)}</h2><span>${row && row.p ? `${ord(E.standings(S).indexOf(row) + 1)} in the table` : f.eu ? E.euroCountry(f.opp.name) : f.cup ? D.TIERS[f.opp.tier].name : D.PLAYS[E.playOf(f.opp.name)].name}</span></span>${ring(o.now[0], pct(o.now[0]).replace('under ', '<'))}<small class="rl">to win</small></button>
     <div class="go"><button class="legs" data-act="care"><span><b style="color:${fitInk(o.fit)}">${legsWord(o.fit)}</b> ${Math.round(o.fit)}% fit</span><u>Recover</u><i class="meter"><i style="width:${o.fit}%;background:${fitCol(o.fit)}"></i></i><small>${gap >= 1 ? `${pct(o.fresh[0])} to win when fresh` : 'As ready as they can be'}</small></button><button class="btn ${S.stats.played < 1 ? 'nudge' : ''}" data-act="prematch">Match day</button></div></section>`;
 }
 /** Once every target is done, the board's aims for the season take their place. */
@@ -171,7 +171,7 @@ function newsSheet() {
 function trophySheet() {
   const r = S.records, t = S.stats.titles.map((n, i) => [n, D.TIERS[i].name]).filter(x => x[0]);
   const cup = c => `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M11 5h18v10c0 7-4 11-9 11s-9-4-9-11z" fill="${c}"/><path d="M11 8H5c0 7 3 10 7 10M29 8h6c0 7-3 10-7 10" fill="none" stroke="${c}" stroke-width="2.6"/><path d="M18 25h4v5h6v4H12v-4h6z" fill="${c}"/></svg>`;
-  sheet(`<h2>Trophy room</h2>${t.length || S.stats.cups ? `<div class="shelf">${t.map(([n, name]) => `<div>${cup('#e0ac2b')}<b>${name}</b>${n > 1 ? `${n} times` : 'Champions'}</div>`).join('')}${S.stats.cups ? `<div>${cup('#9fb0ba')}<b>The cup</b>${S.stats.cups > 1 ? `${S.stats.cups} times` : 'Winners'}</div>` : ''}</div>` : '<p>The shelves are up and dusted. Now win something to put on them.</p>'}
+  sheet(`<h2>Trophy room</h2>${t.length || S.stats.cups || S.stats.euros ? `<div class="shelf">${t.map(([n, name]) => `<div>${cup('#e0ac2b')}<b>${name}</b>${n > 1 ? `${n} times` : 'Champions'}</div>`).join('')}${S.stats.euros ? `<div>${cup('#5b8fd6')}<b>European Cup</b>${S.stats.euros > 1 ? `${S.stats.euros} times` : 'Winners'}</div>` : ''}${S.stats.cups ? `<div>${cup('#9fb0ba')}<b>The cup</b>${S.stats.cups > 1 ? `${S.stats.cups} times` : 'Winners'}</div>` : ''}</div>` : '<p>The shelves are up and dusted. Now win something to put on them.</p>'}
     <h3 class="mini-h">Club records</h3>${kv([['Biggest win', r.win ? `${r.win.score}, ${esc(r.win.opp)}` : 'None yet'], ['Biggest home crowd', r.crowd ? r.crowd.toLocaleString('en-GB') : 'None yet'], ['Most goals in a season', r.scorer ? `${esc(r.scorer.name)}, ${r.scorer.goals}` : 'None yet'], ['Longest winning run', r.streak]])}
     <h3 class="mini-h">${S.clubs?.length ? `Clubs before this one</h3>${kv(S.clubs.map(c => [esc(c.name), `${plural(c.seasons, 'season')}, ${plural(c.won, 'win')}`]))}<h3 class="mini-h">` : ''}${S.legends.length ? `Club legends</h3><div class="wall">${S.legends.map(l => `<div>${face({ age: 35, ...l }, kit())}<b>${esc(l.name)}</b>${l.nick ? `“${esc(l.nick)}”<br>` : ''}${plural(l.games, 'game')}${l.goals ? `, ${plural(l.goals, 'goal')}` : ''}${l.home ? '<br>One of our own' : ''}</div>`).join('')}</div><h3 class="mini-h">` : ''}Badges, ${Object.keys(S.badges).length} of ${D.BADGES.length}</h3><div class="rows">${D.BADGES.map(b => `<div class="kv ${S.badges[b.id] ? '' : 'todo'}"><span><b class="l">${b.name}</b>${b.text}</span><b class="${S.badges[b.id] ? 'good' : ''}">${S.badges[b.id] ? 'Done' : short(b.pay)}</b></div>`).join('')}</div>`);
 }
@@ -239,8 +239,8 @@ function squadLegs() {
   return `<p class="hint">${icon('heart')}<span>${pct(o.now[0])} to win the next match${o.lost >= .01 ? `, or ${pct(o.fresh[0])} with everyone fresh` : ''}. It should leave the team at about ${Math.round(o.after)}%.</span></p><button class="btn wide plain" data-act="care">Rest and recovery</button>`;
 }
 /** Which end-of-season zone a place is in: 'up', 'down', 'win' for the top title, or ''. The same rule as `endSeason`. */
-const zoneOf = (tier, pos) => tier === D.TIERS.length - 1 && pos === 1 ? 'win' : pos <= 2 && tier < D.TIERS.length - 1 ? 'up' : pos <= 6 && tier < D.TIERS.length - 1 ? 'po' : pos >= 11 && tier > 0 ? 'down' : '';
-const zoneText = pos => ({ up: 'You are in the promotion places.', po: 'You are in the play-off places.', down: 'You are in the relegation places.', win: 'You are on course to be champions.' })[zoneOf(S.tier, pos)] || '';
+const zoneOf = (tier, pos) => tier === D.TIERS.length - 1 && pos === 1 ? 'win' : tier === D.TIERS.length - 1 && pos <= D.EURO_PLACES ? 'eu' : pos <= 2 && tier < D.TIERS.length - 1 ? 'up' : pos <= 6 && tier < D.TIERS.length - 1 ? 'po' : pos >= 11 && tier > 0 ? 'down' : '';
+const zoneText = pos => ({ up: 'You are in the promotion places.', po: 'You are in the play-off places.', eu: 'You are in the European places.', down: 'You are in the relegation places.', win: 'You are on course to be champions.' })[zoneOf(S.tier, pos)] || '';
 function divisionSheet(i) {
   const T = D.TIERS[i], mine = i === S.tier, last = D.TIERS.length - 1, clubs = (mine ? S.table.filter(t => !t.me) : S.pools[i]).map(t => t.name).sort();
   sheet(`<h2>${T.name}</h2><p>${i === last ? 'The top division.' : `Division ${last - i + 1} of ${last + 1}.`} ${mine ? 'You are in this one now.' : i > S.tier ? `${i - S.tier === 1 ? 'One promotion' : `${i - S.tier} promotions`} away.` : 'You have climbed past this one.'}</p>
@@ -335,9 +335,9 @@ const vs = (f, mid, sub, head) => { const me = `<span class="side">${crest('xl')
 const arrow = v => v >= 1 ? '<i class="ar good" aria-label="suits you">▲</i>' : v <= -1 ? '<i class="ar bad" aria-label="does not suit you">▼</i>' : '';
 function prematch() {
   const f = E.nextFixture(S), o = E.outlook(S), gap = Math.round(o.fresh[0] * 100) - Math.round(o.now[0] * 100), P = D.PLAYS[E.playOf(f.opp.name)], up = E.matchUp(S, f.opp.name);
-  const what = f.cup ? `Cup ${f.round.toLowerCase()}` : f.po ? f.round : f.derby ? 'Derby day' : D.TIERS[S.tier].name;
+  const what = f.eu ? `European Cup ${f.round}` : f.cup ? `Cup ${f.round.toLowerCase()}` : f.po ? f.round : f.derby ? 'Derby day' : D.TIERS[S.tier].name;
   sheet(`${vs(f, ring(o.now[0], pct(o.now[0]).replace('under ', '<'), 'lg'), 'to win', `Next match: ${esc(f.opp.name)}`)}<p class="where">${what}, ${f.home ? `at ${esc(S.ground)}` : f.neutral ? 'on neutral ground' : 'away from home'}. ${strengthWord(f)}</p>${world.stakesLine()}
-    ${f.cup ? `<p class="hint">${icon('coin')}<span>${f.opp.tier !== S.tier ? `They play in the ${D.TIERS[f.opp.tier].name}. ` : ''}${f.home ? 'Television money' : 'Your share of their gate'} is ${money(E.cupShare(f.opp))}, win or lose.</span></p>` : f.po ? `<p class="hint">${icon('coin')}<span>Television money is ${money(E.playoffShare(S, f.final))}, win or lose. If it ends level, it goes to penalties.</span></p>` : f.derby ? `<p class="hint">${icon('people')}<span>Fans and players care twice as much about this one.</span></p>` : ''}
+    ${f.eu ? `<p class="hint">${icon('coin')}<span>${esc(f.opp.name)} are from ${E.euroCountry(f.opp.name)}. Television money is ${money(E.euroShare(f.home))}, win or lose, and a win pays ${money(E.euroPrize(S, f.stage, 'W'))} more.${f.stage ? ' If it ends level, it goes to penalties.' : ''}</span></p>` : f.cup ? `<p class="hint">${icon('coin')}<span>${f.opp.tier !== S.tier ? `They play in the ${D.TIERS[f.opp.tier].name}. ` : ''}${f.home ? 'Television money' : 'Your share of their gate'} is ${money(E.cupShare(f.opp))}, win or lose.</span></p>` : f.po ? `<p class="hint">${icon('coin')}<span>Television money is ${money(E.playoffShare(S, f.final))}, win or lose. If it ends level, it goes to penalties.</span></p>` : f.derby ? `<p class="hint">${icon('people')}<span>Fans and players care twice as much about this one.</span></p>` : ''}
     <div class="state"><div class="cap"><span>Team fitness</span><b style="color:${fitInk(o.fit)}">${legsWord(o.fit)}, ${Math.round(o.fit)}%</b></div><i class="meter"><i style="width:${o.fit}%;background:${fitCol(o.fit)}"></i></i>
       ${oddsBar('Chance to win', o.now)}${gap >= 1 ? oddsBar('With everyone fresh', o.fresh) : ''}
       <div class="key"><span>Win</span><span>Draw</span><span>Lose</span></div><button class="btn wide plain" data-act="care" style="margin-top:12px">${S.session ? `${D.SESSIONS[S.session].name}: done` : 'Rest and recovery'}</button></div>
@@ -380,12 +380,12 @@ const evRow = (e, m) => e.card ? `<div class="ev ${e.card === 'red' ? 'sentoff' 
 
 function showMatch() {
   const m = S.live, me = `<div class="t me">${crest()}${esc(S.name)}</div>`, op = `<div class="t">${bdg(m.opp)}${esc(m.opp)}</div>`;
-  app.classList.add('hid'); layer.innerHTML = `<div class="match"><div class="board"><div class="comp">${m.cup ? `Cup ${D.CUP_ROUNDS[S.cup.round].toLowerCase()}` : m.po ? `Play-off ${m.po.final ? 'final' : 'semi-final'}` : m.derby ? 'Derby day' : D.TIERS[S.tier].name}${m.gate ? `, crowd ${m.gate.crowd.toLocaleString('en-GB')}` : m.po?.final ? ', neutral ground' : ', away'}</div>
+  app.classList.add('hid'); layer.innerHTML = `<div class="match"><div class="board"><div class="comp">${m.eu ? `European Cup ${m.eu.round}` : m.cup ? `Cup ${D.CUP_ROUNDS[S.cup.round].toLowerCase()}` : m.po ? `Play-off ${m.po.final ? 'final' : 'semi-final'}` : m.derby ? 'Derby day' : D.TIERS[S.tier].name}${m.gate ? `, crowd ${m.gate.crowd.toLocaleString('en-GB')}` : m.po?.final || m.eu?.neutral ? ', neutral ground' : ', away'}</div>
     <div class="score">${m.home ? me : op}<div class="n" id="sc" aria-live="polite"></div>${m.home ? op : me}</div><div class="clock"><i id="ck"></i></div><div class="mini"><span id="mn"></span><span id="sh"></span></div></div>
     <canvas class="play" id="play" aria-hidden="true"></canvas>
     <div class="feed" id="feed">${[...m.events].reverse().map(e => evRow(e, m)).join('')}</div>
     <div class="ctl" id="ctl">${ctl()}</div></div>`;
-  view = new MatchView($('#play'), { mine: kit(), theirs: awayKit(m.opp, kit()), home: m.home, formation: S.formation, live: m, sky: m.sky || 'clear', night: isNight(), crowd: m.gate?.crowd ?? AWAY_CROWD[m.cup ? S.cup.tie.tier : S.tier] });
+  view = new MatchView($('#play'), { mine: kit(), theirs: awayKit(m.opp, kit()), home: m.home, formation: S.formation, live: m, sky: m.sky || 'clear', night: isNight(), crowd: m.gate?.crowd ?? AWAY_CROWD[m.eu ? 4 : m.cup ? S.cup.tie.tier : S.tier] });
   hush?.(); hush = ambience(m.gate ? Math.min(1, .25 + m.gate.crowd / 6000) : .35); lastLine = m.min;
   openSheet = 'match'; board(); if (m.moment) return ask(); clearTimeout(matchTimer); matchTimer = setTimeout(step, 500);
 }
@@ -446,18 +446,19 @@ function fullTime() {
   app.classList.remove('hid'); view = null; persist(); render(); play.whistle(); badges();
   if (r.done.some(k => k !== 'trip')) setTimeout(play.build, 500);
   if (r.done.includes('site')) { party(); play.win(); }
-  if (r.cup?.won || r.cup?.giant || (r.po && r.res === 'W') || (r.derby && r.res === 'W') || r.gf - r.ga >= 4) { party(); play.win(); }
+  if (r.cup?.won || r.eu?.won || r.eu?.through || r.cup?.giant || (r.po && r.res === 'W') || (r.derby && r.res === 'W') || r.gf - r.ga >= 4) { party(); play.win(); }
   const M = r.money, rows = [];
   if (r.home) rows.push([`Tickets, ${r.gate.crowd.toLocaleString('en-GB')} fans`, money(M.tickets)], ['Bar on the day', money(M.bar)]); if (M.boxes) rows.push(['Executive boxes', money(M.boxes)]);
   rows.push(['Sponsor', money(M.sponsor)]); if (M.bonus) rows.push([r.res === 'W' ? 'Win bonus' : 'Sponsor extras', money(M.bonus)]);
-  if (M.share) rows.push([r.home || r.po ? 'Television money' : 'Your share of their gate', money(M.share)]);
-  if (M.cup) rows.push([`Cup ${r.cup.round.toLowerCase()} money`, money(M.cup)]);
+  if (M.share) rows.push([r.home || r.po || r.eu ? 'Television money' : 'Your share of their gate', money(M.share)]);
+  if (M.cup) rows.push([r.eu ? 'European prize money' : `Cup ${r.cup.round.toLowerCase()} money`, money(M.cup)]);
   if (M.players) rows.push(['Players\' win bonus', money(M.players)]);
   rows.push(['Wages', money(M.wages)], ...(M.boss ? [['Manager', money(M.boss)]] : []), ...(M.loan ? [['The bank', money(M.loan)]] : []), ['Running the ground', money(M.upkeep)], ['Total', (M.total > 0 ? '+' : '') + money(M.total), M.total < 0 ? 'bad' : 'good']);
   const news = [], say = (k, t, c = '') => news.push(`<li class="${c}">${icon(k)}<span>${t}</span></li>`);
   r.done.filter(k => k !== 'trip').forEach(k => { const [n, t] = finished(k); say('hammer', `<b>${esc(n)}.</b> ${t}.`, 'good'); });
   if (S.cash < 0) say('coin', `<b>The club is ${money(-S.cash)} overdrawn.</b> You can't build or sign anyone until that is paid off. The bank allows ${money(E.overdraft(S))}. A home match, the bar or your own money will do it.`, 'bad');
   if (r.cup && !r.cup.won) say('cup', r.res === 'W' ? `Into the next round of the cup${r.cup.giant ? ', and that lot play in a higher division' : ''}.` : 'Out of the cup.');
+  if (r.eu && !r.eu.won) say('cup', r.eu.out ? r.eu.stage ? 'Out of Europe.' : `Out of Europe, ${ord(r.eu.place)} in the group.` : r.eu.through ? `<b>Through to the European ${D.EURO_STAGES[r.eu.stage + 1].toLowerCase()}.</b>` : `${ord(E.euroTable(S).findIndex(t => t.me) + 1)} in your European group. The top two go through.`, r.eu.out ? 'bad' : 'good');
   if (r.derby && r.res !== 'D') say('people', r.res === 'W' ? 'Bragging rights are yours.' : 'It will be a long week at work.');
   if (r.fans) say('people', r.fans > 0 ? `${plural(r.fans, 'new fan')} after that.` : `${plural(-r.fans, 'fan')} drifted away.`, r.fans > 0 ? 'good' : 'bad');
   if (r.gate?.away) say('home', `${plural(r.gate.away, 'fan')} couldn't get in. A dearer ticket or a bigger ground would pay.`);
@@ -473,8 +474,8 @@ function fullTime() {
   const made = r.made.club + r.made.own; if (made >= 1) say('coin', `The bar, shop and town brought in ${money(made)}.`);
   const ace = r.best && find(S.squad, r.best.id), star = ace ? `<div class="ace">${face(ace, kit())}<div><small>Player of the match</small><b>${esc(ace.name)}</b><span>${r.best.goals ? plural(r.best.goals, 'goal') : r.best.clean && ['GK', 'DEF'].includes(ace.pos) ? 'Nothing got past' : r.res === 'L' ? 'Deserved better' : { GK: 'Safe hands', DEF: 'A rock all day', MID: 'Ran the game', FWD: 'Never stopped' }[ace.pos]}</span></div></div>` : '';
   const at = E.position(S), k = S.seasonEnd ? null : E.stakes(S), total = rows.pop();
-  const score = `<b class="final ${r.res}">${r.home ? `${r.gf}–${r.ga}` : `${r.ga}–${r.gf}`}</b>`, word = `${{ W: 'You won', D: 'A draw', L: 'You lost' }[r.res]}${r.cup?.pens || r.po?.pens ? `, ${(r.cup?.pens || r.po.pens).join('–')} on penalties` : ''}`;
-  sheet(`${r.cup?.won ? world.stage('You have won the cup!', `${r.gf}–${r.ga} against ${esc(r.opp)} in the final.`, '#c3ced6') : ''}${vs({ home: r.home, opp: { name: r.opp } }, score, word, `${{ W: 'Won', D: 'Drew', L: 'Lost' }[r.res]} ${r.gf}–${r.ga}`)}${scorers(r)}${world.paper(r.press)}${star}
+  const score = `<b class="final ${r.res}">${r.home ? `${r.gf}–${r.ga}` : `${r.ga}–${r.gf}`}</b>`, word = `${{ W: 'You won', D: 'A draw', L: 'You lost' }[r.res]}${r.cup?.pens || r.po?.pens || r.eu?.pens ? `, ${(r.cup?.pens || r.po?.pens || r.eu.pens).join('–')} on penalties` : ''}`;
+  sheet(`${r.eu?.won ? world.stage('Champions of Europe!', `You beat ${esc(r.opp)} in the final.`, '#f0bd3a') : r.cup?.won ? world.stage('You have won the cup!', `${r.gf}–${r.ga} against ${esc(r.opp)} in the final.`, '#c3ced6') : ''}${vs({ home: r.home, opp: { name: r.opp } }, score, word, `${{ W: 'Won', D: 'Drew', L: 'Lost' }[r.res]} ${r.gf}–${r.ga}`)}${scorers(r)}${world.paper(r.press)}${star}
     <div class="tiles"><div><small>Money</small><b class="${total[2]}">${total[1]}</b></div><div><small>League</small><b>${ord(at)}</b><span class="${at < r.was ? 'good' : at > r.was ? 'bad' : ''}">${at < r.was ? `Up from ${ord(r.was)}` : at > r.was ? `Down from ${ord(r.was)}` : 'No change'}</span></div><div><small>Form</small>${dots(S.form)}</div></div>
     ${k ? world.stakesLine() : S.seasonEnd || !zoneText(at) ? '' : `<p class="stakes ${zoneOf(S.tier, at) === 'down' ? 'bad' : 'good'}">${icon('target')}<span>${zoneText(at)}</span></p>`}${tip(r)}
     ${news.length ? `<ul class="news">${news.join('')}</ul>` : ''}<details class="more"><summary>Where the money went</summary>${kv(rows)}</details>

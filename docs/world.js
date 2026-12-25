@@ -15,7 +15,7 @@ export const playOf = name => PLAY_IDS[hash(name) % PLAY_IDS.length];
 export const matchUp = (s, opp) => { if (s.noPlan) return 0; const p = D.PLAYS[playOf(opp)]; return p.approach[s.approach] + p.formation[s.formation]; };
 /** Their best goalscorer. A new one arrives every three seasons. */
 export function strikerOf(name, season) {
-  const h = hash(name + Math.floor(season / 3));
+  const h = hash(name + Math.floor(season / 3)); if (D.EURO_CLUBS.some(c => c.name === name)) return D.EURO_NAMES[h % D.EURO_NAMES.length];
   return `${D.FIRST_NAMES[h % D.FIRST_NAMES.length]} ${D.LAST_NAMES[(h >>> 7) % D.LAST_NAMES.length]}`;
 }
 
@@ -77,6 +77,11 @@ export function goldenBoot(s, n = 5) {
 /** What the run-in means: what is won, what is lost, and what the next match could settle. Quiet until six matches are left. */
 export function stakes(s) {
   if (s.playoff && !s.seasonEnd) return { big: true, text: s.playoff.round ? 'The final. Win this and you are promoted.' : 'Win this and you are one match from promotion.' };
+  if (E.euroDue(s)) {
+    const k = E.euroStage(s), me = E.euroTable(s).findIndex(t => t.me);
+    return k === 3 ? { big: true, text: 'The European Cup final. Win this and you are champions of Europe.' } : k ? { big: true, text: `Win this and you are in the European ${D.EURO_STAGES[k + 1].toLowerCase()}.` } : s.euro.n === 2 ? { big: true, text: `Last group match. You are ${ord(me + 1)}, and the top two go through.` } : null;
+  }
+  if (E.cupDue(s)) return null; // a cup tie settles nothing in the league
   const left = s.fixtures.length - s.round; if (s.seasonEnd || left > 6 || left < 1) return null;
   const me = s.table[0].pts, others = s.table.filter(t => !t.me).map(t => t.pts), top = s.tier === D.TIERS.length - 1;
   // `k` places are safe: count who could still catch a total, and who is already past it.
@@ -116,6 +121,10 @@ const HEADS = [
   ['playup', x => x.po?.final && x.res === 'W', ['{US} ARE GOING UP', 'PROMOTED, THE HARD WAY', 'NINETY MINUTES THAT CHANGED {GROUND}']],
   ['playlost', x => x.po && x.res === 'L', ['SO NEAR, SO FAR', 'PLAY-OFF HEARTBREAK FOR {US}', '{THEM} END THE DREAM']],
   ['playsemi', x => x.po && x.res === 'W', ['ONE MORE WIN', '{US} ARE IN THE FINAL', '{THEM} BEATEN, AND NOW THE BIG ONE']],
+  ['eurowon', x => x.eu?.won, ['{US} ARE KINGS OF EUROPE', 'CHAMPIONS OF EUROPE', '{GROUND} TO THE TOP OF EUROPE']],
+  ['euroout', x => x.eu?.out, ['EUROPEAN ADVENTURE OVER', '{THEM} END THE EUROPEAN DREAM', 'PASSPORTS BACK IN THE DRAWER']],
+  ['euroon', x => x.eu?.through, ['{US} MARCH ON IN EUROPE', 'WHERE TO NEXT?', 'EUROPE KNOWS THE NAME OF {US} NOW']],
+  ['euronight', x => x.eu && x.res === 'W', ['A FAMOUS EUROPEAN NIGHT', '{THEM} BEATEN IN EUROPE', '{US} CONQUER {THEM}']],
   ['cupwon', x => x.cup?.won, ['{US} LIFT THE CUP', 'IT IS COMING HOME TO {GROUND}', 'CUP KINGS']],
   ['giant', x => x.cup?.giant, ['GIANTS FELLED BY {US}', '{THEM} SENT PACKING', 'DAVID 1, GOLIATH 0', 'WHO ARE {US}? {THEM} KNOW NOW']],
   ['derbywin', x => x.derby && x.res === 'W', ['THE TOWN IS OURS', '{THEM} SILENCED IN THE DERBY', 'BRAGGING RIGHTS TO {US}', 'DERBY DELIGHT']],
@@ -154,7 +163,7 @@ const fresh = (s, list) => { const left = list.filter(t => !s.lastHeads.includes
 export function afterWorld(s, m, x) {
   const row = s.met[m.opp] ??= { w: 0, d: 0, l: 0 }; row[{ W: 'w', D: 'd', L: 'l' }[x.res]]++; row.last = `${m.gf}–${m.ga}`;
   const theirs = m.events.filter(e => e.goal && e.side), star = theirs.filter(e => e.star).length; row.star = (row.star || 0) + star;
-  if (!m.cup && !m.po) {
+  if (!m.cup && !m.po && !m.eu) {
     s.lastRound = [{ h: m.home ? s.name : m.opp, a: m.home ? m.opp : s.name, hg: m.home ? m.gf : m.ga, ag: m.home ? m.ga : m.gf, me: true }, ...x.played.map(({ h, a, hg, ag }) => ({ h, a, hg, ag }))];
     if (s.stars[m.opp]) s.stars[m.opp].goals += star;
     for (const g of x.played) for (const [club, n] of [[g.h, g.hg], [g.a, g.ag]]) for (let i = 0; i < n; i++) if (s.stars[club] && E.between(0, 1) < D.STAR_SHARE) s.stars[club].goals++;
@@ -168,12 +177,12 @@ export function afterWorld(s, m, x) {
   goals.forEach(e => { e.side ? them++ : us++; if (them > us) behind = true; });
   const last = goals.at(-1), before = s.form.slice(0, -1); let dry = 0; while (dry < before.length && before.at(-1 - dry) !== 'W') dry++;
   const f = { ...x, po: m.po, gf: m.gf, ga: m.ga, derby: m.derby, last, behind, hero: top && { name: top[0], n: top[1] }, pos: E.position(s), streak: s.streak, dry: x.res === 'W' ? dry : dry + 1, tough: x.edge < -6 };
-  if (m.cup || m.po) f.was = f.pos;
+  if (m.cup || m.po || m.eu) f.was = f.pos;
   const [id, , set] = HEADS.find(h => h[1](f)), usable = set.filter(t => !t.includes('{P}') || f.hero), sur = n => n.split(' ').at(-1);
   const text = fresh(s, usable.length ? usable : ['{US} AND {THEM}, ALL OVER']).replaceAll('{US}', s.name).replaceAll('{THEM}', m.opp).replaceAll('{GROUND}', s.ground).replaceAll('{P}', sur(['late', 'latepoint'].includes(id) ? last?.who || '' : f.hero?.name || ''))
     .replaceAll('{N}', ['', '', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX'][f.hero?.n] || String(f.hero?.n)).replaceAll('{SCORE}', `${m.gf}–${m.ga}`).replaceAll('{MIN}', last?.min).replaceAll('{STREAK}', s.streak).replaceAll('{DRY}', f.dry).toUpperCase();
   const press = { id, text, fan: fresh(s, VOICES[x.res]), by: E.pick(NAMES) };
-  if (['cupwon', 'giant', 'hat'].includes(id) || (id === 'derbywin' && m.gf - m.ga > 1) || (id === 'thump' && m.gf - m.ga > 4)) clip(s, text, `${m.gf}–${m.ga} against ${m.opp}`);
+  if (['eurowon', 'cupwon', 'giant', 'hat'].includes(id) || (id === 'derbywin' && m.gf - m.ga > 1) || (id === 'thump' && m.gf - m.ga > 4)) clip(s, text, `${m.gf}–${m.ga} against ${m.opp}`);
   const names = [];
   for (const q of m.xi) {
     const p = s.squad.find(y => y.id === q.id); if (!p) continue;
@@ -182,7 +191,7 @@ export function afterWorld(s, m, x) {
     if (n && p.scored === n) tell(s, p, `First goal for the club, against ${m.opp}`);
     if (n >= 3) tell(s, p, `Scored ${n} against ${m.opp}`);
     if (n && m.derby && x.res === 'W') tell(s, p, `Scored in the derby win over ${m.opp}`);
-    if (x.cup?.won) tell(s, p, 'Won the cup'); else if (n && x.cup?.giant) tell(s, p, `Scored as ${m.opp} were knocked out of the cup`);
+    if (x.eu?.won) tell(s, p, 'Won the European Cup'); else if (x.cup?.won) tell(s, p, 'Won the cup'); else if (n && x.cup?.giant) tell(s, p, `Scored as ${m.opp} were knocked out of the cup`);
     if (!p.nick && !names.length && ((p.total || 0) >= 40 || (p.scored || 0) >= 15)) { p.nick = nickname(p); tell(s, p, `The fans started calling them ${p.nick}`); names.push({ name: p.name, nick: p.nick }); }
   }
   for (const k of x.marks) { const p = s.squad.find(y => y.name === k.name); if (p) tell(s, p, `Reached ${k.n} ${k.what} for the club`); }
