@@ -3,6 +3,8 @@ import * as D from './data.js';
 import { MOMENTS, TALKS, rollEvent } from './events.js';
 import { upgradeMarket, refreshMarket, afterMatch, endLoans, finishTrip } from './market.js';
 export * from './market.js';
+import * as Ground from './stadium.js';
+export * from './stadium.js';
 
 let rng = Math.random;
 export const setRng = f => { rng = f; };
@@ -73,6 +75,7 @@ export function upgradeSave(s) {
   s.biz ??= {}; s.staff ??= {}; s.bizTill ??= {};
   for (const k of Object.keys(D.BUSINESSES)) { s.biz[k] ??= 0; s.staff[k] ??= false; s.bizTill[k] ??= 0; }
   s.home ??= 0; s.car ??= 0; s.extras ??= {}; s.invested ??= 0; s.taken ??= 0;
+  Ground.upgradeStadium(s);
   s.morale ??= 55; s.desk ??= null; s.lastEvents ??= []; s.bet ??= 0; s.winBonus ??= false;
   s.trip ??= null; s.badges ??= {}; s.sound ??= true;
   s.records = { win: null, crowd: 0, scorer: null, streak: 0, ...s.records }; s.streak ??= 0;
@@ -134,10 +137,9 @@ function drawCup(s) {
 
 /* ---------- ground ---------- */
 
-export const capacity = s => D.BUILDINGS.terrace.capacity[s.buildings.terrace] + D.BUILDINGS.stand.capacity[s.buildings.stand];
 export const upgradeCost = (k, level) => Math.round(D.BUILDINGS[k].base * Math.pow(D.COST_GROWTH, level) / (D.BUILDINGS[k].start ? D.COST_GROWTH : 1) / 10) * 10;
 /** Running costs per match. Small at first, a real bill for a big ground. */
-export const upkeep = s => Math.round(Object.keys(D.BUILDINGS).reduce((t, k) => t + (s.buildings[k] ? D.BUILDINGS[k].base * 0.004 * D.MATCH_MONEY * Math.pow(2.1, s.buildings[k]) : 0), 0));
+export const upkeep = s => Math.round(Object.keys(D.BUILDINGS).reduce((t, k) => t + (s.buildings[k] ? D.BUILDINGS[k].base * 0.004 * D.MATCH_MONEY * Math.pow(2.1, s.buildings[k]) : 0), 0) + Ground.partUpkeep(s) * D.MATCH_MONEY);
 export const hourly = (s, k) => D.BUILDINGS[k].hourly[s.buildings[k]] * (k === 'clubhouse' ? 1 + perk(s, 'brewery') : 1);
 export const tillCap = (s, k) => hourly(s, k) * D.INCOME_CAP_HOURS;
 export const recoveryPerHour = s => 100 / D.FULL_RECOVERY_HOURS * (1 + 0.06 * s.buildings.training + perk(s, 'gym'));
@@ -176,7 +178,7 @@ export function collect(s, k) { const v = Math.floor(s.till[k]); s.till[k] -= v;
 /** Bring the club up to date with the clock. Safe to call every second or after a week away. */
 export function tick(s, now) {
   const finished = [];
-  if (now < s.t) { const back = s.t - now; if (s.trip) { s.trip.start -= back; s.trip.end -= back; } s.building.forEach(b => { b.start -= back; b.end -= back; }); s.t = now; } // phone clock moved back
+  if (now < s.t) { const back = s.t - now; if (s.trip) { s.trip.start -= back; s.trip.end -= back; } [...s.building, ...(s.works ? [s.works] : [])].forEach(b => { b.start -= back; b.end -= back; }); s.t = now; } // phone clock moved back
   const earn = until => {
     const h = (until - s.t) / HOUR;
     if (h <= 0) return;
@@ -198,6 +200,7 @@ export function tick(s, now) {
     finished.push(b.k);
   }
   earn(now);
+  const works = Ground.finishWorks(s, now); if (works) finished.push(works);
   if (s.trip && s.trip.end <= now) { finished.push('trip'); s.news = finishTrip(s); }
   return finished;
 }
@@ -237,7 +240,7 @@ const PLAY = 0.88; // open play, leaving room for the big moments
 
 /** The strengths both sides take into a match. Used to play it and to forecast it, so the two can't disagree. */
 function lineUp(s, f, xi, neutral = false) {
-  const r = ratings(s, xi), venue = f.home ? HOME_EDGE + D.BUILDINGS.pitch.home[s.buildings.pitch] : 0, lift = (s.winBonus ? 1.5 : 0) + (s.extras.flags ? 0.5 : 0) + (s.extras.lab ? 1 : 0) + (neutral ? 0 : venue);
+  const r = ratings(s, xi), venue = f.home ? HOME_EDGE + D.BUILDINGS.pitch.home[s.buildings.pitch] + Ground.noise(s) : 0, lift = (s.winBonus ? 1.5 : 0) + (s.extras.flags ? 0.5 : 0) + (s.extras.lab ? 1 : 0) + (neutral ? 0 : venue);
   return { att: r.att + lift, def: r.def + lift, str: f.opp.str + (f.home || neutral ? 0 : HOME_EDGE) };
 }
 export const teamFitness = (s, xi = pickXI(s)) => avg(xi.map(x => x.p.fitness));
@@ -285,13 +288,21 @@ export function kickOff(s) {
   s.winBonus = false;
   return s.live;
 }
-function gate(s, f) {
+/** Who comes through the gate and what they pay. `luck` is how the day turns out: 0.99 is an ordinary one. */
+function gate(s, f, luck = between(0.88, 1.1), price = s.price) {
   const form = s.form.slice(-5).reduce((t, r) => t + (r === 'W' ? 0.04 : r === 'L' ? -0.03 : 0), 0);
   const heroes = Math.min(3, s.squad.filter(p => p.trait === 'hero').length) * 0.03;
-  const pull = 1 + perk(s, 'taxi') + heroes + (s.extras.gates ? 0.04 : 0) + (s.extras.station ? 0.12 : 0) + (f.derby ? 0.2 : 0) + (f.cup ? 0.15 : 0);
-  const want = Math.round(s.fans * (0.92 + form) * pull * between(0.88, 1.1)), cap = capacity(s), crowd = Math.min(want, cap);
-  const seats = Math.min(crowd, D.BUILDINGS.stand.capacity[s.buildings.stand]), t = D.TIERS[s.tier];
-  return { crowd, cap, away: want - crowd, tickets: Math.round((crowd * t.ticket + seats * t.ticket * 0.3) * D.MATCH_MONEY), bar: Math.round(crowd * D.MATCH_MONEY * D.BUILDINGS.clubhouse.spend[s.buildings.clubhouse] * (1 + perk(s, 'van') + (s.extras.board ? 0.1 : 0))) };
+  const pull = 1 + perk(s, 'taxi') + heroes + Ground.pullOfGround(s) + (s.extras.gates ? 0.04 : 0) + (s.extras.station ? 0.12 : 0) + (f.derby ? 0.2 : 0) + (f.cup ? 0.15 : 0);
+  const r = price / Ground.fairPrice(s), want = Math.round(s.fans * (0.92 + form) * pull * luck * Ground.turnout(r)), cap = Ground.capacity(s), crowd = Math.min(want, cap);
+  const sat = Math.min(crowd, Ground.seats(s));
+  return { crowd, cap, away: want - crowd, tickets: Math.round((crowd + sat * 0.3) * price * Ground.keep(s)), bar: Math.round(crowd * matchSpend(s) * (1 + perk(s, 'van') + (s.extras.board ? 0.1 : 0))), boxes: Math.round(cheque(s) * D.PARTS.boxes.rent[s.parts.boxes]) };
+}
+/** What each fan spends at the bar and the food stalls on the day. */
+export const matchSpend = s => Ground.keep(s) * D.BUILDINGS.clubhouse.spend[s.buildings.clubhouse] * (1 + D.PARTS.food.spend * s.parts.food);
+/** An ordinary home match at a given ticket price, for the price slider. `fans` is what the price alone does to the fan base. */
+export function forecastGate(s, price = s.price) {
+  const g = gate(s, {}, 0.99, price);
+  return { ...g, fans: s.fans * Ground.priceMood(price / Ground.fairPrice(s)) };
 }
 const scorerWeight = { GK: 0.02, DEF: 0.6, MID: 1.6, FWD: 4 };
 function chooseScorer(s) {
@@ -409,14 +420,17 @@ export function finishMatch(s) {
     }
   });
   // Money
-  const wages = wageBill(s), money = { tickets: m.gate?.tickets || 0, bar: m.gate?.bar || 0, sponsor: Math.round(T.sponsor * sponsorLift(s) * D.DEALS[s.deal].base), bonus: Math.round(T.sponsor * ((res === 'W' ? 0.8 : 0) + D.DEALS[s.deal].match(m, res, sponsorLift(s)))), wages: -wages, upkeep: -upkeep(s), cup: cup?.prize || 0, players: m.bonus && res === 'W' ? -bonusCost(s) : 0 };
-  money.total = money.tickets + money.bar + money.sponsor + money.bonus + money.wages + money.upkeep + money.cup + money.players;
+  const wages = wageBill(s), money = { tickets: m.gate?.tickets || 0, bar: m.gate?.bar || 0, boxes: m.gate?.boxes || 0, sponsor: Math.round(T.sponsor * sponsorLift(s) * D.DEALS[s.deal].base), bonus: Math.round(T.sponsor * ((res === 'W' ? 0.8 : 0) + D.DEALS[s.deal].match(m, res, sponsorLift(s)))), wages: -wages, upkeep: -upkeep(s), cup: cup?.prize || 0, players: m.bonus && res === 'W' ? -bonusCost(s) : 0 };
+  money.total = money.tickets + money.bar + money.boxes + money.sponsor + money.bonus + money.wages + money.upkeep + money.cup + money.players;
   s.cash += money.total;
   // Fans drift towards or away from the club; growth slows as the division's ceiling nears.
-  const room = clamp(1 - s.fans / T.fanCap, 0, 1), before = s.fans;
+  const room = clamp(1 - s.fans / Ground.fanCeiling(s), 0, 1), before = s.fans;
   const swing = (m.derby || m.cup ? 1.6 : 1) * (res === 'W' ? 0.055 * room * (1 + (s.extras.mascot ? 0.1 : 0) + (s.extras.fireworks ? 0.1 : 0)) : res === 'D' ? 0.012 * room : -0.013);
+  // At home the ticket price moves the fan base too. Cheap seats stop winning people over once the division has no more to give.
+  const dear = m.gate ? Ground.priceMood(Ground.priceRatio(s)) : 0, mood = dear > 0 ? dear * room : dear;
+  if (m.gate && s.newness > 0) s.newness--;
   s.morale = clamp(s.morale + (res === 'W' ? 5 : res === 'D' ? 0 : -5) * (m.derby ? 2 : 1) + (52 - s.morale) * 0.06, 0, 100);
-  s.fans = Math.max(80, Math.round(s.fans * (1 + swing * D.FAN_PACE) + (res === 'W' && room ? 1 : 0)));
+  s.fans = Math.max(80, Math.round(s.fans * (1 + swing * D.FAN_PACE + mood) + (room ? { W: 4, D: 1, L: 0 }[res] : 0)));
   // Players
   const marks = [], improved = [], hurt = [], share = new Map([...(m.off || []), ...m.xi.map(x => ({ id: x.id, min: 90 - (x.on || 0) }))].map(x => [x.id, x.min / 90]));
   const best = manOfTheMatch(s, m), around = m.cup ? [] : played.sort((a, b) => b.say - a.say).slice(0, 3);
@@ -451,7 +465,7 @@ export function finishMatch(s) {
   s.form.push(res); s.stats.played++; s.stats[{ W: 'won', D: 'drawn', L: 'lost' }[res]]++;
   s.lastGate = m.gate || s.lastGate;
   s.streak = res === 'W' ? s.streak + 1 : 0; s.records.streak = Math.max(s.records.streak, s.streak);
-  if (m.gate) { s.records.crowd = Math.max(s.records.crowd, m.gate.crowd); if (m.gate.crowd >= capacity(s)) s.stats.sellouts++; }
+  if (m.gate) { s.records.crowd = Math.max(s.records.crowd, m.gate.crowd); if (m.gate.crowd >= m.gate.cap) s.stats.sellouts++; }
   if (m.gf - m.ga > (s.records.win?.by || 0)) s.records.win = { by: m.gf - m.ga, score: `${m.gf}–${m.ga}`, opp: m.opp };
   for (const p of s.squad) if (p.goals > (s.records.scorer?.goals || 0)) s.records.scorer = { name: p.name, goals: p.goals };
   if (!m.cup) s.round++;
@@ -507,7 +521,7 @@ export function newSeason(s) {
     if (next.length > 11) next.sort((a, b) => e.move > 0 ? b.str - a.str : a.str - b.str);
     const swap = next.length > 11 ? next.pop() : null;
     if (swap) { const [lo, hi] = D.TIERS[e.tier].strength; swap.str = clamp(swap.str, lo, hi); pool.push(swap); }
-    s.tier += e.move;
+    Ground.keepPriceInStep(s, () => { s.tier += e.move; });
     s.stats.topTier = Math.max(s.stats.topTier, s.tier);
     s.fans = Math.round(s.fans * (e.move > 0 ? 1.3 : 0.85));
   }
@@ -603,7 +617,7 @@ export function releaseYouth(s, id) { s.youth = s.youth.filter(x => x.id !== id)
 /* ---------- goals ---------- */
 
 export const currentGoal = s => D.GOALS.find(g => !s.goalsDone.includes(g.id)) || null;
-export const goalDone = s => { const g = currentGoal(s); return !!g && g.done(s, { capacity }); };
+export const goalDone = s => { const g = currentGoal(s); return !!g && g.done(s, Ground); };
 export function claimGoal(s) { if (!goalDone(s)) return 0; const r = currentGoal(s).reward; s.cash += r; s.goalsDone.push(currentGoal(s).id); return r; }
 
 /* ---------- jobs for today ---------- */

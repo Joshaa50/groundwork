@@ -31,7 +31,7 @@ export function marketUI(ui) {
 
   function page() {
     const S = ui.S, n = { buy: '', scout: S.report ? 1 : '', sell: S.offers.length + S.youth.length || '' };
-    return `<div class="pad"><div class="seg" role="group" aria-label="Transfers">${[['buy', 'Buy'], ['scout', 'Scout'], ['sell', 'Sell']].map(([k, t]) => `<button data-act="part" data-v="${k}" aria-pressed="${part === k}">${t}${n[k] ? ` <i class="count">${n[k]}</i>` : ''}</button>`).join('')}</div>${{ buy: buyPart, scout: scoutPart, sell: sellPart }[part]()}</div>`;
+    return `<div class="pad"><div class="seg" role="group" aria-label="Transfers">${[['buy', 'Buy'], ['scout', 'Scout'], ['sell', 'Sell']].map(([k, t]) => `<button data-act="mpart" data-v="${k}" aria-pressed="${part === k}">${t}${n[k] ? ` <i class="count">${n[k]}</i>` : ''}</button>`).join('')}</div>${{ buy: buyPart, scout: scoutPart, sell: sellPart }[part]()}</div>`;
   }
   const filter = (v, act) => `<div class="seg slim" role="group" aria-label="Position">${['ANY', 'GK', 'DEF', 'MID', 'FWD'].map(k => `<button data-act="${act}" data-v="${k}" aria-pressed="${v === k}">${k === 'ANY' ? 'All' : k}</button>`).join('')}</div>`;
   const byPos = (a, b) => POS[a.pos] - POS[b.pos] || E.reckon(b) - E.reckon(a);
@@ -91,7 +91,7 @@ export function marketUI(ui) {
       <div class="stack"><button class="btn wide plain" data-act="watch" data-v="${p.id}" ${can ? '' : 'disabled'}>${p.watch ? 'Stop watching' : 'Watch this player'}</button><p class="note">${p.watch ? (l.sure ? 'The full report is in.' : `Full report after ${matches(2 - p.know)}.`) + ' They stay on the list while you watch.' : can ? 'Keeps them on the list and sharpens the numbers after each match.' : `Your scouts can only watch ${E.team(S).watch} at once.`}</p></div>
       ${haggling ? `<h3 class="mini-h">Make an offer</h3>${p.said ? `<p class="note alert">${SAID[p.said]}${p.said === 'insult' ? '' : ` They now ask ${money(p.price)}.`}</p>` : ''}
         <div class="bid"><b class="num" id="bidv">${money(offer.amount)}</b><span>They listen to ${p.patience === 1 ? 'one more offer' : `${p.patience} more offers`}</span></div>
-        <input class="slide" type="range" data-slide="bid" min="${lo}" max="${most}" step="10" value="${offer.amount}" aria-label="Your offer">
+        <input class="bidslide" type="range" data-slide="bid" min="${lo}" max="${most}" step="10" value="${offer.amount}" aria-label="Your offer">
         ${E.sellOnCounts(p) ? `<button class="check" data-act="bidextra" data-v="${p.id}" aria-pressed="${offer.extra}"><i></i><span>Promise them 20% of any future sale<small>Makes your offer look ${Math.round((D.SELL_ON_WORTH - 1) * 100)}% bigger today.</small></span></button>` : ''}` : ''}
       <div class="stack stick">${haggling ? `<button class="btn wide" data-act="bid" data-v="${p.id}">Make this offer</button>` : ''}<button class="btn wide ${haggling ? 'plain' : ''}" data-act="buy" data-v="${p.id}" ${why ? 'disabled' : ''}>${p.loan ? `Borrow until the season ends, ${money(p.price)}` : p.free ? `Sign for ${money(p.price)}` : `Pay the full ${money(p.price)}`}</button>${why ? `<p class="note">${esc(why)}.</p>` : ''}</div>`, 'target');
     if (still) ui.hold(y);
@@ -134,7 +134,7 @@ export function marketUI(ui) {
 
   const signed = (p, text) => { close(); play.win(); ui.badges(); toast(text ?? `${p.name} has signed`); };
   const act = {
-    part: v => { part = v; ui.render(); }, only: v => { only = v; ui.render(); },
+    mpart: v => { part = v; ui.render(); }, only: v => { only = v; ui.render(); },
     brief: v => { ui.S.brief = v; refresh(); play.tap(); },
     trip: v => { if (E.startTrip(ui.S, v, Date.now())) { refresh(); play.tap(); toast('Your scout is on the way'); } },
     hirescouts: () => { const n = E.hireScouts(ui.S); if (n) { refresh(); play.win(); toast(`Your scouting team now has: ${n.name.toLowerCase()}`); } },

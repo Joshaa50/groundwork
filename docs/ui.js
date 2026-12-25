@@ -4,6 +4,7 @@ import * as Save from './save.js';
 import { drawGround, isNight, SPOTS, SIZE, spot } from './scene.js';
 import { drawTown, townSpot, TOWN } from './town.js';
 import { dress } from './land.js';
+import { stadiumScreens } from './stadiumui.js';
 import { face } from './face.js';
 import { MatchView, awayKit } from './matchview.js';
 import { play, setSound, ambience } from './sound.js';
@@ -70,12 +71,17 @@ function ground() {
   }).join('');
   const tills = ['clubhouse', 'shop'].filter(tillReady).map(k => { const [x, y] = spot(k); return `<button class="till" data-act="collect" data-v="${k}" style="${pc(x + 14, y - 20)}" aria-label="Collect ${D.BUILDINGS[k].name} takings">${short(S.till[k])}</button>`; }).join('');
   return `<div class="bars">${g ? `<button class="goal ${done ? 'done' : ''}" data-act="goal"><span>${done ? 'Done: ' : 'Target: '}${esc(g.text)}</span><b>${done ? 'Collect ' : ''}${short(g.reward)}</b></button>` : `<div class="goal"><span>${D.TIERS[S.tier].name}, season ${S.season}</span></div>`}${todayPill()}</div>
-    <div class="plan"><div class="field">${dress(drawGround(S, kit(), isNight()), season())}${snowing()}${hits}${tills}</div></div>
+    <div class="plan"><div class="field">${dress(drawGround(S, kit(), isNight()), season())}${snowing()}${hits}${tills}</div>${stadiumPill()}</div>
     ${S.seasonEnd ? `<div class="next"><h2>Season over</h2><p>You finished ${ord(S.seasonEnd.pos)}</p><button class="btn" data-act="review">Review</button></div>`
       : S.desk ? '<div class="next desk"><h2>On your desk</h2><p>Something needs a decision.</p><button class="btn" data-act="desk">Look</button></div>'
       : `${legsBar()}<div class="next ${f.cup ? 'cup' : ''}"><h2>${esc(f.opp.name)}</h2><p>${f.cup ? `Cup ${f.round.toLowerCase()}, ${f.home ? 'home' : 'away'}.` : `${f.derby ? `Derby, ${f.home ? 'home' : 'away'}` : f.home ? 'Home' : 'Away'}, match ${S.round + 1} of 22.`} ${strengthWord(f)}</p><button class="btn ${S.stats.played < 1 ? 'nudge' : ''}" data-act="prematch">Match day</button></div>`}`;
 }
 
+/** The way in to ticket prices, parts and moving. Gold when there is something you can start. */
+function stadiumPill() {
+  const can = !S.works && (!E.moveBlock(S) || Object.keys(D.PARTS).some(k => !E.partBlock(S, k)));
+  return `<button class="stadium ${can ? 'can' : ''}" data-act="stadium"><b>Stadium</b><span>${S.works ? `<i data-end="${S.works.end}">${dur(S.works.end - Date.now())}</i>` : `Tickets £${S.price.toFixed(2)}`}</span></button>`;
+}
 function todayPill() {
   const d = E.today(S, Date.now()); if (d.paid) return '';
   return `<button class="today ${d.done ? 'ready' : ''}" data-act="today" aria-label="Jobs for today">Today ${d.jobs.map(j => `<i class="${j.got >= j.of ? 'on' : ''}"></i>`).join('')}</button>`;
@@ -87,7 +93,7 @@ function todaySheet() {
     <div class="stack"><button class="btn wide" data-act="claimday" ${d.done && !d.paid ? '' : 'disabled'}>${d.paid ? 'Paid' : `Collect ${money(d.pay)}`}</button></div>`, 'today');
 }
 // Tapping an unfinished target takes you to where it gets done.
-const LEADS = { play: 'prematch', win: 'prematch', win10: 'prematch', van: 'biz:van', taxi: 'biz:taxi', terrace2: 'building:terrace', training: 'building:training', club2: 'building:clubhouse', club4: 'building:clubhouse', stand: 'building:stand', academy: 'building:academy', shop: 'building:shop', cap1500: 'building:stand', trip: 'tab:transfers', sign: 'tab:transfers', cup: 'tab:league', cupwin: 'tab:league', half: 'tab:league', up1: 'tab:league', up2: 'tab:league', title3: 'tab:league', up4: 'tab:league', elite: 'tab:league', fans300: 'prematch', home1: 'living', biz4: 'tab:town', biz6: 'tab:town' };
+const LEADS = { play: 'prematch', win: 'prematch', win10: 'prematch', van: 'biz:van', taxi: 'biz:taxi', terrace2: 'building:terrace', training: 'building:training', club2: 'building:clubhouse', club4: 'building:clubhouse', stand: 'building:stand', academy: 'building:academy', shop: 'building:shop', price: 'stadium', part1: 'stadium', site1: 'stadium', site2: 'stadium', site3: 'stadium', cap1500: 'building:stand', trip: 'tab:transfers', sign: 'tab:transfers', cup: 'tab:league', cupwin: 'tab:league', half: 'tab:league', up1: 'tab:league', up2: 'tab:league', title3: 'tab:league', up4: 'tab:league', elite: 'tab:league', fans300: 'prematch', home1: 'living', biz4: 'tab:town', biz6: 'tab:town' };
 
 /* ---------- town ---------- */
 
@@ -222,9 +228,9 @@ const kv = rows => `<div class="rows">${rows.map(([a, b, c = '']) => `<div class
 function effects(k, L) {
   const B = D.BUILDINGS[k], n = v => v.toLocaleString('en-GB');
   return {
-    clubhouse: () => [['Bar takings', `${money(B.hourly[L])} an hour`], ['Matchday spend per fan', `£${(B.spend[L] * D.MATCH_MONEY).toFixed(2)}`], ['Other buildings up to', `level ${Math.min(D.MAX_LEVEL, L + 1)}`]],
+    clubhouse: () => [['Bar takings', `${money(B.hourly[L])} an hour`], ['Matchday spend per fan', `£${(E.matchSpend({ ...S, buildings: { ...S.buildings, clubhouse: L } })).toFixed(2)}`], ['Other buildings up to', `level ${Math.min(D.MAX_LEVEL, L + 1)}`]],
     shop: () => [['Shop takings', `${money(B.hourly[L])} an hour`]],
-    terrace: () => [['Standing room', n(B.capacity[L])]], stand: () => [['Seats', n(B.capacity[L])]],
+    ...Object.fromEntries([['terrace', 'Standing room'], ['stand', 'Seats']].map(([b, t]) => [b, () => [[t, n(E.roomIn(S, b, L))]]])),
     pitch: () => [['Extra strength at home', `+${B.home[L]}`], ['Fitness saved per home match', `${B.home[L]}%`]],
     training: () => [['Player improvement', `+${L * 30}%`], ['Exhausted to fresh', `${Math.round(D.FULL_RECOVERY_HOURS * 60 / (1 + .06 * L))} min`]],
     academy: () => [['New prospect', L ? `every ${D.ACADEMY_EVERY - L} matches` : 'none'], ['Typical ability', L ? `about ${14 + 4 * L}` : 'none'], ['Typical potential', L ? `about ${34 + 5 * L}` : 'none']],
@@ -236,6 +242,7 @@ function buildingSheet(k) {
   sheet(`<h2>${B.name}${L ? `, level ${L}` : ''}</h2><p>${B.blurb}</p>
     ${kv(now.map(([a, v], i) => [a, next ? `${L ? v + ' → ' : ''}${next[i][1]}` : v]))}
     ${['terrace', 'stand'].includes(k) && S.lastGate ? `<p class="note" style="margin-top:10px">Last home crowd: ${S.lastGate.crowd.toLocaleString('en-GB')} in a ground that holds ${E.capacity(S).toLocaleString('en-GB')}.${S.lastGate.away ? ` ${S.lastGate.away.toLocaleString('en-GB')} were turned away.` : ' Nobody was turned away.'}</p>` : ''}
+    ${['terrace', 'stand'].includes(k) ? '<button class="btn wide plain" data-act="stadium" style="margin-top:12px">Ticket price and other parts</button>' : ''}
     <div class="stack">${job ? `<button class="btn wide" disabled>Ready in&nbsp;<span data-end="${job.end}">${dur(job.end - Date.now())}</span></button>${job.rushed ? '<p class="note">The crew are already on overtime.</p>' : `<button class="btn wide plain" data-act="overtime" data-v="${k}" ${S.wallet < E.overtimeCost(S, k) ? 'disabled' : ''}>Pay overtime, ${money(E.overtimeCost(S, k))} of your own</button><p class="note">Halves the time that is left. Once per job.</p>`}`
       : max ? '<button class="btn wide" disabled>Fully upgraded</button>'
       : `<button class="btn wide" data-act="upgrade" data-v="${k}" ${why ? 'disabled' : ''}>${L ? 'Upgrade' : 'Build'} for ${money(E.upgradeCost(k, L))}, takes ${dur(E.buildTime(k, L, S))}</button>${why ? `<p class="note">${why}.</p>` : ''}`}
@@ -393,7 +400,7 @@ function fullTime() {
   app.classList.remove('hid'); view = null; persist(); render(); play.whistle(); badges();
   if (r.cup?.won) { party(); play.win(); }
   const M = r.money, rows = [];
-  if (r.home) rows.push([`Tickets, ${r.gate.crowd.toLocaleString('en-GB')} fans`, money(M.tickets)], ['Bar on the day', money(M.bar)]);
+  if (r.home) rows.push([`Tickets, ${r.gate.crowd.toLocaleString('en-GB')} fans`, money(M.tickets)], ['Bar on the day', money(M.bar)]); if (M.boxes) rows.push(['Executive boxes', money(M.boxes)]);
   rows.push(['Sponsor', money(M.sponsor)]); if (M.bonus) rows.push([r.res === 'W' ? 'Win bonus' : 'Sponsor extras', money(M.bonus)]);
   if (M.cup) rows.push([`Cup ${r.cup.round.toLowerCase()} money`, money(M.cup)]);
   if (M.players) rows.push(['Players\' win bonus', money(M.players)]);
@@ -401,7 +408,7 @@ function fullTime() {
   const news = [];
   if (r.cup) news.push(r.cup.won ? 'You have won the cup!' : r.res === 'W' ? `Into the next round of the cup${r.cup.giant ? ', and that lot play in a higher division' : ''}.` : 'Out of the cup.');
   if (r.derby && r.res !== 'D') news.push(r.res === 'W' ? 'Bragging rights are yours.' : 'It will be a long week at work.');
-  if (r.gate?.away) news.push(`${plural(r.gate.away, 'fan')} couldn't get in. A bigger ground would pay.`);
+  if (r.gate?.away) news.push(`${plural(r.gate.away, 'fan')} couldn't get in. A dearer ticket or a bigger ground would pay.`);
   if (r.fans) news.push(r.fans > 0 ? `${plural(r.fans, 'new fan')} after that.` : `${plural(-r.fans, 'fan')} drifted away.`);
   r.hurt.forEach(h => news.push(`${esc(h.name)} is injured for ${h.games} ${h.games === 1 ? 'match' : 'matches'}.`));
   r.marks.forEach(k => news.push(`<b>${esc(k.name)} has reached ${k.n} ${k.what} for the club.</b> The dressing room is buzzing.`));
@@ -464,10 +471,12 @@ const market = marketUI({ get S() { return S; }, kit, esc, money, short, dur, sh
 
 /* ---------- actions ---------- */
 
+const stad = stadiumScreens({ club: () => S, sheet, kv, money, short, dur, esc, pounds: v => '£' + (v).toFixed(2), num: v => Math.round(v).toLocaleString('en-GB'), done: () => refresh(), start: t => { refresh(); play.build(); toast(t); } });
 const find = (list, v) => list.find(p => p.id === +v);
 const refresh = () => { persist(); render(); };
 const ACT = {
   ...market.act,
+  ...stad,
   tab: v => { tab = v; render(); }, club: clubSheet, review, trophies: trophySheet, desk: deskSheet, living: livingSheet, extras: extrasSheet, invest: investSheet,
   close: () => { close(); if (S?.news && !S.live) newsSheet(); },
   prematch: () => S.dealDue ? dealSheet() : S.desk ? deskSheet() : prematch(),
@@ -543,7 +552,9 @@ function beat() {
   if (all.length > done.length) { persist(); if (!openSheet) { render(); newsSheet(); } }
   if (done.length) {
     play.build(); persist(); if (openSheet !== 'match') render();
-    toast(done.map(k => `${D.BUILDINGS[k].name} is ready`).join('. '));
+    toast(done.map(k => k === 'site' ? `Welcome to ${S.ground}` : k.startsWith('part:') ? `${D.PARTS[k.slice(5)].name} ready, level ${S.parts[k.slice(5)]}` : `${D.BUILDINGS[k].name} is ready`).join('. '));
+    if (done.includes('site')) { party(); play.win(); }
+    if (openSheet === 'stadium' || openSheet === 'move') stad.stadium(); else if (openSheet?.startsWith('part:') && done.includes(openSheet)) stad.part(openSheet.slice(5));
     if (openSheet?.startsWith('building:') && done.includes(openSheet.slice(9))) buildingSheet(openSheet.slice(9));
   }
   document.querySelectorAll('[data-end]').forEach(el => { el.textContent = dur(+el.dataset.end - Date.now()); });
@@ -580,7 +591,7 @@ else if (S?.news && !openSheet) newsSheet();
 // The offline copy is only announced once every file is really in the cache.
 if (!tryout && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(async () => {
-    const need = ['index.html', 'style.css', 'ui.js', 'engine.js', 'data.js', 'scene.js', 'land.js', 'face.js', 'save.js', 'town.js', 'events.js', 'matchview.js', 'sound.js', 'market.js', 'marketui.js'];
+    const need = ['index.html', 'style.css', 'ui.js', 'engine.js', 'data.js', 'scene.js', 'land.js', 'face.js', 'save.js', 'town.js', 'events.js', 'matchview.js', 'sound.js', 'market.js', 'marketui.js', 'stadium.js', 'stadiumui.js'];
     offlineReady = (await Promise.all(need.map(f => caches.match('./' + f)))).every(Boolean);
     let told = true; try { told = localStorage.getItem('groundwork.told'); if (offlineReady && (installed || !isPhone)) localStorage.setItem('groundwork.told', '1'); } catch {}
     if (offlineReady && !told && (installed || !isPhone)) toast('Saved to this phone. It now works with no signal.');
