@@ -98,9 +98,19 @@ function startSeason(s) {
   s.fixtures = fixtures(12);
   // The first match of a new club is at home, so the first gate money arrives straight away.
   if (s.season === 1 && s.fixtures[0].some(g => g[1] === 0)) s.fixtures = s.fixtures.map(r => r.map(([h, a]) => [a, h]));
+  if (s.season === 1 && !s.legacy) easeIn(s);
   s.round = 0; s.form = []; s.invested = 0; s.taken = 0; s.bet = 0; s.cup = { round: 0, out: false, tie: null };
   if (!s.table.some(t => t.name === s.rival)) s.rival = pick(s.table.filter(t => !t.me)).name;
   s.squad.forEach(p => { p.goals = 0; p.apps = 0; });
+}
+
+/** A brand new club gets the two weakest sides in its first two home matches, so an early win is likely. */
+function easeIn(s) {
+  const homes = s.fixtures.map(r => r.find(g => g[0] === 0)?.[1]).filter(i => i !== undefined).slice(0, 2);
+  homes.forEach((at, n) => {
+    const weak = s.table.map((t, i) => i).filter(i => i && !homes.slice(0, n).includes(i)).sort((a, b) => s.table[a].str - s.table[b].str)[0];
+    [s.table[at], s.table[weak]] = [s.table[weak], s.table[at]];
+  });
 }
 
 /** Circle method: everyone meets twice, once at each ground. */
@@ -128,11 +138,10 @@ export function nextFixture(s) {
   return { home, opp, derby: opp.name === s.rival };
 }
 export const cupDue = s => !s.seasonEnd && !s.cup.out && s.cup.round < D.CUP_AFTER.length && s.round === D.CUP_AFTER[s.cup.round];
-/** Later rounds bring in clubs from higher up, which is where the big prizes and the shocks are. */
+/** An open draw: every club in every league has the same chance of coming out of the hat. */
 function drawCup(s) {
-  const r = s.cup.round, t = Math.min(D.TIERS.length - 1, s.tier + (r >= 4 ? 2 : r >= 2 ? 1 : rng() < 0.3 ? 1 : 0));
-  const o = pick(s.pools[t].filter(x => x.name !== s.name));
-  return { name: o.name, str: o.str, tier: t, home: rng() < 0.5 };
+  const o = pick(s.pools.flatMap((p, tier) => p.map(x => ({ ...x, tier }))).filter(x => x.name !== s.name));
+  return { name: o.name, str: o.str, tier: o.tier, home: rng() < 0.5 };
 }
 
 /* ---------- ground ---------- */
@@ -243,6 +252,19 @@ function lineUp(s, f, xi, neutral = false) {
   const r = ratings(s, xi), venue = f.home ? HOME_EDGE + D.BUILDINGS.pitch.home[s.buildings.pitch] + Ground.noise(s) : 0, lift = (s.winBonus ? 1.5 : 0) + (s.extras.flags ? 0.5 : 0) + (s.extras.lab ? 1 : 0) + (neutral ? 0 : venue);
   return { att: r.att + lift, def: r.def + lift, str: f.opp.str + (f.home || neutral ? 0 : HOME_EDGE) };
 }
+/** What a cup tie pays on top of the gate. It depends on who you drew, not on you. */
+export const cupShare = tie => Math.round(D.TIERS[tie.tier].sponsor * D.MATCH_MONEY * D.CUP_SHARE[tie.home ? 'home' : 'away']);
+/** Roughly what the next match will add to the club's cash if you don't win it. */
+export function purse(s) {
+  const f = nextFixture(s); if (!f) return 0;
+  const g = f.home ? gate(s, f, 0.99) : null;
+  return Math.round((g ? g.tickets + g.bar + g.boxes : 0) + cheque(s) * sponsorLift(s) * D.DEALS[s.deal].base + (f.cup ? cupShare(f.opp) + D.TIERS[s.tier].prize * D.CUP_PRIZE[s.cup.round] * 0.35 : 0) - wageBill(s) - upkeep(s));
+}
+/** The line of the team furthest behind the rest. */
+export function weakLine(s) {
+  const xi = pickXI(s);
+  return ['GK', 'DEF', 'MID', 'FWD'].map(pos => { const a = xi.filter(x => x.pos === pos); return { pos, avg: a.length ? avg(a.map(x => x.p.ability * (x.p.pos === pos ? 1 : 0.8))) : 0 }; }).sort((a, b) => a.avg - b.avg)[0];
+}
 export const teamFitness = (s, xi = pickXI(s)) => avg(xi.map(x => x.p.fitness));
 /** Chance of a win, draw and defeat in the next match with the squad as it is. */
 function odds(s, f, neutral) {
@@ -293,7 +315,7 @@ function gate(s, f, luck = between(0.88, 1.1), price = s.price) {
   const form = s.form.slice(-5).reduce((t, r) => t + (r === 'W' ? 0.04 : r === 'L' ? -0.03 : 0), 0);
   const heroes = Math.min(3, s.squad.filter(p => p.trait === 'hero').length) * 0.03;
   const pull = 1 + perk(s, 'taxi') + heroes + Ground.pullOfGround(s) + (s.extras.gates ? 0.04 : 0) + (s.extras.station ? 0.12 : 0) + (f.derby ? 0.2 : 0) + (f.cup ? 0.15 : 0);
-  const r = price / Ground.fairPrice(s), want = Math.round(s.fans * (0.92 + form) * pull * luck * Ground.turnout(r)), cap = Ground.capacity(s), crowd = Math.min(want, cap);
+  const r = price / Ground.fairPrice(s), want = Math.round((s.fans * (0.92 + form) * pull + (f.cup ? D.CUP_VISITORS[f.opp.tier] : 0)) * luck * Ground.turnout(r)), cap = Ground.capacity(s), crowd = Math.min(want, cap);
   const sat = Math.min(crowd, Ground.seats(s));
   return { crowd, cap, away: want - crowd, tickets: Math.round((crowd + sat * 0.3) * price * Ground.keep(s)), bar: Math.round(crowd * matchSpend(s) * (1 + perk(s, 'van') + (s.extras.board ? 0.1 : 0))), boxes: Math.round(cheque(s) * D.PARTS.boxes.rent[s.parts.boxes]) };
 }
@@ -333,14 +355,15 @@ export function playMinute(s) {
       m.moments++; m.moment = { i: nextMoment(s, x => !x.kind && x.side === side), who: side ? null : chooseScorer(s).id };
     } else if (!m.gambled && m.min >= 55 && rng() < (m.min >= 80 ? 0.05 : 0.008)) {
       const i = nextMoment(s, x => x.kind === 'gamble'); if (i !== undefined) { m.gambled = true; m.moment = { i, who: null }; }
-    } else if (!m.planned && m.min > 10 && m.min < 75 && rng() < 0.009) { m.planned = true; m.moment = { i: nextMoment(s, x => x.kind === 'plan'), who: null }; }
+    } else if (!m.planned && m.min > 10 && m.min < 75 && rng() < 0.009) { const i = nextMoment(s, x => x.kind === 'plan'); if (i !== undefined) { m.planned = true; m.moment = { i, who: null }; } }
   }
   return out;
 }
-/** Picks a moment that fits the match and has not come up lately. Ones tied to the score, weather or occasion come first. */
+/** Picks a moment that fits the match and has not come up lately, or the one seen longest ago if they all have. Ones tied to the score, weather or occasion come first. */
 function nextMoment(s, fits) {
   const recent = s.lastMoments || [], all = MOMENTS.map((x, i) => i).filter(i => fits(MOMENTS[i]) && (!MOMENTS[i].when || MOMENTS[i].when(s.live)));
-  const fresh = all.filter(i => !recent.includes(i)), pool = fresh.length ? fresh : all, special = pool.filter(i => MOMENTS[i].when);
+  const fresh = all.filter(i => !recent.includes(i)), pool = fresh.length ? fresh : [...all].sort((a, b) => recent.indexOf(a) - recent.indexOf(b)).slice(0, 1), special = pool.filter(i => MOMENTS[i].when);
+  if (!fresh.length && recent.slice(-8).includes(pool[0])) return undefined; // better nothing than the same one again
   const i = pick(special.length && rng() < 0.4 ? special : pool);
   if (i !== undefined) s.lastMoments = [...recent.filter(x => x !== i), i].slice(-26);
   return i;
@@ -407,7 +430,7 @@ export function finishMatch(s) {
   if (m.cup) {
     const r = s.cup.round, tie = s.cup.tie;
     if (res === 'D') { m.pens = shootOut(clamp(0.76 + (m.att - m.str) * 0.004, 0.6, 0.9)); res = m.pens[0] > m.pens[1] ? 'W' : 'L'; }
-    cup = { round: D.CUP_ROUNDS[r], prize: Math.round(T.prize * D.CUP_PRIZE[r] * (res === 'W' ? 1 : 0.35) / 10) * 10, pens: m.pens, won: res === 'W' && r === D.CUP_ROUNDS.length - 1, giant: res === 'W' && tie.tier > s.tier };
+    cup = { tier: tie.tier, share: cupShare(tie), round: D.CUP_ROUNDS[r], prize: Math.round(T.prize * D.CUP_PRIZE[r] * (res === 'W' ? 1 : 0.35) / 10) * 10, pens: m.pens, won: res === 'W' && r === D.CUP_ROUNDS.length - 1, giant: res === 'W' && tie.tier > s.tier };
     if (res === 'W') { s.stats.cupWins++; if (cup.giant) s.stats.giants++; if (cup.won) s.stats.cups++; } else s.cup.out = true;
     s.cup.round++; s.cup.tie = null;
   } else s.fixtures[s.round].forEach(([h, a]) => {
@@ -420,8 +443,8 @@ export function finishMatch(s) {
     }
   });
   // Money
-  const wages = wageBill(s), money = { tickets: m.gate?.tickets || 0, bar: m.gate?.bar || 0, boxes: m.gate?.boxes || 0, sponsor: Math.round(T.sponsor * sponsorLift(s) * D.DEALS[s.deal].base), bonus: Math.round(T.sponsor * ((res === 'W' ? 0.8 : 0) + D.DEALS[s.deal].match(m, res, sponsorLift(s)))), wages: -wages, upkeep: -upkeep(s), cup: cup?.prize || 0, players: m.bonus && res === 'W' ? -bonusCost(s) : 0 };
-  money.total = money.tickets + money.bar + money.boxes + money.sponsor + money.bonus + money.wages + money.upkeep + money.cup + money.players;
+  const wages = wageBill(s), money = { tickets: m.gate?.tickets || 0, bar: m.gate?.bar || 0, boxes: m.gate?.boxes || 0, sponsor: Math.round(T.sponsor * sponsorLift(s) * D.DEALS[s.deal].base), bonus: Math.round(T.sponsor * ((res === 'W' ? 0.8 : 0) + D.DEALS[s.deal].match(m, res, sponsorLift(s)))), wages: -wages, upkeep: -upkeep(s), cup: cup?.prize || 0, share: cup?.share || 0, players: m.bonus && res === 'W' ? -bonusCost(s) : 0 };
+  money.total = money.tickets + money.bar + money.boxes + money.sponsor + money.bonus + money.wages + money.upkeep + money.cup + money.share + money.players;
   s.cash += money.total;
   // Fans drift towards or away from the club; growth slows as the division's ceiling nears.
   const room = clamp(1 - s.fans / Ground.fanCeiling(s), 0, 1), before = s.fans;
@@ -473,7 +496,7 @@ export function finishMatch(s) {
   const moves = afterMatch(s, !m.cup);
   if (s.round >= s.fixtures.length) endSeason(s);
   else if (rng() < D.DESK_CHANCE) s.desk = rollEvent(s, rng);
-  return { res, gf: m.gf, ga: m.ga, opp: m.opp, home: m.home, gate: m.gate, money, fans: s.fans - before, improved, hurt, youth: youth?.name, events: m.events, cup, derby: m.derby, best, around, was, marks, moves };
+  return { res, str: m.str, gf: m.gf, ga: m.ga, opp: m.opp, home: m.home, gate: m.gate, money, fans: s.fans - before, improved, hurt, youth: youth?.name, events: m.events, cup, derby: m.derby, best, around, was, marks, moves };
 }
 /** Goals count most, then a good day at the back when nothing got past. */
 function manOfTheMatch(s, m) {

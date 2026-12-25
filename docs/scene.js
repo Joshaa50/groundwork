@@ -51,7 +51,7 @@ const station = s => !s.extras?.station ? '' : poly([[-1.8, -.5], [-.6, -.5], [-
   + traffic([[-1.2, 0], [-1.2, 19]], '#1f4fb5', 11) + box(-.4, .6, .6, 4.4, 0, 5, '#c9c4b6') + box(-.2, 1.4, .5, 3.6, 5, 19, '#b9674a') + windowsR(1.5, 3.5, .5, 8, 6, 3) + gable(-.3, 1.3, .6, 3.7, 19, 7, '#4a5560', '#b9674a');
 /** Night is a blue wash with pools of light put back on top. */
 export function nightfall(glows) {
-  return `<defs><radialGradient id="lamp"><stop offset="0" stop-color="#ffdf8a" stop-opacity=".5"/><stop offset="1" stop-color="#ffd870" stop-opacity="0"/></radialGradient></defs><rect class="dusk" x="-700" y="-700" width="1900" height="2000" fill="#5a6fb8"/>${glows.map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * .68}" fill="url(#lamp)"/>`).join('')}`;
+  return `<defs><radialGradient id="lamp"><stop offset="0" stop-color="#ffdf8a" stop-opacity=".62"/><stop offset="1" stop-color="#ffd870" stop-opacity="0"/></radialGradient></defs><rect class="dusk" x="-700" y="-700" width="1900" height="2000" fill="#8c9cd6"/>${glows.map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * .68}" fill="url(#lamp)"/>`).join('')}`;
 }
 /** The whole ground at a glance, for the view from town. */
 export function miniGround(s, kit, x, y, scale) {

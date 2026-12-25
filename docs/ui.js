@@ -36,7 +36,7 @@ function persist() {
   if (S && !Save.save(S) && !saveWarned) { saveWarned = true; toast('This browser is blocking saves, so progress will be lost when you close it.'); }
 }
 let toastTimer;
-function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2800); }
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.toggle('low', !!$('.sheet')); el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2800); }
 function paintKit() { const k = kit(), r = document.documentElement.style; r.setProperty('--kit', k.main); r.setProperty('--kit-ink', k.ink); r.setProperty('--kit-trim', k.trim); }
 
 const crest = () => { const k = kit(); return `<svg class="crest" viewBox="0 0 40 44" aria-hidden="true"><path d="M3 3h34v21c0 9-8 15-17 18C11 39 3 33 3 24z" fill="${k.main}" stroke="#fff" stroke-width="2.5"/><path d="M4 25h32c-1 8-8 13-16 16C12 38 5 33 4 25z" fill="${k.trim}" opacity=".9"/><circle cx="20" cy="15" r="6.5" fill="#fff"/><path d="M20 11.5l3.3 2.4-1.2 3.9h-4.2l-1.2-3.9z" fill="#1b1b1b"/></svg>`; };
@@ -53,7 +53,7 @@ function render() {
   const tabs = [['ground', 'Ground'], ['town', 'Town'], ['squad', 'Squad'], ['league', 'League'], ['transfers', 'Transfers']];
   app.innerHTML = `
     <header class="top"><button data-act="club" aria-label="Club details">${crest()}</button>
-      <div class="who"><h1>${esc(S.name)}</h1><div class="sub">${D.TIERS[S.tier].name}, ${plural(S.fans, 'fan')}</div></div>
+      <div class="who"><h1>${esc(S.name)}</h1><div class="sub">${S.table[0].p ? `${ord(E.position(S))} in ${D.TIERS[S.tier].short}` : D.TIERS[S.tier].name}, ${plural(S.fans, 'fan')}</div></div>
       <div><div class="cash num ${S.cash < 0 ? 'neg' : ''}" id="cash">${short(S.cash)}</div><div class="fans">You <b>${short(S.wallet)}</b></div></div></header>
     <main class="${tab} ${isNight() ? 'dark' : ''}" data-tab="${tab}">${{ ground, town, squad, league, transfers: market.page }[tab]()}</main>
     <nav class="tabs">${tabs.map(([id, n]) => `<button data-act="tab" data-v="${id}" ${tab === id ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg>${n}${id === 'transfers' && market.waiting() ? '<i class="dot"></i>' : ''}</button>`).join('')}</nav>`;
@@ -74,7 +74,7 @@ function ground() {
     <div class="plan"><div class="field">${dress(drawGround(S, kit(), isNight()), season())}${snowing()}${hits}${tills}</div>${stadiumPill()}</div>
     ${S.seasonEnd ? `<div class="next"><h2>Season over</h2><p>You finished ${ord(S.seasonEnd.pos)}</p><button class="btn" data-act="review">Review</button></div>`
       : S.desk ? '<div class="next desk"><h2>On your desk</h2><p>Something needs a decision.</p><button class="btn" data-act="desk">Look</button></div>'
-      : `${legsBar()}<div class="next ${f.cup ? 'cup' : ''}"><h2>${esc(f.opp.name)}</h2><p>${f.cup ? `Cup ${f.round.toLowerCase()}, ${f.home ? 'home' : 'away'}.` : `${f.derby ? `Derby, ${f.home ? 'home' : 'away'}` : f.home ? 'Home' : 'Away'}, match ${S.round + 1} of 22.`} ${strengthWord(f)}</p><button class="btn ${S.stats.played < 1 ? 'nudge' : ''}" data-act="prematch">Match day</button></div>`}`;
+      : `${legsBar()}<div class="next ${f.cup ? 'cup' : ''}"><h2>${esc(f.opp.name)}</h2><p>${f.cup ? `Cup ${f.round.toLowerCase()}, ${f.home ? 'home' : 'away'}${f.opp.tier !== S.tier ? `, ${D.TIERS[f.opp.tier].name}` : ''}.` : `${f.derby ? `Derby, ${f.home ? 'home' : 'away'}` : f.home ? 'Home' : 'Away'}, match ${S.round + 1} of 22.`} ${strengthWord(f)}</p><button class="btn ${S.stats.played < 1 ? 'nudge' : ''}" data-act="prematch">Match day</button></div>`}`;
 }
 
 /** The way in to ticket prices, parts and moving. Gold when there is something you can start. */
@@ -183,7 +183,7 @@ function badges() {
 }
 function strengthWord(f) {
   const d = E.ratings(S).all + (f.home ? 3 : -3) - f.opp.str;
-  return d > 7 ? 'You are favourites.' : d > 2 ? 'You have the edge.' : d > -3 ? 'Evenly matched.' : d > -8 ? 'They look stronger.' : 'A tough one.';
+  return d > 7 ? 'You are favourites.' : d > 2 ? 'You have the edge.' : d > -3 ? 'Evenly matched.' : d > -8 ? 'They look stronger.' : d > -25 ? 'A tough one.' : 'It would take a miracle.';
 }
 const fitCol = f => f >= 70 ? '#2f9a4f' : f >= 45 ? '#d99a16' : '#c8372d';
 const POS = { GK: 0, DEF: 1, MID: 2, FWD: 3 };
@@ -206,20 +206,36 @@ function squadLegs() {
   const o = E.outlook(S); if (!o) return '';
   return `<p class="note" style="margin-top:12px">${o.fit >= 98 ? 'Everyone is fresh.' : `The team is fully fresh in ${readyIn(o.wait)}. A match takes about ${Math.round(o.cost)}% out of them, and ${readyIn(o.cost / E.recoveryPerHour(S) * 3600e3)} puts it back.`} Win chance in the next match: ${pct(o.now[0])}${o.lost >= .01 ? `, or ${pct(o.fresh[0])} when fresh` : ''}.</p>`;
 }
+/** Which end-of-season zone a place is in: 'up', 'down', 'win' for the top title, or ''. The same rule as `endSeason`. */
+const zoneOf = (tier, pos) => tier === D.TIERS.length - 1 && pos === 1 ? 'win' : pos <= 2 && tier < D.TIERS.length - 1 ? 'up' : pos >= 11 && tier > 0 ? 'down' : '';
+const zoneText = pos => ({ up: 'You are in the promotion places.', down: 'You are in the relegation places.', win: 'You are on course to be champions.' })[zoneOf(S.tier, pos)] || '';
+/** Every division, top to bottom, with yours marked. */
+function ladder() {
+  const last = D.TIERS.length - 1;
+  return `<div class="ladder">${D.TIERS.map((T, i) => `<button data-act="division" data-v="${i}" class="${i === S.tier ? 'here' : ''}" ${i === S.tier ? 'aria-current="true"' : ''}><i>${last - i + 1}</i><span>${T.name}</span><em>${i === S.tier ? 'You are here' : i === last ? 'The top' : S.stats.topTier >= i ? 'Been there' : ''}</em></button>`).reverse().join('')}</div>`;
+}
+function divisionSheet(i) {
+  const T = D.TIERS[i], mine = i === S.tier, last = D.TIERS.length - 1, clubs = (mine ? S.table.filter(t => !t.me) : S.pools[i]).map(t => t.name).sort();
+  sheet(`<h2>${T.name}</h2><p>${i === last ? 'The top division.' : `Division ${last - i + 1} of ${last + 1}.`} ${mine ? 'You are in this one now.' : i > S.tier ? `${i - S.tier === 1 ? 'One promotion' : `${i - S.tier} promotions`} away.` : 'You have climbed past this one.'}</p>
+    ${kv([['Prize for finishing first', money(T.prize)], ['Usual sponsor cheque', `${money(T.sponsor * D.MATCH_MONEY)} a match`], ['Team strength', `${T.strength[0]} to ${T.strength[1]}`], ['Go up', i < last ? '1st and 2nd' : 'Nowhere higher'], ['Go down', i ? '11th and 12th' : 'Nobody']])}
+    <h3 class="mini-h">Clubs</h3><p class="note">${clubs.map(esc).join(', ')}.</p>`);
+}
 function league() {
   const T = E.standings(S), top = S.tier < D.TIERS.length - 1, drop = S.tier > 0;
-  const f = E.nextFixture(S);
-  return `<div class="pad"><h2 class="sec">${D.TIERS[S.tier].name}</h2><div class="tablewrap"><table><thead><tr><th></th><th>Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>
-    ${T.map((t, i) => `<tr class="${t.me ? 'me' : ''} ${t.name === S.rival ? 'rival' : ''} ${top && i === 2 ? 'cut' : ''} ${drop && i === 10 ? 'drop' : ''}"><td>${i + 1}</td><td>${esc(t.name)}</td><td>${t.p}</td><td>${t.w}</td><td>${t.d}</td><td>${t.l}</td><td>${t.gf - t.ga > 0 ? '+' : ''}${t.gf - t.ga}</td><td>${t.pts}</td></tr>`).join('')}</tbody></table></div>
-    <p class="note" style="margin-top:8px">${top ? 'The top two go up.' : 'This is the top division. Finish first to be champions.'} ${drop ? 'The bottom two go down.' : 'Nobody goes down from here.'}${f ? ` Next: ${esc(f.opp.name)} ${f.home ? 'at home' : 'away'}.` : ''} Your rivals are ${esc(S.rival)}.</p>
-    <h2 class="sec">The cup</h2><div class="cupline">${D.CUP_ROUNDS.map((r, i) => `<div class="${S.cup.out && i === S.cup.round - 1 ? 'lost' : i < S.cup.round ? 'won' : i === S.cup.round && !S.cup.out ? 'now' : ''}"><b>${short(D.TIERS[S.tier].prize * D.CUP_PRIZE[i])}</b>${r}</div>`).join('')}</div><p class="note" style="margin-top:8px">${S.cup.out ? 'You are out. There is always next season.' : S.cup.round >= 5 ? 'Your cup run is over for this season.' : `Next cup match after league match ${D.CUP_AFTER[S.cup.round]}. Later rounds bring in bigger clubs.`}</p>
+  const f = E.nextFixture(S), up = D.TIERS[S.tier + 1]?.name, down = D.TIERS[S.tier - 1]?.name;
+  const bar = (c, t) => `<tr class="zone ${c}"><td colspan="8">${t}</td></tr>`;
+  const zoneHead = i => i === 0 ? (top ? bar('up', `Promotion: up to the ${up}`) : bar('win', 'Champions')) : i === (top ? 2 : 1) ? bar('', 'Stay in this league') : i === 10 && drop ? bar('down', `Relegation: down to the ${down}`) : '';
+  return `<div class="pad"><h2 class="sec">The five leagues</h2><p class="note" style="margin:-4px 0 8px">${top ? 'Finish the season in the top two to go up a league.' : 'You have reached the top. Finish first to be champions.'}${drop ? ' The bottom two go down.' : ''} Tap a league to see who plays there.</p>${ladder()}<h2 class="sec">${D.TIERS[S.tier].name} table</h2><div class="tablewrap"><table><thead><tr><th></th><th>Club</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>
+    ${T.map((t, i) => `${zoneHead(i)}<tr class="z-${zoneOf(S.tier, i + 1)} ${t.me ? 'me' : ''} ${t.name === S.rival ? 'rival' : ''}"><td>${i + 1}</td><td>${esc(t.name)}</td><td>${t.p}</td><td>${t.w}</td><td>${t.d}</td><td>${t.l}</td><td>${t.gf - t.ga > 0 ? '+' : ''}${t.gf - t.ga}</td><td>${t.pts}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note" style="margin-top:8px">${drop ? '' : 'This is the bottom league, so nobody goes down.'}${f ? ` Next: ${esc(f.opp.name)} ${f.home ? 'at home' : 'away'}.` : ''} Your rivals are ${esc(S.rival)}.</p>
+    <h2 class="sec">The cup</h2><div class="cupline">${D.CUP_ROUNDS.map((r, i) => `<div class="${S.cup.out && i === S.cup.round - 1 ? 'lost' : i < S.cup.round ? 'won' : i === S.cup.round && !S.cup.out ? 'now' : ''}"><b>${short(D.TIERS[S.tier].prize * D.CUP_PRIZE[i])}</b>${r}</div>`).join('')}</div><p class="note" style="margin-top:8px">${S.cup.out ? 'You are out. There is always next season.' : S.cup.round >= 5 ? 'Your cup run is over for this season.' : `Next cup match after league match ${D.CUP_AFTER[S.cup.round]}. The draw is open, so you can get any club from any league. Bigger clubs bring more fans and more money, win or lose.`}</p>
     <button class="btn wide plain" data-act="trophies" style="margin-top:12px">Trophy room and badges</button>
     ${S.history.length ? `<h2 class="sec">Past seasons</h2><div class="rows">${[...S.history].reverse().slice(0, 20).map(h => `<div class="kv"><span>Season ${h.season}, ${D.TIERS[h.tier].name}</span><b>${ord(h.pos)}, ${h.pts} pts</b></div>`).join('')}</div>` : ''}</div>`;
 }
 /* ---------- sheets ---------- */
 
 function sheet(html, id = null) {
-  openSheet = id;
+  openSheet = id; $('#toast').classList.remove('on');
   layer.innerHTML = `<div class="veil"><section class="sheet" role="dialog" aria-modal="true">${id === 'forced' ? '' : '<button class="x" data-act="close" aria-label="Close">×</button>'}${html}</section></div>`;
 }
 function close() { layer.innerHTML = ''; openSheet = null; }
@@ -270,7 +286,7 @@ const readyIn = ms => ms < 60e3 ? 'under a minute' : dur(Math.ceil(ms / 60e3) * 
 function legsBar() {
   const o = E.outlook(S); if (!o) return '';
   const gap = Math.round(o.fresh[0] * 100) - Math.round(o.now[0] * 100);
-  return `<button class="legs" data-act="prematch"><span class="lbl"><b>${legsWord(o.fit)}</b>Team fitness ${Math.round(o.fit)}%</span><span class="lbl r"><b>${pct(o.now[0])} to win</b>${gap >= 1 ? `${pct(o.fresh[0])} if you wait ${readyIn(o.wait)}` : 'As good as it gets'}</span>
+  return `<button class="legs" data-act="prematch"><span class="lbl"><b>${legsWord(o.fit)}</b>Team fitness ${Math.round(o.fit)}%</span><span class="lbl r"><b>${pct(o.now[0])} to win</b>${gap >= 1 ? `${pct(o.fresh[0])} if you wait ${readyIn(o.wait)}` : o.fit >= 98 ? 'At full strength' : 'Waiting won\'t change it'}</span>
     <i class="meter"><i style="width:${o.fit}%;background:${fitCol(o.fit)}"></i></i></button>`;
 }
 const oddsBar = (label, o) => `<div class="odds"><div class="cap"><span>${label}</span><b>${pct(o[0])} to win</b></div><div class="split" role="img" aria-label="Win ${pct(o[0])}, draw ${pct(o[1])}, lose ${pct(o[2])}"><i style="flex:${o[0]}"></i><i style="flex:${o[1]}"></i><i style="flex:${o[2]}"></i></div></div>`;
@@ -281,16 +297,18 @@ function whyRows() {
 function prematch() {
   lastOdds = Date.now();
   const f = E.nextFixture(S), o = E.outlook(S), gap = Math.round(o.fresh[0] * 100) - Math.round(o.now[0] * 100), left = Math.max(5, o.fit - o.cost);
-  sheet(`<h2>${esc(f.opp.name)}</h2><p>${f.cup ? `Cup ${f.round.toLowerCase()}${f.opp.tier > S.tier ? `, against a ${D.TIERS[f.opp.tier].name} side` : ''}. ` : f.derby ? 'It is the derby. Fans and players care twice as much. ' : ''}${f.home ? `At home, at ${esc(S.ground)}` : 'Away from home'}. ${strengthWord(f)}</p>
+  sheet(`<h2>${esc(f.opp.name)}</h2><p>${f.cup ? `Cup ${f.round.toLowerCase()}${f.opp.tier !== S.tier ? `, against a side from the ${D.TIERS[f.opp.tier].name}` : ''}. ${f.home ? `Television money is worth ${money(E.cupShare(f.opp))}` : `Your share of their gate is ${money(E.cupShare(f.opp))}`}, win or lose. ` : f.derby ? 'It is the derby. Fans and players care twice as much. ' : ''}${f.home ? `At home, at ${esc(S.ground)}` : 'Away from home'}. ${strengthWord(f)}</p>
     <div class="state"><div class="cap"><span>Team fitness</span><b style="color:${fitCol(o.fit)}">${Math.round(o.fit)}%, ${legsWord(o.fit).toLowerCase()}</b></div><i class="meter"><i style="width:${o.fit}%;background:${fitCol(o.fit)}"></i></i>
       ${oddsBar('If you play now', o.now)}${gap >= 1 ? oddsBar(`If you wait ${readyIn(o.wait)}`, o.fresh) : ''}
       <div class="key"><span>Win</span><span>Draw</span><span>Lose</span></div></div>
-    <p class="note" style="margin-top:10px">${gap >= 1 ? 'The more tired they are, the more likely injuries get. ' : ''}You can play whenever you like. This match should leave them at about ${Math.round(left)}%.</p>
+    <p class="note" style="margin-top:10px">${gap >= 1 ? 'The more tired they are, the more likely injuries get. ' : ''}You can play whenever you like. This match should leave them at about ${Math.round(left)}%. ${purseText(E.purse(S))}</p>
     <h3 class="mini-h">What decides it</h3>${whyRows()}
     <h3 style="font-size:20px;margin:16px 0 8px">How to play it</h3>${approachSeg()}
     <button class="check" data-act="bonus" aria-pressed="${S.winBonus}"><i></i><span>Offer a win bonus of ${money(E.bonusCost(S))}<small>The players try harder. You only pay if they win.</small></span></button>
     <div class="stack stick"><button class="btn wide" data-act="kickoff">${gap >= 1 ? 'Play now' : 'Kick off'}</button></div>`, 'prematch');
 }
+const purseText = n => n >= 0 ? `The club should make about ${money(round2(n))}, and more for a win.` : `Expect it to cost the club about ${money(round2(-n))}${E.nextFixture(S).home ? '' : ', as there are no ticket sales away from home'}.`;
+const round2 = n => { const k = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1); return Math.round(n / k) * k; };
 const approachSeg = () => `<div class="seg" role="group" aria-label="Approach">${Object.entries(D.APPROACHES).map(([k, a]) => `<button data-act="approach" data-v="${k}" aria-pressed="${S.approach === k}">${a.name}</button>`).join('')}</div>`;
 
 function clubSheet() {
@@ -307,14 +325,14 @@ function clubSheet() {
 
 const SAY = {
   nothing: ['It comes to nothing.', 'Plenty of noise, no goal.', 'It fizzles out.'], paid: ['It works! {p} finishes it off.', 'The gamble pays off, and {p} is buried under team-mates.'], caught: ['It backfires. {o} go down the other end and score.', '{o} punish you for it.'],
-  goalUs: ['GOAL! {p} buries it.', 'GOAL! {p} bundles it over the line.', 'GOAL! {p} rises highest and heads it in.', 'GOAL! {p} hits it from distance and it flies in.', 'GOAL! Scramble in the box and {p} pokes it home.'],
-  goalThem: ['{o} score. Nobody picked up the runner.', '{o} score with a tap-in at the back post.', '{o} score. The keeper got a hand to it.', '{o} score from a corner.'],
-  us: ['{p} drags one wide.', '{p} forces a good save.', '{p} hits the post!', '{p} skies it into the car park.', '{p} is denied by a last-ditch block.', '{p} heads straight at the keeper.'],
+  goalUs: ['GOAL! {p} buries it.', 'GOAL! {p} bundles it over the line.', 'GOAL! {p} rises highest and heads it in.', 'GOAL! {p} hits it from distance and it flies in.', 'GOAL! Scramble in the box and {p} pokes it home.', 'GOAL! {p} goes round the keeper and rolls it in.', 'GOAL! {p} lets it bounce once and volleys it.', 'GOAL! The free kick comes in and {p} gets there first.', 'GOAL! {p} picks his spot, bottom corner.'],
+  goalThem: ['{o} score. Nobody picked up the runner.', '{o} score with a tap-in at the back post.', '{o} score. The keeper got a hand to it.', '{o} score from a corner.', '{o} score. It takes a horrible deflection.', '{o} score on the break. You had too many men forward.', '{o} score from the edge of the box.'],
+  us: ['{p} drags one wide.', '{p} forces a good save.', '{p} hits the post!', '{p} skies it into the car park.', '{p} is denied by a last-ditch block.', '{p} heads straight at the keeper.', '{p} takes one touch too many.', '{p} cuts inside and curls it just past the post.', '{p} tries it from the halfway line. Ambitious.', '{p} gets in behind, but the keeper is out quickly.', '{p} shoots through a crowd of legs. Cleared.', '{p} swings and misses completely.'],
   bigUs: ['What a finish! {p} makes it look easy.', '{p} does it! The bench is on the pitch.', 'Perfect. {p} was never missing that.'], bigUsNo: ['The keeper reads it. So close.', '{p} puts it wide. Heads in hands.', 'Blocked. That was the chance.'],
   bigThem: ['{o} score. You were caught out.', '{o} score. Nothing the keeper could do.'], bigThemNo: ['Danger over. Good call.', 'Your keeper smothers it. The fans sing their name.', 'Cleared off the line!'],
-  them: ['{o} shoot over the bar.', 'Good stop from your keeper.', '{o} rattle the crossbar.', 'Your defence hacks it off the line.', '{o} break, but the shot is tame.'],
+  them: ['{o} shoot over the bar.', 'Good stop from your keeper.', '{o} rattle the crossbar.', 'Your defence hacks it off the line.', '{o} break, but the shot is tame.', '{o} have a header cleared by your centre half.', 'Your keeper tips one round the post.', '{o} waste a free kick.', '{o} are through, but the flag is up.', '{o} hit the side netting. Half the ground thought it was in.', 'A big block at the near post keeps {o} out.', '{o} try their luck from a long way out.'],
 };
-const line = (e, m) => { const set = SAY[e.gamble && !e.goal ? 'nothing' : e.gamble ? (e.side ? 'caught' : 'paid') : e.big ? (e.side ? 'bigThem' : 'bigUs') + (e.goal ? '' : 'No') : e.goal ? (e.side ? 'goalThem' : 'goalUs') : (e.side ? 'them' : 'us')]; return set[e.v % set.length].replace('{p}', esc(e.who || 'Your man')).replace('{o}', esc(m.opp)); };
+const line = (e, m) => { const set = SAY[e.gamble && !e.goal ? 'nothing' : e.gamble ? (e.side ? 'caught' : 'paid') : e.big ? (e.side ? 'bigThem' : 'bigUs') + (e.goal ? '' : 'No') : e.goal ? (e.side ? 'goalThem' : 'goalUs') : (e.side ? 'them' : 'us')]; return set[(e.v + e.min) % set.length].replace('{p}', esc(e.who || 'Your man')).replace('{o}', esc(m.opp)); };
 const evRow = (e, m) => e.sub ? `<div class="ev"><b>${e.min}'</b><span>${esc(e.on)} comes on for ${esc(e.off)}.</span></div>` : `<div class="ev ${e.goal ? (e.side ? 'c' : 'g') : ''}"><b>${e.min}'</b><span>${line(e, m)}</span></div>`;
 
 function showMatch() {
@@ -324,7 +342,7 @@ function showMatch() {
     <canvas class="play" id="play" aria-hidden="true"></canvas>
     <div class="feed" id="feed">${[...m.events].reverse().map(e => evRow(e, m)).join('')}</div>
     <div class="ctl" id="ctl">${ctl()}</div></div>`;
-  view = new MatchView($('#play'), { mine: kit(), theirs: awayKit(m.opp, kit()), home: m.home, formation: S.formation, live: m, sky: m.sky || 'clear', night: isNight() });
+  view = new MatchView($('#play'), { mine: kit(), theirs: awayKit(m.opp, kit()), home: m.home, formation: S.formation, live: m, sky: m.sky || 'clear', night: isNight(), crowd: m.gate?.crowd ?? AWAY_CROWD[m.cup ? S.cup.tie.tier : S.tier] });
   hush?.(); hush = ambience(m.gate ? Math.min(1, .25 + m.gate.crowd / 6000) : .35); lastLine = m.min;
   openSheet = 'match'; board(); if (m.moment) return ask(); clearTimeout(matchTimer); matchTimer = setTimeout(step, 500);
 }
@@ -341,6 +359,7 @@ const COLOUR = {
   up: ['Your fans are singing.', 'The stewards are dancing.', 'Somebody has started the olés.', 'You are managing this well.', 'They look out of ideas.'], down: ['A few heads are dropping.', 'Your bench has gone very still.', 'Somebody shouts for a substitution.', 'They are happy to slow it down now.', 'You need something here.'],
   late: ['Shirts are out, socks are down.', 'Nobody is leaving early.', 'Fans are checking their watches.'], tired: ['Your lot are blowing hard.', 'Your midfield has stopped running back.'], rain: ['The rain is coming sideways.', 'Umbrellas up all round the ground.', 'A sliding tackle that goes on for ten yards.'], snow: ['They have switched to the orange ball.', 'Someone has built a snowman by the corner flag.', 'You can see everyone\'s breath.'],
 };
+const AWAY_CROWD = [220, 1200, 4000, 9000, 16000];
 let hush = null, lastLine = 0, told = [];
 function chatter(m) {
   if (fast || (m.min !== 1 && m.min - lastLine < 9)) return;
@@ -402,6 +421,7 @@ function fullTime() {
   const M = r.money, rows = [];
   if (r.home) rows.push([`Tickets, ${r.gate.crowd.toLocaleString('en-GB')} fans`, money(M.tickets)], ['Bar on the day', money(M.bar)]); if (M.boxes) rows.push(['Executive boxes', money(M.boxes)]);
   rows.push(['Sponsor', money(M.sponsor)]); if (M.bonus) rows.push([r.res === 'W' ? 'Win bonus' : 'Sponsor extras', money(M.bonus)]);
+  if (M.share) rows.push([r.home ? 'Television money' : 'Your share of their gate', money(M.share)]);
   if (M.cup) rows.push([`Cup ${r.cup.round.toLowerCase()} money`, money(M.cup)]);
   if (M.players) rows.push(['Players\' win bonus', money(M.players)]);
   rows.push(['Wages', money(M.wages)], ['Running the ground', money(M.upkeep)], ['Total', (M.total > 0 ? '+' : '') + money(M.total), M.total < 0 ? 'bad' : 'good']);
@@ -417,8 +437,24 @@ function fullTime() {
   if (r.youth) news.push(`The academy has brought through ${esc(r.youth)}. See Transfers, under Sell.`);
   r.moves.forEach(x => news.push(esc(x)));
   const ace = r.best && find(S.squad, r.best.id), star = ace ? `<div class="ace">${face(ace, kit())}<div><small>Player of the match</small><b>${esc(ace.name)}</b><span>${r.best.goals ? plural(r.best.goals, 'goal') : r.best.clean && ['GK', 'DEF'].includes(ace.pos) ? 'Nothing got past' : r.res === 'L' ? 'Deserved better' : { GK: 'Safe hands', DEF: 'A rock all day', MID: 'Ran the game', FWD: 'Never stopped' }[ace.pos]}</span></div></div>` : '';
-  sheet(`<h2>${{ W: 'Won', D: 'Drew', L: 'Lost' }[r.res]} ${r.gf}–${r.ga}${r.cup?.pens ? ` (${r.cup.pens.join('–')} on penalties)` : ''}</h2><p>${r.home ? 'Against' : 'Away at'} ${esc(r.opp)}. ${(at => at < r.was ? `Up from ${ord(r.was)} to ${ord(at)}` : at > r.was ? `Down from ${ord(r.was)} to ${ord(at)}` : `Still ${ord(at)}`)(E.position(S))} in the table.</p>${star}${kv(rows)}
+  if (S.cash < 0) news.push(`<b>The club is ${money(-S.cash)} overdrawn.</b> You can't build or sign anyone until that is paid off. A home match, the bar or your own money will do it.`);
+  sheet(`<h2>${{ W: 'Won', D: 'Drew', L: 'Lost' }[r.res]} ${r.gf}–${r.ga}${r.cup?.pens ? ` (${r.cup.pens.join('–')} on penalties)` : ''}</h2><p>${r.home ? 'Against' : 'Away at'} ${esc(r.opp)}. ${(at => at < r.was ? `Up from ${ord(r.was)} to ${ord(at)}` : at > r.was ? `Down from ${ord(r.was)} to ${ord(at)}` : `Still ${ord(at)}`)(E.position(S))} in the table. ${S.seasonEnd ? '' : zoneText(E.position(S))}</p>${scorers(r)}${star}${tip(r)}${kv(rows)}
     ${news.length ? `<div class="stack">${news.map(n => `<p class="note" style="color:var(--ink)">${n}</p>`).join('')}</div>` : ''}${S.seasonEnd ? '' : almost()}${r.around.length ? `<h3 class="mini-h">Around the league</h3>${kv(r.around.map(g => [`${esc(g.h)} v ${esc(g.a)}${g.rival ? ' <em class="tag">Rivals</em>' : ''}`, `${g.hg}–${g.ag}`]))}` : ''}<div class="stack stick"><button class="btn wide" data-act="${S.seasonEnd ? 'review' : S.desk ? 'desk' : 'close'}">${S.seasonEnd ? 'See how the season ended' : S.desk ? 'Something is on your desk' : 'Back to the ground'}</button></div>`);
+}
+/** Who scored and when, yours and theirs. */
+function scorers(r) {
+  const goals = r.events.filter(e => e.goal); if (!goals.length) return '';
+  const by = new Map(); goals.filter(e => !e.side).forEach(e => by.set(e.who, [...(by.get(e.who) || []), `${e.min}'`]));
+  const mine = [...by].map(([who, at]) => `<b>${esc(who || 'Own goal')}</b> ${at.join(', ')}`), theirs = goals.filter(e => e.side).map(e => `${e.min}'`);
+  return `<div class="goals ${r.res}">${mine.length ? `<div>${mine.map(t => `<span>${t}</span>`).join('')}</div>` : ''}${theirs.length ? `<div class="opp"><span>${esc(r.opp)} ${theirs.join(', ')}</span></div>` : ''}</div>`;
+}
+/** After a defeat, the one thing most likely to help. */
+function tip(r) {
+  if (r.res !== 'L') return '';
+  if (r.cup?.tier > S.tier) return `<p class="tip">They play in the ${D.TIERS[r.cup.tier].name}, so nobody expected a win. It still brought in ${money(r.cup.share)} you would not normally get.</p>`;
+  const w = E.weakLine(S), us = E.ratings(S).all, legs = E.teamFitness(S);
+  if (r.str - us < 1.5) return `<p class="tip">${legs < 55 ? 'The two sides were close, and tired legs did not help. A short rest would.' : 'There was little between the sides. Play that one again and you might win it.'}</p>`;
+  return `<div class="tip"><p>They were stronger, ${r.str.toFixed(0)} against your ${us.toFixed(0)}. Your weakest spot is ${{ GK: 'in goal', DEF: 'in defence', MID: 'in midfield', FWD: 'up front' }[w.pos]}, averaging ${w.avg.toFixed(0)}.</p><button class="btn small plain" data-act="totransfers">Find someone better</button></div>`;
 }
 /** What is nearly there, so there is always a reason to play one more. */
 function almost() {
@@ -479,6 +515,8 @@ const ACT = {
   ...stad,
   tab: v => { tab = v; render(); }, club: clubSheet, review, trophies: trophySheet, desk: deskSheet, living: livingSheet, extras: extrasSheet, invest: investSheet,
   close: () => { close(); if (S?.news && !S.live) newsSheet(); },
+  division: v => divisionSheet(+v),
+  totransfers: () => { close(); tab = 'transfers'; render(); $('main').scrollTop = 0; },
   prematch: () => S.dealDue ? dealSheet() : S.desk ? deskSheet() : prematch(),
   biz: v => bizSheet(v),
   growbiz: v => { if (E.growBiz(S, v)) { refresh(); bizSheet(v); play.build(); badges(); toast(S.biz[v] === 1 ? `The ${D.BUSINESSES[v].name} is yours` : `${D.BUSINESSES[v].name} is now level ${S.biz[v]}`); } },
@@ -516,7 +554,7 @@ const ACT = {
   rest: v => { const p = find(S.squad, v); p.rest = !p.rest; refresh(); close(); },
   promote: v => { const p = E.promoteYouth(S, +v); if (p) { refresh(); close(); toast(`${p.name} joins the squad`); } },
   release: v => { E.releaseYouth(S, +v); refresh(); close(); },
-  kickoff: () => { E.tick(S, Date.now()); if (E.kickOff(S)) { persist(); play.whistle(); showMatch(); } },
+  kickoff: () => { $('#toast').classList.remove('on'); E.tick(S, Date.now()); if (E.kickOff(S)) { persist(); play.whistle(); showMatch(); } },
   speed: (v, b) => { fast = !fast; b.textContent = fast ? 'Slower' : 'Faster'; },
   skip: () => { while (S.live && S.live.min < 90) { E.playMinute(S); if (S.live.moment) E.resolveMoment(S, null); } fullTime(); },
   newseason: () => { const gone = E.newSeason(S); refresh(); close(); if (gone?.length) toast(`Retired: ${gone.join(', ')}`); dealSheet(); },

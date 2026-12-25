@@ -164,3 +164,30 @@ test('moving keeps everything, makes room and keeps the price in step', () => {
   assert.ok(E.tick(s, D.SITES[1].time).includes('site'));
   assert.equal(s.ground, 'New Place'); assert.equal(s.parts.food, 2); assert.ok(E.capacity(s) > cap); assert.ok(Math.abs(E.priceRatio(s) - r) < 0.03);
 });
+test('a new club starts against beatable sides, and the league is still whole', () => {
+  for (let i = 0; i < 60; i++) {
+    const s = club(), rows = s.table.slice(1).map(t => t.str).sort((a, b) => a - b);
+    assert.equal(E.nextFixture(s).opp.str, rows[0]); assert.ok(E.outlook(s).now[0] > 0.35);
+    assert.ok(s.table[0].me); assert.equal(new Set(s.table.map(t => t.name)).size, 12);
+  }
+});
+const cupTie = (s, tier, home) => { s.round = D.CUP_AFTER[0]; const o = s.pools[tier].find(x => x.name !== s.name); s.cup = { round: 0, out: false, tie: { name: o.name, str: o.str, tier, home } }; };
+test('any club from any league can come out of the cup draw in every round', () => {
+  for (const r of [0, 1, 2, 3, 4]) {
+    const seen = new Set();
+    for (let i = 0; i < 300; i++) { const s = club(); s.round = D.CUP_AFTER[r]; s.cup = { round: r, out: false, tie: null }; const f = E.nextFixture(s); assert.ok(f.cup && f.opp.name !== s.name); seen.add(f.opp.tier); }
+    assert.equal(seen.size, D.TIERS.length);
+  }
+});
+test('a bigger cup opponent is worth more, at home and away', () => {
+  for (const home of [true, false]) {
+    const pay = D.TIERS.map((_, t) => { const s = club(); s.buildings.terrace = 6; cupTie(s, t, home); return E.purse(s); });
+    pay.slice(1).forEach((p, i) => assert.ok(p > pay[i], pay.join()));
+    const s = club(); cupTie(s, 4, home); const r = play(s); assert.equal(r.money.share, E.cupShare({ tier: 4, home }));
+  }
+});
+test('the money forecast is close to what a defeat pays', () => {
+  let gap = 0, n = 0; const s = club();
+  for (let i = 0; i < 22; i++) { s.squad.forEach(p => { p.fitness = 100; p.injured = 0; }); const said = E.purse(s), r = play(s); if (r.res === 'L') { gap += Math.abs(said - r.money.total); n++; } }
+  assert.ok(!n || gap / n < 45, `${gap / n}`);
+});

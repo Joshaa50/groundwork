@@ -151,6 +151,9 @@ export const TRIPS = {
   abroad: { name: 'Overseas', time: 12 * HOUR, cost: 2.4, gem: 0.24, miss: 0.05, text: 'Young talent, and the best chance of a gem.' },
 };
 export const CUP_AFTER = [2, 6, 10, 15, 20];   // league matches played before each cup round
+// The cup draw is open: any club from any league, in any round. The bigger the club, the more a tie is worth.
+export const CUP_VISITORS = [20, 150, 600, 1500, 2500];  // travelling fans a club from each league brings to your ground
+export const CUP_SHARE = { home: 0.4, away: 0.8 };       // television money at home, or your cut of their gate away, in units of their usual sponsor cheque
 export const CUP_ROUNDS = ['First round', 'Second round', 'Quarter-final', 'Semi-final', 'Final'];
 export const CUP_PRIZE = [0.12, 0.25, 0.5, 1, 2.5];  // share of the division's prize money
 
