@@ -360,4 +360,5 @@ main.ground .plan, main.town .plan { margin-bottom: 0; } main.ground .stadium, m
 .two2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin-top: 12px; }
 .mood { font-weight: 600; margin: 12px 0 0; text-align: center; } .pricebox .seg { margin-top: 6px; }
 .cardic { width: 13px; height: 18px; border-radius: 3px; background: #f2c21b; flex: none; margin: 2px 4px 0 5px; } .cardic.red { background: #d3291c; } .ev.sentoff { background: #f9deda; font-weight: 600; }
+.cupline.four { grid-template-columns: repeat(4, 1fr); margin-bottom: 12px; } .eugroup { margin-bottom: 10px; } .eugroup th:nth-child(3) { width: 34px; }
 tr.zone.po td { background: #cfe0f3; color: #1c3a5e; } tr.z-po:not(.me) td { background: #edf4fb; }

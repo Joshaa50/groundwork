@@ -204,7 +204,7 @@ export function otherPlayoffs(order) { const o = order.slice(2, 6); return o.som
 
 /** Bookings and sendings-off for one minute. A sent-off player leaves the pitch and the team is weaker for the rest of the match. */
 export function cards(s) {
-  const m = s.live, out = [], k = (m.derby || m.po ? 1.5 : 1) * (bossIs(s, 'strict') ? 0.55 : bossIs(s, 'fiery') ? 1.4 : 1), hit = v => E.between(0, 1) < v;
+  const m = s.live, out = [], k = (m.derby || m.po || m.eu?.stage ? 1.5 : 1) * (bossIs(s, 'strict') ? 0.55 : bossIs(s, 'fiery') ? 1.4 : 1), hit = v => E.between(0, 1) < v;
   m.booked ??= [];
   for (const x of [...m.xi]) {
     if (x.pos === 'GK') continue;
@@ -243,6 +243,6 @@ export function afterOffice(s, m, res) {
   }
   for (const p of s.squad) if (p.cold) p.cold--;
   if (++s.sinceJobs >= D.CANDIDATES_EVERY) freshJobs(s);
-  if (!m.cup && !m.po && s.round === 16) { const n = lastYear(s).length; if (n || b?.years === 1) say.push(`${[n ? `${n} ${n === 1 ? 'player has' : 'players have'}` : '', b?.years === 1 ? 'your manager has' : ''].filter(Boolean).join(' and ')} a contract that ends this season.`.replace(/^y/, 'Y')); }
+  if (!m.cup && !m.po && !m.eu && s.round === 16) { const n = lastYear(s).length; if (n || b?.years === 1) say.push(`${[n ? `${n} ${n === 1 ? 'player has' : 'players have'}` : '', b?.years === 1 ? 'your manager has' : ''].filter(Boolean).join(' and ')} a contract that ends this season.`.replace(/^y/, 'Y')); }
   return { say, bans: bans(s, m) };
 }

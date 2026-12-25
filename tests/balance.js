@@ -4,13 +4,13 @@ import * as D from '../docs/data.js';
 import { decide, MOMENTS, TALKS } from '../docs/events.js';
 
 /** `skill` is how often the bot reads a big moment right. `care` is whether it looks after the players between matches. */
-export function career({ seasons = 40, skill = 0.7, care = true, leave = true } = {}) {
+export function career({ seasons = 40, skill = 0.7, care = true, leave = true, on = false } = {}) {
   const s = E.newGame({ name: 'Bot', colour: 'red', ground: 'x' }), log = [], pay = [], fit = [];  s.leave = leave;
   while (log.length < seasons) {
     chores(s, care);
     if (s.seasonEnd) {
       log.push({ matches: s.stats.played, ...s.seasonEnd, cash: Math.round(s.cash), fans: s.fans, cap: E.capacity(s), team: +E.ratings(s).all.toFixed(1), b: Object.values(s.buildings).join('.'), biz: Object.values(s.biz).join('.'), site: `${s.site}/${Object.values(s.parts).join('.')} £${s.price}`, wallet: Math.round(s.wallet) });
-      if (s.stats.titles[4]) break;
+      if (s.stats.titles[4] && !on) break;
       E.renewAll(s); if (s.boss?.years === 1 && E.bossWorth(s) > -0.8) { const a = E.openTalks(s, s.boss); E.offerTerms(s, s.boss, a.wage, a.years); }
       E.newSeason(s); s.deal = 'steady'; E.sellPasses(s, 1); continue;
     }

@@ -192,6 +192,22 @@ export const CUP_SHARE = { home: 0.4, away: 0.8 };       // television money at 
 export const CUP_ROUNDS = ['First round', 'Second round', 'Quarter-final', 'Semi-final', 'Final'];
 export const CUP_PRIZE = [0.12, 0.25, 0.5, 1, 2.5];  // share of the division's prize money
 
+// The European Cup: win the cup or finish in the top four of the top league to play in it next season.
+export const EURO_PLACES = 4;
+export const EURO_AFTER = [4, 8, 12, 16, 18, 21];         // league matches played before each match: three in the group, then the knockout rounds
+export const EURO_STAGES = ['Group', 'Quarter-final', 'Semi-final', 'Final'];
+export const EURO_POTS = [[98, 105], [92, 98], [81, 90]]; // how strong the clubs in each pot are
+export const EURO_SHARE = { home: 0.7, away: 1.2 };       // television money, in units of a top league sponsor cheque
+export const EURO_PRIZE = [0.12, 0.4, 0.8, 3];            // for a win at each stage, as a share of the division's prize money
+export const EURO_VISITORS = 2500;                        // travelling fans at a home match
+// All made up. `pot` 0 holds the giants.
+export const EURO_CLUBS = [
+  ['Real Almenada', 'Spain', 0], ['Sporting Valdoro', 'Italy', 0], ['Bergstadt 09', 'Germany', 0], ['Olympique Rivemont', 'France', 0], ['Porto Clarim', 'Portugal', 0], ['Atletico Monterrubia', 'Spain', 0],
+  ['Royal Vandermeer', 'Belgium', 1], ['Oosterhaven', 'Netherlands', 1], ['Sankt Albrecht', 'Austria', 1], ['Glen Morrach', 'Scotland', 1], ['Altinkale', 'Turkey', 1], ['Kastellara', 'Greece', 1],
+  ['Nordfjellet', 'Norway', 2], ['Skagholm', 'Denmark', 2], ['Zelenhrad', 'Czech Republic', 2], ['Rothenbach', 'Switzerland', 2], ['Wislanova', 'Poland', 2], ['Koivuranta', 'Finland', 2],
+].map(([name, country, pot]) => ({ name, country, pot }));
+export const EURO_NAMES = ['Marquez', 'Lindqvist', 'Moretti', 'Bauer', 'Dubois', 'Carvalho', 'Janssens', 'Novak', 'Papadakis', 'Yildiz', 'Eriksen', 'Kowalczyk', 'Virtanen', 'Keller', 'Santoro', 'de Wit'];
+
 // Shown one at a time as the chairman's next target. `id` is saved, so never change one.
 export const GOALS = [
   { id: 'play', text: 'Play your first match', reward: 200, done: s => s.stats.played >= 1 },
@@ -228,6 +244,8 @@ export const GOALS = [
   { id: 'site3', text: 'Move to a grand arena', reward: 400000, done: s => s.site >= 3 },
   { id: 'cupwin', text: 'Win the cup', reward: 500000, done: s => s.stats.cups >= 1 },
   { id: 'elite', text: 'Be champions of the Elite League', reward: 2000000, done: s => s.stats.titles[4] >= 1 },
+  { id: 'euro', text: 'Play in the European Cup', reward: 500000, done: s => s.stats.europe >= 1 },
+  { id: 'eurowin', text: 'Win the European Cup', reward: 5000000, done: s => s.stats.euros >= 1 },
 ];
 export const LEGEND_GAMES = 60;       // matches for the club that earn a place on the wall
 // Three at a time. `count` only ever goes up, so progress is the change since they were set. `can` says whether it is still possible.
@@ -259,6 +277,7 @@ export const BADGES = [
   { id: 'car', name: 'Midlife crisis', text: 'Buy the classic convertible', pay: 10000, done: s => s.car >= 3 },
   { id: 'ten', near: s => s.records.crowd / 10000, name: 'Ten thousand strong', text: 'Draw a crowd of 10,000', pay: 100000, done: s => s.records.crowd >= 10000 },
   { id: 'cupb', name: 'Silverware', text: 'Win the cup', pay: 200000, done: s => s.stats.cups >= 1 },
+  { id: 'eurob', name: 'Champions of Europe', text: 'Win the European Cup', pay: 1000000, done: s => s.stats.euros >= 1 },
   { id: 'legend', near: s => Math.max(...s.squad.map(p => p.total || 0)) / 60, name: 'On the wall', text: 'See a player off after 60 matches', pay: 5000, done: s => s.legends.length >= 1 },
   { id: 'week', near: s => s.stats.days / 7, name: 'Good habits', text: 'Finish seven sets of jobs', pay: 2000, done: s => s.stats.days >= 7 },
   { id: 'aims', near: s => (s.stats.perfect || 0), name: 'Teacher\'s pet', text: 'Meet all three of the board\'s aims in a season', pay: 4000, done: s => s.stats.perfect >= 1 },
