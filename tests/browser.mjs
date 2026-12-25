@@ -22,7 +22,9 @@ ok(await p.locator('.top h1').innerText() === 'Josh & <b>Sons</b>', 'club name i
 await act('building', 'terrace'); await p.waitForTimeout(300); await shot('3-building'); await act('upgrade', 'terrace'); await p.waitForTimeout(400);
 await act('prematch'); await p.waitForTimeout(300); await shot('4-prematch'); await act('kickoff'); await act('speed'); await p.waitForTimeout(2600); await shot('5-match');
 const mid = await p.locator('#mn').innerText(); await p.reload(); await p.waitForTimeout(200); ok(await p.locator('.match').count(), `match resumes after a reload (was ${mid}, now ${await p.locator('#mn').innerText()})`);
-await skip(); await p.waitForTimeout(300); await shot('6-result'); await clear();
+await act('livepart', 'stats'); ok(/Possession/.test(await p.locator('#livestats').innerText()) && !await p.locator('#feed').isVisible(), 'stats can be read during a match'); await act('livepart', 'marks'); ok(await p.locator('#livestats .mk').count() >= 9, 'and so can the ratings'); await act('livepart', 'talk');
+await skip(); await p.waitForTimeout(300); await shot('6-result'); await act('ftpart', 'stats'); ok(/Expected goals/.test(await p.locator('.ftparts').innerText()), 'the result has match stats'); await act('ftpart', 'marks'); ok(await p.locator('[data-part=marks] .mk').count() >= 9, 'and a rating for everyone who played'); await clear();
+await act('tab', 'squad'); await act('seasonstats'); await p.waitForTimeout(200); await act('matchreport', '0'); ok(/Ratings/.test(await p.locator('.sheet').innerText()), 'an old match can be looked back on'); await act('seasonstats'); await act('close'); await act('tab', 'ground');
 await act('goal'); await p.waitForTimeout(200); for (const t of ['squad', 'league', 'transfers']) { await act('tab', t); await p.waitForTimeout(200); await shot('7-' + t); }
 await act('target'); await p.waitForTimeout(300); await shot('8-target'); await act('close'); await act('club'); await p.waitForTimeout(300); await shot('9-club');
 ok((await p.locator('.sheet').innerText()).match(/no signal\s+Yes/), 'app reports it is saved for offline'); await act('close');

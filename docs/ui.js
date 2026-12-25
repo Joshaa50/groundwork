@@ -12,6 +12,7 @@ import { marketUI } from './marketui.js';
 import { worldUI } from './worldui.js';
 import { officeUI } from './officeui.js';
 import { staffUI } from './staffui.js';
+import { statsUI, markChip } from './statsui.js';
 import { peopleUI } from './peopleui.js';
 import { icon, badge, ring, dots } from './look.js';
 import { eventOf, optionBlock, decide } from './events.js';
@@ -233,7 +234,7 @@ function teamPart() {
   return `<div class="facts"><div>Strength<b>${r.all.toFixed(0)}</b><small class="${d > 0.5 ? 'good' : d < -0.5 ? 'bad' : ''}">League ${avg.toFixed(0)}</small></div><div>Fitness<b style="color:${fitInk(fit)}">${Math.round(fit)}%</b>${gauge(fit, fitCol(fit))}</div><div>Morale<b>${spiritWord()}</b>${gauge(E.spirit(S), fitCol(E.spirit(S) + 15))}</div></div>
     <div class="bar2"><div class="seg" role="group" aria-label="Formation">${Object.keys(D.FORMATIONS).map(f => `<button data-act="formation" data-v="${f}" aria-pressed="${S.formation === f}">${f}</button>`).join('')}</div><button class="btn small plain" data-act="squadview">${squadView === 'pitch' ? 'List' : 'Pitch'}</button></div>
     ${squadView === 'pitch' ? pitchView(team) : `<h2 class="sec">Starting eleven</h2><div class="rows">${sorted.filter(p => xi.has(p.id)).map(row).join('')}</div>`}
-    ${squadLegs()}<div class="two2 even">${E.outlook(S) ? '<button class="btn plain" data-act="care">Recovery</button>' : ''}${folk.button()}</div><h2 class="sec">On the bench <small>${S.squad.length} of ${D.SQUAD_MAX} in the squad</small></h2><div class="rows">${spare.map(row).join('') || '<div class="row note">Nobody spare. One injury and you are short.</div>'}</div>
+    ${squadLegs()}<div class="two2 even">${E.outlook(S) ? '<button class="btn plain" data-act="care">Recovery</button>' : ''}${folk.button()}</div>${S.matchLog.length ? '<button class="btn wide plain" data-act="seasonstats" style="margin-top:10px">Season stats and ratings</button>' : ''}<h2 class="sec">On the bench <small>${S.squad.length} of ${D.SQUAD_MAX} in the squad</small></h2><div class="rows">${spare.map(row).join('') || '<div class="row note">Nobody spare. One injury and you are short.</div>'}</div>
     <p class="note" style="margin-top:10px">The manager picks the best eleven and makes the changes during a match. The big number is a player's rating today: their ability, plus or minus up to 3 each for form, morale and fitness. Tap a player to rest, treat, train or sell them. Wages are ${money(E.wageBill(S))} a match.</p>`;
 }
 function squadLegs() {
@@ -307,8 +308,8 @@ const idCard = (p, text) => `<div class="card">${face(p, kit())}<div><h2>${esc(p
 function playerSheet(p) {
   const pot = E.judge(S, p), also = back.altText(p), away = p.away;
   sheet(`${idCard(p, `${POSN[p.pos]}, age ${p.age}${p.nick ? `. Known as “${esc(p.nick)}”` : ''}`)}
-    ${away ? folk.loanCard(p) : ratingSum(p) + folk.promiseCard(p)}
-    ${kv([['Could reach', pot ? `${pot[0]}–${pot[1]}` : 'At their peak'], ...(also ? [['Can also play', `In ${also}`.replace('In up', 'Up'), 'good']] : []), ...(p.mark ? [['Last match', `${p.mark.toFixed(1)} out of 10, ${p.mins} min`]] : p.mins === 0 && S.stats.played ? [['Last match', 'Did not play']] : []), ...traitRow(p), ...folk.rows(p), ['Contract', p.borrowed || p.years === undefined ? 'On loan' : p.years <= 1 ? 'Ends this season' : `${p.years} seasons left`, p.years <= 1 ? 'bad' : ''], ['Wage', money(E.wage(p)) + ' a match'], ...(p.banned ? [['Banned', games(p.banned), 'bad']] : []), ...(p.cards ? [['Yellow cards', `${p.cards}, banned at ${(Math.floor(p.cards / D.BOOKED_BAN) + 1) * D.BOOKED_BAN}`]] : []), ['This season', `${plural(p.goals, 'goal')} in ${plural(p.apps, 'game')}`], ['For the club', `${plural(p.scored ?? p.goals, 'goal')} in ${plural(p.total || 0, 'game')}`], ...(p.stars ? [['Player of the match', p.stars === 1 ? 'Once' : `${p.stars} times`]] : [])])}
+    ${away ? folk.loanCard(p) : ratingSum(p) + stats.playerMarks(p) + folk.promiseCard(p)}
+    ${kv([['Could reach', pot ? `${pot[0]}–${pot[1]}` : 'At their peak'], ...(also ? [['Can also play', `In ${also}`.replace('In up', 'Up'), 'good']] : []), ...(p.mark ? [['Last match', `${p.mins} minutes`]] : p.mins === 0 && S.stats.played ? [['Last match', 'Did not play']] : []), ...traitRow(p), ...folk.rows(p), ['Contract', p.borrowed || p.years === undefined ? 'On loan' : p.years <= 1 ? 'Ends this season' : `${p.years} seasons left`, p.years <= 1 ? 'bad' : ''], ['Wage', money(E.wage(p)) + ' a match'], ...(p.banned ? [['Banned', games(p.banned), 'bad']] : []), ...(p.cards ? [['Yellow cards', `${p.cards}, banned at ${(Math.floor(p.cards / D.BOOKED_BAN) + 1) * D.BOOKED_BAN}`]] : []), ['This season', stats.seasonLine(p)], ['For the club', `${plural(p.scored ?? p.goals, 'goal')} in ${plural(p.total || 0, 'game')}`], ...(p.stars ? [['Player of the match', p.stars === 1 ? 'Once' : `${p.stars} times`]] : [])])}
     <h3 class="mini-h">Skills</h3>${back.skillBars(p)}
     <button class="btn wide plain" data-act="drill" data-v="${p.id}" ${away ? 'disabled' : ''}>${icon('up')}Training: ${back.drillName(p.drill).toLowerCase()}</button>
     ${folk.loanHistory(p)}
@@ -373,12 +374,20 @@ const SAY = {
   nothing: ['It comes to nothing.', 'Plenty of noise, no goal.', 'It fizzles out.'], paid: ['It works! {p} finishes it off.', 'The gamble pays off, and {p} is buried under team-mates.'], caught: ['It backfires. {o} go down the other end and score.', '{o} punish you for it.'],
   goalUs: ['GOAL! {p} buries it.', 'GOAL! {p} bundles it over the line.', 'GOAL! {p} rises highest and heads it in.', 'GOAL! {p} hits it from distance and it flies in.', 'GOAL! Scramble in the box and {p} pokes it home.', 'GOAL! {p} goes round the keeper and rolls it in.', 'GOAL! {p} lets it bounce once and volleys it.', 'GOAL! The free kick comes in and {p} gets there first.', 'GOAL! {p} picks his spot, bottom corner.'],
   goalThem: ['{o} score. Nobody picked up the runner.', '{o} score with a tap-in at the back post.', '{o} score. The keeper got a hand to it.', '{o} score from a corner.', '{o} score. It takes a horrible deflection.', '{o} score on the break. You had too many men forward.', '{o} score from the edge of the box.'],
-  us: ['{p} drags one wide.', '{p} forces a good save.', '{p} hits the post!', '{p} skies it into the car park.', '{p} is denied by a last-ditch block.', '{p} heads straight at the keeper.', '{p} takes one touch too many.', '{p} cuts inside and curls it just past the post.', '{p} tries it from the halfway line. Ambitious.', '{p} gets in behind, but the keeper is out quickly.', '{p} shoots through a crowd of legs. Cleared.', '{p} swings and misses completely.'],
-  bigUs: ['What a finish! {p} makes it look easy.', '{p} does it! The bench is on the pitch.', 'Perfect. {p} was never missing that.'], bigUsNo: ['The keeper reads it. So close.', '{p} puts it wide. Heads in hands.', 'Blocked. That was the chance.'],
-  bigThem: ['{o} score. You were caught out.', '{o} score. Nothing the keeper could do.'], bigThemNo: ['Danger over. Good call.', 'Your keeper smothers it. The fans sing their name.', 'Cleared off the line!'],
-  them: ['{o} shoot over the bar.', 'Good stop from your keeper.', '{o} rattle the crossbar.', 'Your defence hacks it off the line.', '{o} break, but the shot is tame.', '{o} have a header cleared by your centre half.', 'Your keeper tips one round the post.', '{o} waste a free kick.', '{o} are through, but the flag is up.', '{o} hit the side netting. Half the ground thought it was in.', 'A big block at the near post keeps {o} out.', '{o} try their luck from a long way out.'],
+  usWide: ['{p} drags one wide.', '{p} hits the post!', '{p} skies it into the car park.', '{p} cuts inside and curls it just past the post.', '{p} tries it from the halfway line. Ambitious.', '{p} heads it over from six yards.', '{p} hits it first time and it flies wide.'],
+  usSave: ['{p} forces a good save.', '{p} heads straight at the keeper.', '{p} gets in behind, but the keeper is out quickly.', '{p} hits it well and the keeper tips it over.', '{p} shoots low and the keeper gets down to it.'],
+  usBlock: ['{p} is denied by a last-ditch block.', '{p} shoots through a crowd of legs. Cleared.', '{p} shoots, and a defender gets a boot to it.'],
+  bigUs: ['What a finish! {p} makes it look easy.', '{p} does it! The bench is on the pitch.', 'Perfect. {p} was never missing that.'], bigUsSave: ['The keeper reads it. So close.', 'Saved! {p} cannot believe it.'], bigUsWide: ['{p} puts it wide. Heads in hands.', '{p} misses the target. That was the chance.'], bigUsBlock: ['Blocked. That was the chance.'],
+  bigThem: ['{o} score. You were caught out.', '{o} score. Nothing the keeper could do.'], bigThemWide: ['Danger over. They put it wide.', 'They miss the target. You can breathe again.'], bigThemSave: ['Your keeper smothers it. The fans sing their name.', 'Saved! Your keeper was equal to it.'], bigThemBlock: ['Cleared off the line by {b}!', '{b} gets in the way. Danger over.'],
+  themWide: ['{o} shoot over the bar.', '{o} rattle the crossbar.', '{o} waste a free kick.', '{o} hit the side netting. Half the ground thought it was in.', '{o} try their luck from a long way out.'],
+  themSave: ['Good stop from your keeper.', '{o} break, but the shot is tame.', 'Your keeper tips one round the post.', 'Your keeper holds on to a low one.'],
+  themBlock: ['{b} hacks it off the line.', '{o} have a header cleared by {b}.', 'A big block from {b} keeps {o} out.'],
 };
-const line = (e, m) => { const set = SAY[e.gamble && !e.goal ? 'nothing' : e.gamble ? (e.side ? 'caught' : 'paid') : e.big ? (e.side ? 'bigThem' : 'bigUs') + (e.goal ? '' : 'No') : e.goal ? (e.side ? 'goalThem' : 'goalUs') : (e.side ? 'them' : 'us')]; return set[(e.v + e.min) % set.length].replace('{p}', esc(e.who || 'Your man')).replace('{o}', esc(m.opp)); };
+const HOW = { save: 'Save', block: 'Block' };
+const line = (e, m) => {
+  const end = HOW[e.how] || 'Wide', set = SAY[e.gamble && !e.goal ? 'nothing' : e.gamble ? (e.side ? 'caught' : 'paid') : e.big ? (e.side ? 'bigThem' : 'bigUs') + (e.goal ? '' : end) : e.goal ? (e.side ? 'goalThem' : 'goalUs') : (e.side ? 'them' : 'us') + end];
+  return set[(e.v + e.min) % set.length].replace('{p}', esc(e.who || 'Your man')).replace('{o}', esc(m.opp)).replace('{b}', esc(e.by || 'Your defence')) + (e.goal && !e.side && e.by ? ` ${esc(e.by)} set it up.` : '');
+};
 const WHY = { hurt: e => `${e.off} is hurt and can't go on. ${e.on} replaces them.`, tired: e => `The manager takes off a tired ${e.off} and sends on ${e.on}.`, hold: e => `The manager shores things up: ${e.on} on for ${e.off}.`, chase: e => `The manager goes for a goal: ${e.on} on for ${e.off}.`, fresh: e => `${e.on} comes on for ${e.off}.` };
 const evRow = (e, m) => e.card ? `<div class="ev ${e.card === 'red' ? 'sentoff' : 'sub'}"><i class="cardic ${e.card}"></i><b>${e.min}'</b><span>${e.side ? `${esc(m.opp)} are down to ten players.` : e.card === 'red' ? `${esc(e.who)} is sent off${e.second ? ' for a second yellow' : ''}. You are down to ${11 - (m.reds?.length || 1)} players.` : `${esc(e.who)} is booked.`}</span></div>` : e.sub ? `<div class="ev sub">${icon(e.why === 'hurt' ? 'cross' : 'swap')}<b>${e.min}'</b><span>${esc((WHY[e.why] || WHY.fresh)(e))}</span></div>` : e.knock ? `<div class="ev sub">${icon('cross')}<b>${e.min}'</b><span>${esc(e.who)} is limping, but there is nobody left to bring on.</span></div>` : `<div class="ev ${e.goal ? (e.side ? 'c' : 'g') : ''}"><b>${e.min}'</b><span>${line(e, m)}${e.star && e.goal ? ` ${esc(E.strikerOf(m.opp, S.season))} again.` : ''}</span></div>`;
 
@@ -387,7 +396,7 @@ function showMatch() {
   app.classList.add('hid'); layer.innerHTML = `<div class="match"><div class="board"><div class="comp">${m.eu ? `European Cup ${m.eu.round}` : m.cup ? `Cup ${D.CUP_ROUNDS[S.cup.round].toLowerCase()}` : m.po ? `Play-off ${m.po.final ? 'final' : 'semi-final'}` : m.derby ? 'Derby day' : D.TIERS[S.tier].name}${m.gate ? `, crowd ${m.gate.crowd.toLocaleString('en-GB')}` : m.po?.final || m.eu?.neutral ? ', neutral ground' : ', away'}</div>
     <div class="score">${m.home ? me : op}<div class="n" id="sc" aria-live="polite"></div>${m.home ? op : me}</div><div class="clock"><i id="ck"></i></div><div class="mini"><span id="mn"></span><span id="sh"></span></div></div>
     <canvas class="play" id="play" aria-hidden="true"></canvas>
-    <div class="feed" id="feed">${[...m.events].reverse().map(e => evRow(e, m)).join('')}</div>
+    ${stats.liveTabs()}<div class="feed" id="feed">${[...m.events].reverse().map(e => evRow(e, m)).join('')}</div><div class="feed statfeed" id="livestats" hidden></div>
     <div class="ctl" id="ctl">${ctl()}</div></div>`;
   view = new MatchView($('#play'), { mine: kit(), theirs: awayKit(m.opp, kit()), home: m.home, formation: S.formation, live: m, sky: m.sky || 'clear', night: isNight(), crowd: m.gate?.crowd ?? AWAY_CROWD[m.eu ? 4 : m.cup ? S.cup.tie.tier : S.tier] });
   hush?.(); hush = ambience(m.gate ? Math.min(1, .25 + m.gate.crowd / 6000) : .35); lastLine = m.min;
@@ -397,7 +406,7 @@ function board() {
   const m = S.live; if (!m || !$('#sc')) return;
   $('#sc').textContent = m.home ? `${m.gf}–${m.ga}` : `${m.ga}–${m.gf}`;
   $('#ck').style.width = m.min / 90 * 100 + '%'; $('#mn').textContent = m.min >= 90 ? 'Full time' : `${m.min} min`;
-  $('#sh').textContent = `Shots ${m.home ? m.shots.join('–') : [...m.shots].reverse().join('–')}`;
+  $('#sh').textContent = `Shots ${m.home ? m.shots.join('–') : [...m.shots].reverse().join('–')}`; stats.paintLive();
 }
 // Something to read when nothing much is happening. Only on screen: it is never saved.
 const COLOUR = {
@@ -477,14 +486,15 @@ function fullTime() {
   r.moves.forEach(x => say('swap', esc(x)));
   { const o = E.outlook(S); if (o) say('heart', `Team fitness is ${Math.round(o.fit)}% for the next match.${o.fit < 75 ? ' A session or a few changes would help.' : ''}`); }
   const made = r.made.club + r.made.own; if (made >= 1) say('coin', `The bar, shop and town brought in ${money(made)}.`);
-  const ace = r.best && find(S.squad, r.best.id), star = ace ? `<div class="ace">${face(ace, kit())}<div><small>Player of the match</small><b>${esc(ace.name)}</b><span>${r.best.goals ? plural(r.best.goals, 'goal') : r.best.clean && ['GK', 'DEF'].includes(ace.pos) ? 'Nothing got past' : r.res === 'L' ? 'Deserved better' : { GK: 'Safe hands', DEF: 'A rock all day', MID: 'Ran the game', FWD: 'Never stopped' }[ace.pos]}</span></div></div>` : '';
+  const ace = r.best && find(S.squad, r.best.id), star = ace ? `<div class="ace">${face(ace, kit())}<div><small>Player of the match</small><b>${esc(ace.name)}</b><span>${r.best.goals ? plural(r.best.goals, 'goal') : r.best.assists ? plural(r.best.assists, 'assist') : r.best.saves > 2 ? plural(r.best.saves, 'save') : r.best.clean && ['GK', 'DEF'].includes(ace.pos) ? 'Nothing got past' : r.res === 'L' ? 'Deserved better' : { GK: 'Safe hands', DEF: 'A rock all day', MID: 'Ran the game', FWD: 'Never stopped' }[ace.pos]}</span></div>${markChip(r.best.mark, 'xl')}</div>` : '';
+  const about = r.report, beaten = tip(r), skip = beaten ? ['weaker'] : [];
   const at = E.position(S), k = S.seasonEnd ? null : E.stakes(S), total = rows.pop();
   const score = `<b class="final ${r.res}">${r.home ? `${r.gf}–${r.ga}` : `${r.ga}–${r.gf}`}</b>`, word = `${{ W: 'You won', D: 'A draw', L: 'You lost' }[r.res]}${r.cup?.pens || r.po?.pens || r.eu?.pens ? `, ${(r.cup?.pens || r.po?.pens || r.eu.pens).join('–')} on penalties` : ''}`;
-  sheet(`${r.eu?.won ? world.stage('Champions of Europe!', `You beat ${esc(r.opp)} in the final.`, '#f0bd3a') : r.cup?.won ? world.stage('You have won the cup!', `${r.gf}–${r.ga} against ${esc(r.opp)} in the final.`, '#c3ced6') : ''}${vs({ home: r.home, opp: { name: r.opp } }, score, word, `${{ W: 'Won', D: 'Drew', L: 'Lost' }[r.res]} ${r.gf}–${r.ga}`)}${scorers(r)}${world.paper(r.press)}${star}
+  sheet(`${r.eu?.won ? world.stage('Champions of Europe!', `You beat ${esc(r.opp)} in the final.`, '#f0bd3a') : r.cup?.won ? world.stage('You have won the cup!', `${r.gf}–${r.ga} against ${esc(r.opp)} in the final.`, '#c3ced6') : ''}${vs({ home: r.home, opp: { name: r.opp } }, score, word, `${{ W: 'Won', D: 'Drew', L: 'Lost' }[r.res]} ${r.gf}–${r.ga}`)}${scorers(r)}${stats.parts(about, `${world.paper(r.press)}${star}${stats.why(about, skip)}${beaten}
     <div class="tiles"><div><small>Money</small><b class="${total[2]}">${total[1]}</b></div><div><small>League</small><b>${ord(at)}</b><span class="${at < r.was ? 'good' : at > r.was ? 'bad' : ''}">${at < r.was ? `Up from ${ord(r.was)}` : at > r.was ? `Down from ${ord(r.was)}` : 'No change'}</span></div><div><small>Form</small>${dots(S.form)}</div></div>
-    ${k ? world.stakesLine() : S.seasonEnd || !zoneText(at) ? '' : `<p class="stakes ${zoneOf(S.tier, at) === 'down' ? 'bad' : 'good'}">${icon('target')}<span>${zoneText(at)}</span></p>`}${tip(r)}
+    ${k ? world.stakesLine() : S.seasonEnd || !zoneText(at) ? '' : `<p class="stakes ${zoneOf(S.tier, at) === 'down' ? 'bad' : 'good'}">${icon('target')}<span>${zoneText(at)}</span></p>`}
     ${news.length ? `<ul class="news">${news.join('')}</ul>` : ''}<details class="more"><summary>Where the money went</summary>${kv(rows)}</details>
-    ${r.around.length ? `<details class="more"><summary>Around the league</summary><div class="rows">${S.lastRound.filter(g => !g.me).map(world.result).join('')}</div></details>` : ''}${S.seasonEnd ? '' : almost()}
+    ${r.around.length ? `<details class="more"><summary>Around the league</summary><div class="rows">${S.lastRound.filter(g => !g.me).map(world.result).join('')}</div></details>` : ''}${S.seasonEnd ? '' : almost()}`)}
     <div class="stack stick ${S.seasonEnd || S.desk ? '' : 'pair'}">${S.seasonEnd ? '<button class="btn wide" data-act="review">See how the season ended</button>' : S.desk ? '<button class="btn wide" data-act="desk">Something is on your desk</button>' : '<button class="btn plain" data-act="close">Back to the ground</button><button class="btn" data-act="prematch">Next match</button>'}</div>`);
 }
 /** Who scored and when, yours and theirs. */
@@ -500,7 +510,7 @@ function tip(r) {
   if (r.res !== 'L') return '';
   if (r.cup?.tier > S.tier) return `<p class="tip">They play in the ${D.TIERS[r.cup.tier].name}, so nobody expected a win. It still brought in ${money(r.cup.share)} you would not normally get.</p>`;
   const w = E.weakLine(S), us = E.ratings(S).all, legs = E.teamFitness(S);
-  if (r.str - us < 1.5) return `<p class="tip">${legs < 70 ? 'The two sides were close, and tired legs did not help. A session with the physio would.' : 'There was little between the sides. Play that one again and you might win it.'}</p>`;
+  if (r.str - us < 1.5) return `<p class="tip">${legs < 70 ? 'The two sides were close, and tired legs did not help. A session with the physio would.' : 'There was little between the two teams on paper.'}</p>`;
   return `<div class="tip"><p>They were stronger, ${r.str.toFixed(0)} against your ${us.toFixed(0)}. Your weakest spot is ${{ GK: 'in goal', DEF: 'in defence', MID: 'in midfield', FWD: 'up front' }[w.pos]}, averaging ${w.avg.toFixed(0)}.</p><button class="btn small plain" data-act="totransfers">Find someone better</button></div>`;
 }
 /** What is nearly there, so there is always a reason to play one more. */
@@ -554,6 +564,8 @@ const office = officeUI({ get S() { return S; }, kit, esc, money, short, plural,
 const back = staffUI({ get S() { return S; }, kit, esc, money, plural, games, sheet, kv, toast, badges, refresh: () => refresh(), sheetTop: () => $('.sheet').scrollTop, hold: y => { $('.veil').classList.add('still'); $('.sheet').scrollTop = y; } });
 const folk = peopleUI({ get S() { return S; }, kit, bdg, esc, money, plural, games, sheet, close, kv, toast, badges, fitCol, spiritWord, playerSheet, refresh: () => refresh(), sheetTop: () => $('.sheet').scrollTop, hold: y => { $('.veil').classList.add('still'); $('.sheet').scrollTop = y; } });
 
+const stats = statsUI({ get S() { return S; }, kit, esc, plural, ord, sheet, kv, bdg, crest, oddsBar, sheetTop: () => $('.sheet').scrollTop, hold: y => { $('.veil').classList.add('still'); $('.sheet').scrollTop = y; } });
+
 /* ---------- actions ---------- */
 
 const stad = stadiumScreens({ club: () => S, sheet, kv, money, short, games, esc, pounds: v => '£' + (v).toFixed(2), num: v => Math.round(v).toLocaleString('en-GB'), done: () => refresh(), start: t => { refresh(); play.build(); toast(t); } });
@@ -565,6 +577,7 @@ const ACT = {
   ...stad,
   ...office.act,
   ...back.act,
+  ...stats.act,
   ...folk.act,
   tosquad: v => { tab = 'squad'; squadPart = v; render(); $('main').scrollTop = 0; },
   spart: v => { squadPart = v; render(); $('main').scrollTop = 0; },
@@ -676,7 +689,7 @@ try { if (broken) throw broken; start(); } catch (e) { rescue(e); }
 // The offline copy is only announced once every file is really in the cache.
 if (!tryout && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(async () => {
-    const need = ['index.html', 'style.css', 'ui.js', 'engine.js', 'data.js', 'scene.js', 'land.js', 'face.js', 'save.js', 'town.js', 'events.js', 'matchview.js', 'sound.js', 'market.js', 'marketui.js', 'stadium.js', 'stadiumui.js', 'world.js', 'worldui.js', 'look.js', 'condition.js', 'office.js', 'officeui.js', 'europe.js', 'staff.js', 'training.js', 'staffui.js', 'people.js', 'loans.js', 'peopleui.js'];
+    const need = ['index.html', 'style.css', 'ui.js', 'engine.js', 'data.js', 'scene.js', 'land.js', 'face.js', 'save.js', 'town.js', 'events.js', 'matchview.js', 'sound.js', 'market.js', 'marketui.js', 'stadium.js', 'stadiumui.js', 'world.js', 'worldui.js', 'look.js', 'condition.js', 'office.js', 'officeui.js', 'europe.js', 'staff.js', 'training.js', 'staffui.js', 'people.js', 'loans.js', 'peopleui.js', 'stats.js', 'statsui.js'];
     offlineReady = (await Promise.all(need.map(f => caches.match('./' + f)))).every(Boolean);
     let told = true; try { told = localStorage.getItem('groundwork.told'); if (offlineReady && (installed || !isPhone)) localStorage.setItem('groundwork.told', '1'); } catch {}
     if (offlineReady && !told && (installed || !isPhone)) toast('Saved to this phone. It now works with no signal.');
