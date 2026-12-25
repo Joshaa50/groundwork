@@ -6,6 +6,7 @@ const u = (s, n) => Math.round(UNIT[s.tier] * n / 10) * 10;
 const gbp = n => '£' + n.toLocaleString('en-GB');
 const mood = (s, n) => { s.morale = Math.max(0, Math.min(100, s.morale + n)); };
 const crowd = (s, pct) => { s.fans = Math.max(80, Math.round(s.fans * (1 + (pct > 0 ? pct * Math.max(0, 1 - s.fans / D.TIERS[s.tier].fanCap) : pct) / 100))); };
+/** Freshens the squad up. Only minutes on the pitch ever take fitness away. */
 const rest = (s, n) => s.squad.forEach(p => { p.fitness = Math.max(5, Math.min(100, p.fitness + n)); });
 const star = s => [...s.squad].sort((a, b) => b.ability - a.ability)[0];
 const kid = s => [...s.squad].filter(p => p.age <= 22).sort((a, b) => b.potential - a.potential)[0];
@@ -29,7 +30,7 @@ export const EVENTS = [
     { label: s => `Pay for it, ${gbp(u(s, 1.2))}`, cost: s => u(s, 1.2), go: (s, p) => { if (p) { p.ability = Math.min(95, p.ability + 1.5); p.potential = Math.max(p.potential, p.ability + 1); } return `${p?.name || 'The kid'} is already sharper.`; } },
     { label: () => 'They can wait their turn', go: s => { mood(s, -3); return 'The keenness wears off a little.'; } }] },
   { id: 'veteran', when: s => !!old(s), ask: s => `${old(s).name} offers to run Friday sessions for the younger ones.`, who: s => old(s).id, opts: [
-    { label: () => 'Great idea', go: (s, p) => { s.squad.filter(q => q.age <= 22).forEach(q => { q.ability = Math.min(q.potential, q.ability + 0.5); }); if (p) p.fitness = Math.max(5, p.fitness - 15); return 'The kids learn plenty. The old legs are a bit stiff.'; } },
+    { label: () => 'Great idea', go: s => { s.squad.filter(q => q.age <= 22).forEach(q => { q.ability = Math.min(q.potential, q.ability + 0.5); }); mood(s, -2); return 'The kids learn plenty. The older ones grumble about the hours.'; } },
     { label: () => 'Save your legs', go: () => 'Fair enough. They go home and put their feet up.' }] },
   { id: 'sponsor', ask: () => 'A dodgy double-glazing firm offers cash to put its name on the terrace.', opts: [
     { label: s => `Take the ${gbp(u(s, 4))}`, go: s => { s.cash += u(s, 4); crowd(s, -3); return 'The money clears. The banner is horrible and the fans say so.'; } },
@@ -39,12 +40,12 @@ export const EVENTS = [
     { label: () => 'They can drive', go: s => { crowd(s, -1); return 'Some do. Some stop coming.'; } }] },
   { id: 'night', ask: () => 'Half the team were seen in a nightclub two nights before a match.', opts: [
     { label: () => 'Fine them', go: s => { s.cash += u(s, 0.8); mood(s, -7); return 'The money goes in the kitty. Nobody is talking to you.'; } },
-    { label: () => 'Join them next time', go: s => { mood(s, 6); s.squad.slice(0, 6).forEach(p => { p.fitness = Math.max(5, p.fitness - 12); }); return 'Morale is excellent. Fitness less so.'; } }] },
+    { label: () => 'Join them next time', go: s => { mood(s, 6); s.cash -= u(s, 0.6); return 'Morale is excellent. The bill was yours.'; } }] },
   { id: 'school', ask: () => 'A local school asks for free tickets for the next home match.', opts: [
     { label: () => 'Give them a whole block', go: s => { crowd(s, 4); s.cash -= u(s, 0.6); return 'Two hundred screaming kids. Some will be back for life.'; } },
     { label: () => 'Half price only', go: s => { crowd(s, 1); s.cash += u(s, 0.3); return 'A few come. The till does all right.'; } }] },
   { id: 'council', ask: () => 'The council will fund the pitch if you let the under-11s use it.', opts: [
-    { label: () => 'Shake on it', go: s => { s.cash += u(s, 3); s.squad.forEach(p => { p.fitness = Math.max(5, p.fitness - 5); }); return 'The grant arrives. So do forty small footballers.'; } },
+    { label: () => 'Shake on it', go: s => { s.cash += u(s, 3); mood(s, -3); return 'The grant arrives. So do forty small footballers, all over the training pitch.'; } },
     { label: () => 'Keep the pitch to yourselves', go: s => { mood(s, 2); return 'The groundsman could kiss you.'; } }] },
   { id: 'bet', ask: s => `Your rivals' chairman bets you ${gbp(u(s, 2))} of your own money on who finishes higher.`, when: s => s.round < 16 && !s.bet, opts: [
     { label: () => 'You are on', go: s => { s.bet = u(s, 2); return 'It is written on a beer mat. That makes it legal.'; } },
@@ -63,7 +64,7 @@ export const EVENTS = [
     { label: () => 'Same price as everyone', go: s => { s.wallet += u(s, 1); return 'Three stars. "Honest onions."'; } }] },
   { id: 'flood', ask: () => 'Heavy rain has flooded one end of the pitch.', opts: [
     { label: s => `Hire pumps, ${gbp(u(s, 1.3))}`, cost: s => u(s, 1.3), go: s => { mood(s, 3); return 'Dry by Saturday.'; } },
-    { label: () => 'Hand out brushes', go: s => { s.squad.forEach(p => { p.fitness = Math.max(5, p.fitness - 8); }); mood(s, 5); return 'The whole squad sweeps it clear. Tired, but laughing.'; } }] },
+    { label: () => 'Hand out brushes', go: s => { mood(s, 3); return 'The whole squad sweeps it clear, laughing all the way.'; } }] },
   { id: 'song', ask: s => 'The fans have a new song about you. It is not entirely polite.', opts: [
     { label: () => 'Sing along', go: s => { crowd(s, 3); return 'The video does numbers.'; } },
     { label: () => 'Write to the supporters club', go: s => { crowd(s, -2); return 'There is now a second verse.'; } }] },
@@ -72,7 +73,7 @@ export const EVENTS = [
     { label: () => 'Use the bin', go: s => { rest(s, 6); mood(s, -3); return 'It works a bit. Nobody will ever speak of it.'; } }] },
   { id: 'yoga', ask: s => `${star(s).name} has booked a yoga teacher and wants everyone to try it.`, opts: [
     { label: () => 'Mats out', go: s => { rest(s, 8); mood(s, 3); return 'Two pulled faces, no pulled muscles.'; } },
-    { label: () => 'Hill sprints instead', go: s => { rest(s, -8); s.squad.forEach(p => { p.ability = Math.min(p.potential, p.ability + 0.25); }); return 'They hate you, but they are quicker.'; } }] },
+    { label: () => 'Hill sprints instead', go: s => { mood(s, -6); s.squad.forEach(p => { p.ability = Math.min(p.potential, p.ability + 0.25); }); return 'They hate you, but they are quicker.'; } }] },
   { id: 'keys', ask: () => 'The groundsman has locked himself in the shed again.', opts: [
     { label: () => 'Break the door', go: s => { s.cash -= u(s, 0.5); return 'He is free. The door is not.'; } },
     { label: () => 'Pass him sandwiches', go: s => { mood(s, 4); return 'He has never been happier. The players take turns to visit.'; } }] },
@@ -101,7 +102,7 @@ export const EVENTS = [
     { label: () => 'Agree and rest up', go: s => { rest(s, 18); s.cash -= u(s, 0.8); return 'The lads get their feet up. You refund a few tickets.'; } },
     { label: () => 'It will clear', go: s => { mood(s, 3); return 'It mostly clears.'; } }] },
   { id: 'statueidea', when: s => s.streak >= 3, ask: s => `${s.streak} wins in a row and the town is buzzing. The mayor offers a parade.`, opts: [
-    { label: () => 'Open-top bus', go: s => { crowd(s, 6); rest(s, -6); return 'Half the town turned out. The bus broke down twice.'; } },
+    { label: () => 'Open-top bus', go: s => { crowd(s, 6); s.cash -= u(s, 0.6); return 'Half the town turned out. The bus broke down twice, and you paid for both.'; } },
     { label: () => 'Save it for a trophy', go: s => { mood(s, 5); return 'The players like that. They want the real one.'; } }] },
 ];
 export function rollEvent(s, rng) {

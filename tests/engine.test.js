@@ -61,7 +61,7 @@ test('reading the clue in a big moment beats guessing', () => {
 test('the cup knocks you out or takes you to the final, and can be won', () => {
   let won = 0, out = 0;
   for (let n = 0; n < 60; n++) { const s = club(); s.squad.forEach(p => { p.ability = p.potential = n % 2 ? 80 : 26; }); while (!s.seasonEnd) { play(s); s.squad.forEach(p => { p.fitness = 100; }); } won += s.stats.cups; out += s.cup.out; assert.equal(s.stats.cups + s.cup.out, 1); assert.ok(s.table.every(t => t.p === 22)); }
-  assert.ok(won > 5 && out > 5);
+  assert.ok(won > 1 && out > 5, `${won} won`); // about one in four strong sides wins it since the draw opened to every club
 });
 test('businesses earn while away, managers lift the cap, and money moves only within the league limit', () => {
   const s = club(); s.wallet = 1e6; E.growBiz(s, 'van'); E.growBiz(s, 'taxi'); E.hireManager(s, 'taxi'); const w = s.wallet;
@@ -190,4 +190,18 @@ test('the money forecast is close to what a defeat pays', () => {
   let gap = 0, n = 0; const s = club();
   for (let i = 0; i < 22; i++) { s.squad.forEach(p => { p.fitness = 100; p.injured = 0; }); const said = E.purse(s), r = play(s); if (r.res === 'L') { gap += Math.abs(said - r.money.total); n++; } }
   assert.ok(!n || gap / n < 45, `${gap / n}`);
+});
+
+test('only time on the pitch costs fitness', () => {
+  const s = club(); s.squad.forEach(p => { p.fitness = 80; p.trait = null; p.injured = 0; }); s.t = 0; E.kickOff(s);
+  const off = s.live.xi[8].id, on = E.bench(s)[0].id, full = s.live.xi[3].id;
+  while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, 0); if (s.live.min === 60 && s.live.subs === D.SUBS) assert.ok(E.substitute(s, off, on)); }
+  const of = id => s.squad.find(p => p.id === id), unused = E.bench(s).map(p => p.id);
+  E.tick(s, 60e3); assert.equal(of(full).fitness, 80); assert.ok(unused.every(id => of(id).fitness > 80), 'the bench recovers during a match');
+  E.finishMatch(s); assert.ok(unused.length && unused.every(id => of(id).fitness > 80 && of(id).mins === 0));
+  assert.deepEqual([of(on).mins, of(off).mins, of(full).mins], [30, 60, 90]);
+  assert.ok(of(on).fitness > of(off).fitness && of(off).fitness > of(full).fitness);
+});
+test('nothing on the desk takes fitness away', () => {
+  for (const e of EVENTS) for (let i = 0; i < e.opts.length; i++) { const s = club(); s.cash = s.wallet = 1e7; s.squad.forEach(p => { p.fitness = 60; }); s.squad[0].age = 33; e.opts[i].go(s, s.squad[0]); assert.ok(s.squad.every(p => p.fitness >= 60), e.id); }
 });

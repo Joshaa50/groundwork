@@ -194,13 +194,13 @@ function playerRow(p, { act = 'player', right, on, sub } = {}) {
 function squad() {
   const xi = new Set(E.pickXI(S).map(x => x.p.id)), r = E.ratings(S);
   const sorted = [...S.squad].sort((a, b) => POS[a.pos] - POS[b.pos] || b.ability - a.ability);
-  const row = p => playerRow(p, { on: xi.has(p.id), sub: p.injured ? `<span class="bad">Injured for ${plural(p.injured, 'match').replace('matchs', 'matches')}</span>` : p.away ? `On loan at ${esc(p.away.club)}, back in ${p.away.left} ${p.away.left === 1 ? 'match' : 'matches'}` : p.borrowed ? `On loan from ${esc(p.borrowed)}` : p.rest ? 'Being rested' : undefined,
+  const row = p => playerRow(p, { on: xi.has(p.id), sub: p.injured ? `<span class="bad">Injured for ${plural(p.injured, 'match').replace('matchs', 'matches')}</span>` : p.away ? `On loan at ${esc(p.away.club)}, back in ${p.away.left} ${p.away.left === 1 ? 'match' : 'matches'}` : p.borrowed ? `On loan from ${esc(p.borrowed)}` : p.rest ? 'Being rested' : p.mins === undefined ? undefined : `Age ${p.age}, ${p.mins ? `played ${p.mins} min last match` : 'did not play last match'}`,
     right: `<span class="fit"><i style="--f:${Math.round(p.fitness)}%;--c:${fitCol(p.fitness)}"></i><small>${Math.round(p.fitness)}%</small></span>` });
   return `<div class="pad"><div class="facts"><div><b>${r.all.toFixed(0)}</b>Team strength</div><div><b style="color:${fitCol(E.teamFitness(S))}">${Math.round(E.teamFitness(S))}%</b>Team fitness</div><div><b>${S.morale > 75 ? 'Buzzing' : S.morale > 58 ? 'Good' : S.morale > 40 ? 'Steady' : S.morale > 22 ? 'Low' : 'Grim'}</b>Team spirit</div></div>
     <div class="seg" role="group" aria-label="Formation">${Object.keys(D.FORMATIONS).map(f => `<button data-act="formation" data-v="${f}" aria-pressed="${S.formation === f}">${f}</button>`).join('')}</div>
     ${squadLegs()}<h2 class="sec">Starting eleven</h2><div class="rows">${sorted.filter(p => xi.has(p.id)).map(row).join('')}</div>
     <h2 class="sec">Everyone else</h2><p class="note" style="margin:-4px 0 8px">You have ${S.squad.length} players and room for ${D.SQUAD_MAX}.</p><div class="rows">${sorted.filter(p => !xi.has(p.id)).map(row).join('') || '<div class="row note">Nobody spare. One injury and you are short.</div>'}</div>
-    <p class="note" style="margin-top:10px">The best available eleven is picked for you. Tap a player to rest or sell them. Wages are ${money(E.wageBill(S))} a match.</p></div>`;
+    <p class="note" style="margin-top:10px">Only minutes on the pitch tire a player. The best available eleven is picked for you, so tired starters may drop out of it. Tap a player to rest or sell them. Wages are ${money(E.wageBill(S))} a match.</p></div>`;
 }
 function squadLegs() {
   const o = E.outlook(S); if (!o) return '';

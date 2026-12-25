@@ -198,7 +198,9 @@ export function tick(s, now) {
       if (s.staff[k]) s.wallet += made;
       else s.bizTill[k] = Math.max(s.bizTill[k], Math.min(bizHourly(s, k) * D.INCOME_CAP_HOURS, s.bizTill[k] + made));
     }
-    if (!s.live) s.squad.forEach(p => { p.fitness = Math.min(100, p.fitness + recoveryPerHour(s) * h); });
+    // Anyone who hasn't played in the match going on keeps recovering through it.
+    const busy = new Set(s.live ? [...s.live.xi, ...(s.live.off || [])].map(x => x.id) : []);
+    s.squad.forEach(p => { if (!busy.has(p.id)) p.fitness = Math.min(100, p.fitness + recoveryPerHour(s) * h); });
     s.t = until;
   };
   for (const b of [...s.building].sort((a, b) => a.end - b.end)) {
@@ -463,6 +465,7 @@ export function finishMatch(s) {
     const ageF = p.age <= 18 ? 1.8 : p.age <= 21 ? 1.5 : p.age <= 24 ? 1.1 : p.age <= 28 ? 0.6 : 0.15, hard = p.trait === 'prodigy' ? 1.5 : 1;
     if (p.ability < p.potential) p.ability = Math.min(p.potential, p.ability + D.GROWTH * (1 + 0.3 * s.buildings.training) * ageF * hard * (p.id === s.focus ? 1.6 : 1) * (on ? 1 : p.away ? D.LOAN_GROWTH : 0.35) * between(0.6, 1.4));
     if (Math.floor(p.ability) > old) improved.push(p.name);
+    p.mins = on ? Math.round(share.get(p.id) * 90) : 0;
     if (!on) continue;
     p.apps++; p.total = (p.total || 0) + 1;
     const got = m.events.filter(e => e.goal && !e.side && e.who === p.name).length, before = p.scored ?? Math.max(0, p.goals - got); p.scored = before + got;
