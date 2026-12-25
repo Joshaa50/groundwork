@@ -3,6 +3,7 @@
 import * as D from './data.js';
 import * as E from './engine.js';
 import { cheer } from './condition.js';
+import { freshHands, level } from './staff.js';
 
 const TOP = D.TIERS.length - 1;
 const gbp = n => '£' + Math.round(n).toLocaleString('en-GB');
@@ -35,7 +36,7 @@ export const bossPay = s => s.boss ? s.boss.pay : 0;
 /** What it costs to end a manager's contract early: half of what is left on it. */
 export const payoff = s => s.boss ? Math.round(s.boss.pay * (22 * s.boss.years - Math.min(22, s.round)) * 0.5) : 0;
 export function freshJobs(s) {
-  s.sinceJobs = 0;
+  s.sinceJobs = 0; freshHands(s);
   s.jobs = Array.from({ length: D.CANDIDATES }, () => ({ ...makeBoss(s, par(s) + E.clamp(E.normal(-1, 5.5), -10, 12)) })).sort((a, b) => b.skill - a.skill);
 }
 export const findJob = (s, id) => s.jobs.find(b => b.id === +id);
@@ -67,7 +68,7 @@ function appoint(s, b) { s.boss = b; s.jobs = s.jobs.filter(x => x.id !== b.id);
 export function planAhead(s) {
   if (!s.leave || s.seasonEnd || !s.table) return;
   const f = E.nextFixture(s); if (!f) return;
-  const P = D.PLAYS[E.playOf(f.opp.name)], best = o => Object.keys(o).sort((a, b) => o[b] - o[a])[0], sharp = s.boss && (s.boss.nature === 'tactic' || bossWorth(s) >= 0);
+  const P = D.PLAYS[E.playOf(f.opp.name)], best = o => Object.keys(o).sort((a, b) => o[b] - o[a])[0], sharp = s.boss && (s.boss.nature === 'tactic' || bossWorth(s) >= 0 || level(s, 'assistant') >= 0.55);
   s.approach = sharp ? best(P.approach) : s.boss?.lean || 'balanced';
   s.formation = s.boss ? best(Object.fromEntries(Object.entries(P.formation).map(([k, v]) => [k, v + (k === s.boss.formation ? D.BOSS_OWN + 0.01 : 0)]))) : '4-4-2';
 }

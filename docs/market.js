@@ -1,6 +1,8 @@
 // Scouting, buying, selling and loans. Rules only, like engine.js, which re-exports everything here.
 import * as D from './data.js';
 import * as E from './engine.js';
+import { gained } from './training.js';
+import { scoutChance, gemLift } from './staff.js';
 
 const tens = v => Math.round(v / 10) * 10;
 const gbp = n => '£' + Math.floor(n).toLocaleString('en-GB');
@@ -33,20 +35,20 @@ function shape(p) {
   made.set(key, out); return out;
 }
 /** A skill from 1 to 99. Skills that don't belong to the position come out low. */
-export const skill = (p, k) => E.clamp(p.ability + (shape(p)[k] ?? -12), 1, 99);
+export const skill = (p, k) => E.clamp(p.ability + (shape(p)[k] ?? -12) + gained(p, k), 1, 99);
 /** How much of a match's tiredness this player feels. */
-export const legs = p => (p.trait === 'engine' ? 0.6 : 1) * E.clamp(1 - (shape(p).Stamina ?? 0) / 100, 0.85, 1.15);
+export const legs = p => (p.trait === 'engine' ? 0.6 : 1) * E.clamp(1 - (shape(p).Stamina ?? 0) / 100, 0.85, 1.15) * (1 - gained(p, 'Stamina') / 100);
 
 /* ---------- what you know about a player ---------- */
 
 const around = (v, off, w) => { const lo = Math.max(1, Math.floor(v + off * w - w)); return [lo, Math.max(lo, Math.min(99, Math.floor(v + off * w + w)))]; };
 /** Everything a scout can tell you, as ranges. The truth is always inside, and each part of the report narrows it. */
-export function look(p) {
+export function look(p, sharp = 0) {
   const know = p.know ?? D.FULL_REPORT, off = p.off ?? 0, ab = around(p.ability, off, D.FOG[know]), names = Object.keys(D.SKILLS[p.pos]);
   // The first part covers the three skills that matter most in the position.
   const skills = names.map((k, i) => { const w = D.SKILL_FOG[know]; return { name: k, range: w === null || (know === 1 && i > 2) ? null : around(skill(p, k), i % 2 ? -off : off, w) }; });
   let pot = null;
-  if (p.know === undefined) pot = E.scouted(p);
+  if (p.know === undefined) pot = E.scouted(p, sharp);
   else if (p.age < 27) { const mid = Math.max(p.ability + 1, p.potential + p.guess * (1 - know * 0.2)), w = D.POT_FOG[know]; pot = [Math.round(Math.max(ab[0], mid - w)), Math.round(Math.max(ab[1], mid + w))]; }
   const cost = p.min && !p.loan && !p.free && know >= 3 ? know > 3 ? [p.min, p.min] : [tens(p.min * 0.93), tens(p.min * 1.07)] : null;
   return { ab, pot, skills, cost, trait: know > 1, sure: know >= D.FULL_REPORT, know };
@@ -241,7 +243,7 @@ export function lend(s, id) {
 /** Runs after every match. Returns lines of plain text for the full-time screen. */
 export function afterMatch(s, league) {
   const say = [], chance = v => E.between(0, 1) < v;
-  for (const p of scouting(s)) { p.know = Math.min(D.FULL_REPORT, p.know + team(s).parts); if (p.know === D.FULL_REPORT) say.push(`Your scout has a full report on ${p.name}.`); }
+  for (const p of scouting(s)) { p.know = Math.min(D.FULL_REPORT, p.know + team(s).parts + chance(scoutChance(s))); if (p.know === D.FULL_REPORT) say.push(`Your scout has a full report on ${p.name}.`); }
   for (const p of s.market.filter(p => p.wanted && chance(0.13))) {
     s.market = s.market.filter(x => x !== p);
     const row = s.table.find(t => t.name === p.wanted); if (row) row.str = Math.min(95, row.str + 0.1);
@@ -291,7 +293,7 @@ export function startTrip(s, k) {
 export function finishTrip(s) {
   const { k, pos: want } = s.trip, T = D.TRIPS[k], base = D.TIERS[s.tier].market; s.trip = null;
   if (E.between(0, 1) < T.miss) return { k, player: null };
-  const gemAt = E.between(0, 1) < T.gem * (1 + 0.2 * s.scouts) ? E.int(0, team(s).finds - 1) : -1;
+  const gemAt = E.between(0, 1) < T.gem * (1 + 0.2 * s.scouts) * gemLift(s) ? E.int(0, team(s).finds - 1) : -1;
   const players = Array.from({ length: team(s).finds }, (_, i) => {
     const pos = want && want !== 'ANY' ? want : E.pick(['GK', 'DEF', 'DEF', 'MID', 'MID', 'FWD', 'FWD']);
     const p = i === gemAt ? E.makePlayer(s, pos, E.normal(base - 4, 3), E.int(16, 19), base + E.between(18, 32))

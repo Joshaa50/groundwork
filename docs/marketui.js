@@ -13,32 +13,33 @@ export function marketUI(ui) {
   const { esc, money, short, sheet, close, kv, toast, party, refresh, coins, idCard } = ui;
   let part = 'buy', only = 'ANY', sort = 'best', shown = 12, offer = null; const want = new Set(); // offer: what the slider says for the player being haggled over
 
+  const look = p => E.look(p, E.sharp(ui.S));
   const tag = (t, c = '') => `<em class="tag ${c}">${t}</em>`;
-  const traitTag = p => p.trait && E.look(p).trait ? tag(D.TRAITS[p.trait].name, p.trait === 'glass' ? 'no' : '') : '';
-  const traitRow = p => !E.look(p).trait ? [['Character', 'Not known yet', 'txt']] : p.trait ? [[D.TRAITS[p.trait].name, D.TRAITS[p.trait].text, p.trait === 'glass' ? 'bad txt' : 'txt']] : [];
+  const traitTag = p => p.trait && look(p).trait ? tag(D.TRAITS[p.trait].name, p.trait === 'glass' ? 'no' : '') : '';
+  const traitRow = p => !look(p).trait ? [['Character', 'Not known yet', 'txt']] : p.trait ? [[D.TRAITS[p.trait].name, D.TRAITS[p.trait].text, p.trait === 'glass' ? 'bad txt' : 'txt']] : [];
   const upTag = p => ({ yes: tag('Upgrade', 'up'), maybe: tag('Possible upgrade', 'may') })[E.compare(ui.S, p).better] || '';
   const potText = l => l.pot ? span(l.pot) : 'At or past their peak';
   const mine = v => ui.S.squad.find(p => p.id === +v), target = v => ui.S.market.find(p => p.id === +v), anyone = v => target(v) || ui.S.report?.players.find(p => p.id === +v);
-  const wageOf = p => { const [a, b] = E.look(p).ab.map(x => E.wage({ ability: x })); return `${a === b ? money(a) : `${money(a)}–${b.toLocaleString('en-GB')}`} a match`; };
+  const wageOf = p => { const [a, b] = look(p).ab.map(x => E.wage({ ability: x })); return `${a === b ? money(a) : `${money(a)}–${b.toLocaleString('en-GB')}`} a match`; };
 
   const pips = p => `<span class="pips" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i class="${p.know >= i ? 'on' : p.watch && p.know === i - 1 ? 'now' : ''}"></i>`).join('')}</span>`;
   const LENS = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg>';
   function row(p, { act, right = '', tags = '', sub, scout }) {
-    const l = E.look(p), main = `<button class="row" data-act="${act}" data-v="${p.id}"><span class="who2">${face(p, ui.kit())}<span class="pos">${p.pos}</span></span><span class="mid"><div class="nm">${esc(p.name)}</div><div class="sm">${sub ?? `Age ${p.age}${l.pot ? `, peak ${span(l.pot)}` : ''}`}</div>${tags ? `<div class="tags">${tags}</div>` : ''}</span>${scout ? `<span class="duo"><span class="ab num ${l.sure ? '' : 'est'}">${span(l.ab)}</span>${right}</span>` : `${right}<span class="ab num ${l.sure ? '' : 'est'}">${span(l.ab)}</span>`}</button>`;
+    const l = look(p), main = `<button class="row" data-act="${act}" data-v="${p.id}"><span class="who2">${face(p, ui.kit())}<span class="pos">${p.pos}</span></span><span class="mid"><div class="nm">${esc(p.name)}</div><div class="sm">${sub ?? `Age ${p.age}${l.pot ? `, peak ${span(l.pot)}` : ''}`}</div>${tags ? `<div class="tags">${tags}</div>` : ''}</span>${scout ? `<span class="duo"><span class="ab num ${l.sure ? '' : 'est'}">${span(l.ab)}</span>${right}</span>` : `${right}<span class="ab num ${l.sure ? '' : 'est'}">${span(l.ab)}</span>`}</button>`;
     if (!scout) return main;
     const busy = p.watch && !l.sure;
     return `<div class="scoutrow">${main}<button class="scoutbtn ${busy ? 'busy' : ''} ${l.sure ? 'full' : ''}" data-act="${l.sure || busy ? 'target' : 'scout'}" data-v="${p.id}" aria-label="${l.sure ? 'Full report on' : busy ? 'Scouting' : 'Scout'} ${esc(p.name)}">${LENS}<span>${l.sure ? 'Report' : busy ? 'Scouting' : 'Scout'}</span>${pips(p)}</button></div>`;
   }
   /** The scout report: what is known so far, drawn so that you can see it sharpen. The mark is the player they would replace. */
   function report(p) {
-    const l = E.look(p), { them } = E.compare(ui.S, p), theirs = them && E.look(them);
+    const l = look(p), { them } = E.compare(ui.S, p), theirs = them && look(them);
     const bar = (name, range, mine, main) => `<div class="skill ${main ? 'main' : ''}"><span>${name}</span><i class="track ${range ? '' : 'none'}">${range ? `<i style="left:${range[0] === range[1] ? 0 : range[0]}%;width:${range[0] === range[1] ? range[0] : range[1] - range[0]}%"></i>` : ''}${mine ? `<u style="left:${mine}%"></u>` : ''}</i><b>${range ? span(range) : '?'}</b></div>`;
     return `<div class="report">${bar('Ability', l.ab, them && Math.floor(them.ability), true)}${l.skills.map(k => bar(k.name, k.range, theirs?.skills.find(x => x.name === k.name)?.range[0])).join('')}
       <p class="note">${them ? `<u></u> ${esc(them.name)}, who they would replace` : 'You have nobody in this position.'}</p></div>`;
   }
   const NEXT = ['Next: their three main skills', 'Next: every skill, and what they are like', 'Next: closer numbers, and roughly what their club will take', 'Next: exact numbers, and the lowest price their club will take'];
   function scoutBox(p) {
-    const l = E.look(p), why = E.scoutBlock(ui.S, p), busy = p.watch && !l.sure;
+    const l = look(p), why = E.scoutBlock(ui.S, p), busy = p.watch && !l.sure;
     return `<div class="scoutbox"><div class="cap"><b>${l.sure ? 'Full scout report' : l.know ? `Scout report, part ${l.know} of ${D.FULL_REPORT}` : 'Not scouted yet'}</b>${pips(p)}</div>
       ${l.sure ? (p.watch ? `<button class="btn wide plain" data-act="watch" data-v="${p.id}">Take off your shortlist</button>` : `<button class="btn wide plain" data-act="watch" data-v="${p.id}" ${why ? 'disabled' : ''}>Keep on your shortlist</button>`)
       : busy ? `<p>${NEXT[l.know]}, after your next match.</p><button class="btn wide plain" data-act="watch" data-v="${p.id}">Stop scouting</button>`
@@ -54,7 +55,7 @@ export function marketUI(ui) {
   const filter = (v, act) => `<div class="seg slim" role="group" aria-label="Position">${['ANY', 'GK', 'DEF', 'MID', 'FWD'].map(k => `<button data-act="${act}" data-v="${k}" aria-pressed="${v === k}">${k === 'ANY' ? 'All' : k}</button>`).join('')}</div>`;
   const byPos = (a, b) => POS[a.pos] - POS[b.pos] || E.reckon(b) - E.reckon(a);
 
-  const SORTS = { best: ['Best', (a, b) => E.reckon(b) - E.reckon(a)], young: ['Potential', (a, b) => (E.look(b).pot?.[1] ?? 0) - (E.look(a).pot?.[1] ?? 0)], cheap: ['Cheapest', (a, b) => a.price - b.price] };
+  const SORTS = { best: ['Best', (a, b) => E.reckon(b) - E.reckon(a)], young: ['Potential', (a, b) => (look(b).pot?.[1] ?? 0) - (look(a).pot?.[1] ?? 0)], cheap: ['Cheapest', (a, b) => a.price - b.price] };
   const WANT = { up: ['Upgrades', p => E.compare(ui.S, p).better], cash: ['Can afford', p => p.price <= ui.S.cash], free: ['Free agents', p => p.free], loan: ['Loans', p => p.loan] };
   function buyPart() {
     const S = ui.S, left = D.MATCHES_PER_MARKET - S.sinceMarket, kinds = ['free', 'loan'].filter(k => want.has(k)), rules = ['up', 'cash'].filter(k => want.has(k));
@@ -101,7 +102,7 @@ export function marketUI(ui) {
 
   const SAID = { near: 'That is very close. A little more and they will shake on it.', short: 'Not enough, but they are still talking.', far: 'They want a good deal more than that.', insult: 'They took that as an insult.' };
   function targetSheet(p, still) {
-    const S = ui.S, l = E.look(p), why = E.buyBlock(S, p), rows = [['Could reach', potText(l)], ...traitRow(p), ['Wage', wageOf(p)], ...(l.cost ? [['Lowest price', l.sure ? money(l.cost[0]) : `${money(l.cost[0])}–${l.cost[1].toLocaleString('en-GB')}`, 'good']] : [])];
+    const S = ui.S, l = look(p), why = E.buyBlock(S, p), rows = [['Could reach', potText(l)], ...traitRow(p), ['Wage', wageOf(p)], ...(l.cost ? [['Lowest price', l.sure ? money(l.cost[0]) : `${money(l.cost[0])}–${l.cost[1].toLocaleString('en-GB')}`, 'good']] : [])];
     const y = still ? ui.sheetTop() : 0;
     const lo = Math.round(p.price * 0.6 / 10) * 10, most = Math.min(p.price, Math.floor(S.cash)), haggling = !p.loan && !p.free && p.patience > 0 && most > lo && S.squad.length < D.SQUAD_MAX;
     if (offer?.id !== p.id) offer = { id: p.id, amount: Math.min(most, Math.round(p.price * 0.85 / 10) * 10), extra: false };
@@ -118,13 +119,11 @@ export function marketUI(ui) {
   function reportSheet() {
     const S = ui.S, r = S.report; if (!r) return;
     const full = S.squad.length >= D.SQUAD_MAX;
-    sheet(`<h2>Your scout is back</h2><p>Pick one to sign. There is no fee, but the others will go elsewhere.</p>${r.players.map(p => { const l = E.look(p); return `<div class="find">${idCard(p, `${POSN[p.pos]}, age ${p.age}<br>${upTag(p)}`)}${scoutBox(p)}${report(p)}${kv([['Could reach', potText(l)], ...traitRow(p), ['Wage', wageOf(p)]])}<button class="btn wide" data-act="takefind" data-v="${p.id}" ${full ? 'disabled' : ''}>Sign ${esc(p.name)}</button></div>`; }).join('')}
+    sheet(`<h2>Your scout is back</h2><p>Pick one to sign. There is no fee, but the others will go elsewhere.</p>${r.players.map(p => { const l = look(p); return `<div class="find">${idCard(p, `${POSN[p.pos]}, age ${p.age}<br>${upTag(p)}`)}${scoutBox(p)}${report(p)}${kv([['Could reach', potText(l)], ...traitRow(p), ['Wage', wageOf(p)]])}<button class="btn wide" data-act="takefind" data-v="${p.id}" ${full ? 'disabled' : ''}>Sign ${esc(p.name)}</button></div>`; }).join('')}
       <div class="stack">${full ? '<p class="note">Your squad is full. Sell someone and come back to this report.</p>' : ''}<button class="btn wide plain" data-act="dropreport">None of them</button></div>`, 'report');
   }
   /** Redraws the open sheet in place. */
   function again(id) { const p = target(id); if (p) return targetSheet(p, true); const y = ui.sheetTop(); reportSheet(); ui.hold(y); }
-  /** For your own players: exact skills, nothing hidden. */
-  const ownSkills = p => `<div class="report own">${E.look(p).skills.map(k => `<div class="skill"><span>${k.name}</span><i class="track"><i style="left:0;width:${k.range[0]}%"></i></i><b>${k.range[0]}</b></div>`).join('')}</div>`;
   function newsSheet(n) {
     if (n.report && ui.S.report) return reportSheet();
     sheet('<h2>Your scout is back</h2><p>Cold, wet and empty-handed. Nobody worth signing this time.</p><div class="stack"><button class="btn wide" data-act="close">Better luck next time</button></div>');
@@ -192,5 +191,5 @@ export function marketUI(ui) {
     sell: (v, b) => { coins(b); const p = E.sell(ui.S, +v); if (p) { refresh(); close(); play.coin(); ui.badges(); toast(`${p.name} sold`); } },
   };
   document.addEventListener('input', e => { if (e.target.dataset?.slide !== 'bid') return; offer.amount = +e.target.value; document.querySelector('#bidv').textContent = money(offer.amount); });
-  return { page, act, ownSkills, newsSheet, sellButtons, open: v => { part = v; }, waiting: () => ui.S.youth.length + ui.S.offers.length + (ui.S.report ? 1 : 0) };
+  return { page, act, newsSheet, sellButtons, open: v => { part = v; }, waiting: () => ui.S.youth.length + ui.S.offers.length + (ui.S.report ? 1 : 0) };
 }

@@ -215,11 +215,13 @@ export const GOALS = [
   { id: 'terrace2', text: 'Upgrade the Terrace to level 2', reward: 200, done: s => s.buildings.terrace >= 2 },
   { id: 'win', text: 'Win a match', reward: 250, done: s => s.stats.won >= 1 },
   { id: 'training', text: 'Build a Training Ground', reward: 300, done: s => s.buildings.training >= 1 },
+  { id: 'drill', text: 'Pick what a player works on in training', reward: 250, done: s => s.stats.drills >= 1 },
   { id: 'trip', text: 'Send your scout on a trip', reward: 250, done: s => s.stats.trips >= 1 },
   { id: 'sign', text: 'Sign a player', reward: 250, done: s => s.stats.signed >= 1 },
   { id: 'boss', text: 'Hire a manager of your own', reward: 300, done: s => s.stats.hired >= 1 },
   { id: 'club2', text: 'Upgrade the Clubhouse to level 2', reward: 400, done: s => s.buildings.clubhouse >= 2 },
   { id: 'stand', text: 'Build the Main Stand', reward: 400, done: s => s.buildings.stand >= 1 },
+  { id: 'backroom', text: 'Hire someone for the backroom', reward: 500, done: s => s.stats.backroom >= 1 },
   { id: 'taxi', text: 'Buy the Taxi Firm', reward: 500, done: s => s.biz.taxi >= 1 },
   { id: 'fans300', text: 'Get 300 fans', reward: 500, done: s => s.fans >= 300 },
   { id: 'academy', text: 'Open an Academy', reward: 600, done: s => s.buildings.academy >= 1 },
@@ -282,6 +284,8 @@ export const BADGES = [
   { id: 'week', near: s => s.stats.days / 7, name: 'Good habits', text: 'Finish seven sets of jobs', pay: 2000, done: s => s.stats.days >= 7 },
   { id: 'aims', near: s => (s.stats.perfect || 0), name: 'Teacher\'s pet', text: 'Meet all three of the board\'s aims in a season', pay: 4000, done: s => s.stats.perfect >= 1 },
   { id: 'aims25', near: s => (s.stats.aims || 0) / 25, name: 'Man with a plan', text: 'Meet 25 board aims', pay: 60000, done: s => s.stats.aims >= 25 },
+  { id: 'drilled', near: s => Math.max(0, ...s.squad.flatMap(p => Object.values(p.learned || {}))) / LEARN_MOST, name: 'Practice makes perfect', text: 'Take a skill as far as training can', pay: 6000, done: s => s.squad.some(p => Object.values(p.learned || {}).some(v => v >= LEARN_MOST)) },
+  { id: 'room', near: s => Object.keys(s.room).length / 6, name: 'Safe hands', text: 'Fill every job in the backroom', pay: 3000, done: s => Object.keys(ROLES).every(r => s.room[r]) },
   { id: 'estate', name: 'Lord of the manor', text: 'Buy the country estate', pay: 500000, done: s => s.home >= 5 },
 ];
 
@@ -372,3 +376,34 @@ export const BOOKING = 0.09, RED = 0.0028;    // chance per outfield player per 
 export const BOOKED_BAN = 4;                  // yellow cards in a season that bring a one-match ban
 export const SHORT_MAN = 3.5;                 // strength lost with a man sent off
 export const APPEAL = 0.4;                    // chance an appeal is upheld
+
+/* ---------- training and the backroom ---------- */
+
+// `id`s and skill names are saved. `by` is the coach who takes the drill, `helps` where the points gained show in a match.
+export const ROLES = {
+  assistant: { name: 'Assistant manager', short: 'Assistant', text: 'Makes the whole team a little stronger, judges how good your players could get, and can set everyone\'s training.' },
+  attack:    { name: 'Attacking coach', short: 'Attacking', coach: true, text: 'Takes shooting, passing and vision.' },
+  defence:   { name: 'Defensive coach', short: 'Defensive', coach: true, text: 'Takes tackling, heading and everything the goalkeepers do.' },
+  fitness:   { name: 'Fitness coach', short: 'Fitness', coach: true, text: 'Takes pace, stamina and new positions, and gets legs back sooner between matches.' },
+  physio:    { name: 'Physio', short: 'Physio', text: 'Treatment does more, a good one can see an extra player, and injuries heal sooner.' },
+  scout:     { name: 'Head scout', short: 'Scout', text: 'Reports often come in a part early, and trips are likelier to find a gem.' },
+};
+export const DRILLS = {
+  Shooting: { by: 'attack', helps: 'att' }, Passing: { by: 'attack', helps: 'att' }, Vision: { by: 'attack', helps: 'att' },
+  Tackling: { by: 'defence', helps: 'def' }, Heading: { by: 'defence', helps: 'def' }, Reflexes: { by: 'defence', helps: 'def' }, Handling: { by: 'defence', helps: 'def' }, Positioning: { by: 'defence', helps: 'def' }, Kicking: { by: 'defence', helps: 'att' },
+  Pace: { by: 'fitness', helps: 'att' }, Stamina: { by: 'fitness', helps: 'legs' },
+};
+export const DRILL = 0.085;                   // skill points a match from working on one thing, before coaching
+export const LEARN_MOST = 12;                 // the most training can add to one skill
+export const LEARN_COUNTS = 15, LEARN_WORTH = 0.01;   // points per player that count in a match, and team strength for each
+export const NEW_POS = 34;                    // matches to learn a new position, before coaching
+export const ALL_ROUND = 1.1;                 // ability grows this much faster for anyone working on a bit of everything
+export const HANDS = 3;                       // people looking for each job
+export const HAND_WAGE = 0.85, HAND_FEE = 10, HAND_PAYOFF = 5;   // pay against a player of the same number, then matches of pay to hire and to let go
+export const HAND_RETIRES = 66;
+// What the best person for the division does in each job.
+export const ASSIST_MOST = 0.6;               // team strength
+export const COACH_DRILL = 0.8, COACH_BEST = 1.25, COACH_GROWTH = 0.2;   // on the drills they take, on their speciality, and on everyone's ability with all three
+export const FIT_COACH = 2;                   // extra fitness back between matches
+export const PHYSIO_LIFT = 0.4, HEAL = 0.3;   // treatment, and the chance each match that an injury clears a match sooner
+export const SCOUT_EXTRA = 0.5, SCOUT_GEM = 0.5;      // chance of an extra report part each match, and more gems
