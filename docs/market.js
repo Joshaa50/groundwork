@@ -1,8 +1,9 @@
-// Scouting, buying, selling and loans. Rules only, like engine.js, which re-exports everything here.
+// Scouting, buying, selling and borrowing. Rules only, like engine.js, which re-exports everything here.
 import * as D from './data.js';
 import * as E from './engine.js';
 import { gained } from './training.js';
 import { scoutChance, gemLift } from './staff.js';
+import { comeHome } from './loans.js';
 
 const tens = v => Math.round(v / 10) * 10;
 const gbp = n => '£' + Math.floor(n).toLocaleString('en-GB');
@@ -56,7 +57,7 @@ export function look(p, sharp = 0) {
 export const reckon = p => { const [a, b] = look(p).ab; return (a + b) / 2; };
 /** The player they would push out of your eleven, and whether they would: 'yes', 'maybe' or null. */
 export function compare(s, p) {
-  const xi = E.pickXI({ ...s, squad: s.squad.map(q => ({ ...q, form: 0, morale: 50, fitness: 100, rest: false })) }).filter(x => x.pos === p.pos).map(x => x.p);
+  const xi = E.pickXI({ ...s, squad: s.squad.map(q => ({ ...q, form: 0, morale: 50, fitness: 100, rest: false, start: false })) }).filter(x => x.pos === p.pos).map(x => x.p);
   const them = xi.sort((a, b) => a.ability - b.ability)[0], [lo, hi] = look(p).ab;
   return { them, better: !them || lo > them.ability ? 'yes' : (lo + hi) / 2 > them.ability ? 'maybe' : null };
 }
@@ -198,9 +199,9 @@ export function listPlayer(s, id) {
   if (!p || p.borrowed || p.away || p.tied === s.season) return false;
   p.listed = !p.listed; return true;
 }
-function offerFor(s, p, lo, hi, asked) {
+export function offerFor(s, p, lo, hi, asked, club) {
   const fee = tens(worth(p) * E.between(lo, hi));
-  return { id: s.nextId++, pid: p.id, club: clubName(s, E.int(0, 1)), fee, max: tens(fee * E.between(1.1, 1.3)), left: 5, asked, pushed: false };
+  return { id: s.nextId++, pid: p.id, club: club || clubName(s, E.int(0, 1)), fee, max: tens(fee * E.between(1.1, 1.3)), left: 5, asked, pushed: false };
 }
 const offerOf = (s, id) => { const o = s.offers.find(x => x.id === id), p = o && s.squad.find(x => x.id === o.pid); return p ? { o, p } : null; };
 export function acceptOffer(s, id) {
@@ -221,21 +222,6 @@ export function rejectOffer(s, id) {
   s.offers = s.offers.filter(o => o !== x.o);
   if (x.o.asked || E.between(0, 1) > 0.35) return false;
   x.p.morale = Math.max(0, x.p.morale - 25); return true;
-}
-
-/* ---------- loaning youngsters out ---------- */
-
-export function lendBlock(s, p) {
-  if (p.age > 21) return 'Only players of 21 and under can go on loan';
-  if (p.injured) return 'Injured';
-  return sellBlock(s, { ...p, tied: null });
-}
-export function lend(s, id) {
-  const p = s.squad.find(x => x.id === id);
-  if (!p || s.live || lendBlock(s, p)) return null;
-  p.away = { club: clubName(s, -1), left: D.LOAN_OUT, from: Math.floor(p.ability) }; p.listed = false;
-  s.offers = s.offers.filter(o => o.pid !== p.id);
-  return p;
 }
 
 /* ---------- what happens while you play ---------- */
@@ -259,20 +245,15 @@ export function afterMatch(s, league) {
   if (stars.length && s.offers.length < 5 && canSpare(s) && s.stats.played > 5 && chance(0.045)) {
     const p = E.pick(stars), o = offerFor(s, p, 1.15, 1.6, false); s.offers.push(o); say.push(`${o.club} want ${p.name} and have bid ${gbp(o.fee)}.`);
   }
-  for (const p of s.squad) if (p.away && --p.away.left <= 0) say.push(home(p));
   s.sinceMarket++;
   if (league && s.round === D.DEADLINE_ROUND) { refreshMarket(s, true); say.push('It is transfer deadline day. Prices are down until your next match.'); }
   else if (s.deadline || s.sinceMarket >= D.MATCHES_PER_MARKET) refreshMarket(s);
   return say;
 }
-function home(p) {
-  const up = Math.floor(p.ability) - p.away.from, club = p.away.club; delete p.away;
-  return `${p.name} is back from ${club}${up > 0 ? `, ${up} better than before` : ''}.`;
-}
 /** Before a new season: borrowed players go back and yours come home. */
 export function endLoans(s) {
   s.squad = s.squad.filter(p => !p.borrowed);
-  s.squad.forEach(p => { if (p.away) home(p); });
+  s.squad.forEach(p => { if (p.away) comeHome(s, p); });
   s.offers = []; s.market = s.market.filter(p => !p.loan);
 }
 

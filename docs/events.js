@@ -2,6 +2,7 @@
 import * as D from './data.js';
 import { cheer, spirit } from './condition.js';
 import { loseBoss, compensation } from './office.js';
+import { ASKS, askStands } from './people.js';
 
 const UNIT = [100, 350, 1200, 5000, 18000];
 const u = (s, n) => Math.round(UNIT[s.tier] * n / 10) * 10;
@@ -192,20 +193,20 @@ export function rollEvent(s, rng) {
   s.lastEvents = [...recent, e.id].slice(-14);
   return { id: e.id, who: e.who ? e.who(s) : null };
 }
-export const eventOf = s => s.desk ? EVENTS.find(e => e.id === s.desk.id) || null : null;
+export const eventOf = s => s.desk ? EVENTS.find(e => e.id === s.desk.id) || (askStands(s) && ASKS.find(e => e.id === s.desk.id)) || null : null;
 export function optionBlock(s, o) {
   if (o.cost && s.cash < o.cost(s)) return 'The club can\'t afford it';
   if (o.own && s.wallet < o.own(s)) return 'You can\'t afford it';
-  return null;
+  return o.no?.(s) || null;
 }
 export function decide(s, i) {
   const e = eventOf(s), o = e?.opts[i];
   if (!o || optionBlock(s, o)) return null;
   if (o.cost) s.cash -= o.cost(s);
   if (o.own) s.wallet -= o.own(s);
-  const who = s.squad.find(p => p.id === s.desk.who);
+  const desk = s.desk, who = s.squad.find(p => p.id === desk.who);
   s.desk = null;
-  return o.go(s, who);
+  return o.go(s, who, s.squad.find(p => p.id === desk.other));
 }
 
 // Big moments. The text holds the clue: `best` is the option it points to.

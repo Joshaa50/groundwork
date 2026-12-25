@@ -5,7 +5,7 @@ const run = s => { E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (
 const best = s => { s.cash = 1e7; for (const r of Object.keys(D.ROLES)) { const h = s.hands.find(h => h.role === r); h.skill = 60; assert.ok(E.hireHand(s, h.id)); } return s; };
 
 test('no two parts of the rules share a name, which would make both vanish', async () => {
-  const seen = {}; for (const f of ['market', 'world', 'stadium', 'office', 'europe', 'staff', 'training']) for (const k of Object.keys(await import(`../docs/${f}.js`))) { assert.ok(!seen[k], `${k} is in ${seen[k]} and ${f}`); seen[k] = f; assert.notEqual(E[k], undefined, k); }
+  const seen = {}; for (const f of ['market', 'world', 'stadium', 'office', 'europe', 'staff', 'training', 'people', 'loans']) for (const k of Object.keys(await import(`../docs/${f}.js`))) { assert.ok(!seen[k], `${k} is in ${seen[k]} and ${f}`); seen[k] = f; assert.notEqual(E[k], undefined, k); }
 });
 test('every skill can be trained, has a coach, and stops at the most training can add', () => {
   for (const [pos, W] of Object.entries(D.SKILLS)) for (const k of Object.keys(W)) { assert.ok(D.ROLES[D.DRILLS[k].by].coach); assert.ok(E.drillsFor({ pos }).includes(k)); }

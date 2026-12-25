@@ -16,7 +16,7 @@ export function marketUI(ui) {
   const look = p => E.look(p, E.sharp(ui.S));
   const tag = (t, c = '') => `<em class="tag ${c}">${t}</em>`;
   const traitTag = p => p.trait && look(p).trait ? tag(D.TRAITS[p.trait].name, p.trait === 'glass' ? 'no' : '') : '';
-  const traitRow = p => !look(p).trait ? [['Character', 'Not known yet', 'txt']] : p.trait ? [[D.TRAITS[p.trait].name, D.TRAITS[p.trait].text, p.trait === 'glass' ? 'bad txt' : 'txt']] : [];
+  const traitRow = p => !look(p).trait ? [['Character', 'Not known yet', 'txt']] : [...(p.trait ? [[D.TRAITS[p.trait].name, D.TRAITS[p.trait].text, p.trait === 'glass' ? 'bad txt' : 'txt']] : []), [E.persona(p).name, E.persona(p).text, `txt ${E.persona(p).tone || ''}`]];
   const upTag = p => ({ yes: tag('Upgrade', 'up'), maybe: tag('Possible upgrade', 'may') })[E.compare(ui.S, p).better] || '';
   const potText = l => l.pot ? span(l.pot) : 'At or past their peak';
   const mine = v => ui.S.squad.find(p => p.id === +v), target = v => ui.S.market.find(p => p.id === +v), anyone = v => target(v) || ui.S.report?.players.find(p => p.id === +v);
@@ -50,7 +50,7 @@ export function marketUI(ui) {
 
   function page() {
     const S = ui.S, n = { buy: '', scout: S.report ? 1 : '', sell: S.offers.length + S.youth.length || '' };
-    return `<div class="pad"><div class="seg" role="group" aria-label="Transfers">${[['buy', 'Buy'], ['scout', 'Scout'], ['sell', 'Sell']].map(([k, t]) => `<button data-act="mpart" data-v="${k}" aria-pressed="${part === k}">${t}${n[k] ? ` <i class="count">${n[k]}</i>` : ''}</button>`).join('')}</div>${{ buy: buyPart, scout: scoutPart, sell: sellPart }[part]()}</div>`;
+    return `<div class="pad"><div class="seg" role="group" aria-label="Transfers">${[['buy', 'Buy'], ['scout', 'Scout'], ['sell', 'Sell'], ['loans', 'Loans']].map(([k, t]) => `<button data-act="mpart" data-v="${k}" aria-pressed="${part === k}">${t}${n[k] ? ` <i class="count">${n[k]}</i>` : ''}</button>`).join('')}</div>${{ buy: buyPart, scout: scoutPart, sell: sellPart, loans: ui.loans }[part]()}</div>`;
   }
   const filter = (v, act) => `<div class="seg slim" role="group" aria-label="Position">${['ANY', 'GK', 'DEF', 'MID', 'FWD'].map(k => `<button data-act="${act}" data-v="${k}" aria-pressed="${v === k}">${k === 'ANY' ? 'All' : k}</button>`).join('')}</div>`;
   const byPos = (a, b) => POS[a.pos] - POS[b.pos] || E.reckon(b) - E.reckon(a);
@@ -88,12 +88,11 @@ export function marketUI(ui) {
   }
 
   function sellPart() {
-    const S = ui.S, who = o => mine(o.pid), away = S.squad.filter(p => p.away), listed = S.squad.filter(p => p.listed), rest = S.squad.filter(p => !p.listed && !p.away && !p.borrowed);
+    const S = ui.S, who = o => mine(o.pid), listed = S.squad.filter(p => p.listed), rest = S.squad.filter(p => !p.listed && !p.away && !p.borrowed);
     const val = p => `<span class="price">${short(E.worth(p))}</span>`;
     return `${S.offers.length ? `<h2 class="sec" style="margin-top:18px">Offers in</h2><div class="rows">${S.offers.map(o => row(who(o), { act: 'offer', sub: `${esc(o.club)}, open for ${matches(o.left)}`, right: `<span class="price good">${short(o.fee)}</span>` }).replace(`data-v="${o.pid}"`, `data-v="${o.id}"`)).join('')}</div>` : ''}
       ${S.youth.length ? `<h2 class="sec">From the academy</h2><div class="rows">${S.youth.map(p => row(p, { act: 'youth' })).join('')}</div>` : ''}
       ${listed.length ? `<h2 class="sec">On the transfer list</h2><div class="rows">${listed.sort(byPos).map(p => row(p, { act: 'player', right: val(p) })).join('')}</div>` : ''}
-      ${away.length ? `<h2 class="sec">Out on loan</h2><div class="rows">${away.map(p => row(p, { act: 'player', sub: `${esc(p.away.club)}, back in ${matches(p.away.left)}` })).join('')}</div>` : ''}
       <h2 class="sec">Your players</h2><div class="rows">${rest.sort(byPos).map(p => row(p, { act: 'player', right: val(p) })).join('')}</div>
       <p class="note" style="margin-top:8px">Prices are what each one is worth. Put a player on the transfer list and clubs bid after your matches, or sell on the spot for less.</p>`;
   }
@@ -145,9 +144,9 @@ export function marketUI(ui) {
   function sellButtons(p) {
     const S = ui.S, why = E.sellBlock(S, p), o = S.offers.find(x => x.pid === p.id), no = E.lendBlock(S, p);
     if (p.borrowed) return `<p class="note">On loan from ${esc(p.borrowed)} until the end of the season.</p>`;
-    if (p.away) return `<p class="note">On loan at ${esc(p.away.club)}, back in ${matches(p.away.left)}. They pay the wages.</p>`;
+    if (p.away) return '';
     return `${o ? `<button class="btn wide" data-act="offer" data-v="${o.id}">${esc(o.club)} offer ${money(o.fee)}</button>` : ''}
-      ${p.age <= 21 ? `<button class="btn wide plain" data-act="lend" data-v="${p.id}" ${no ? 'disabled' : ''}>Send on loan for ${matches(D.LOAN_OUT)}</button><p class="note">They improve faster than on your bench, and the other club pays the wages.</p>` : ''}
+      ${p.age <= D.LOAN_AGE ? `<button class="btn wide plain" data-act="lend" data-v="${p.id}" ${no ? 'disabled' : ''}>Send out on loan</button><p class="note">${no ? `${no}.` : 'Pick a smaller club where they can play every week.'}</p>` : ''}
       <button class="btn wide plain" data-act="list" data-v="${p.id}" ${p.tied === S.season ? 'disabled' : ''}>${p.listed ? 'Take off the transfer list' : 'Put on the transfer list'}</button><p class="note">Worth about ${money(E.worth(p))}. Clubs bid after your matches.${p.owed ? ` ${esc(p.owed)} get 20% of any sale.` : ''}</p>
       <button class="btn wide" data-act="sell" data-v="${p.id}" ${why ? 'disabled' : ''}>Sell now for ${money(E.keeps(p, E.salePrice(p)))}</button>${why ? `<p class="note">${esc(why)}.</p>` : ''}`;
   }
@@ -187,7 +186,6 @@ export function marketUI(ui) {
     pushoffer: v => { const o = ui.S.offers.find(x => x.id === +v), r = E.pushOffer(ui.S, +v); if (!r) return; refresh(); r === 'yes' ? play.coin() : play.groan(); if (r === 'gone') close(); else offerSheet(v); toast(r === 'yes' ? `${o.club} go up to ${money(o.fee)}` : r === 'no' ? `${o.club} will not go higher` : `${o.club} have walked away`); },
     rejectoffer: v => { const sad = E.rejectOffer(ui.S, +v); refresh(); close(); toast(sad ? 'Turned down. The player is not happy, and their morale drops.' : 'Offer turned down'); },
     list: v => { if (E.listPlayer(ui.S, +v)) { refresh(); play.tap(); ui.playerSheet(mine(v)); } },
-    lend: v => { const p = E.lend(ui.S, +v); if (p) { refresh(); close(); toast(`${p.name} joins ${p.away.club} on loan`); } },
     sell: (v, b) => { coins(b); const p = E.sell(ui.S, +v); if (p) { refresh(); close(); play.coin(); ui.badges(); toast(`${p.name} sold`); } },
   };
   document.addEventListener('input', e => { if (e.target.dataset?.slide !== 'bid') return; offer.amount = +e.target.value; document.querySelector('#bidv').textContent = money(offer.amount); });
