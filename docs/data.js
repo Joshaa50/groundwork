@@ -79,6 +79,30 @@ export const APPROACHES = {
   attack:   { name: 'Go for it', att: 5,  def: -5, tire: 1.15 },
 };
 
+// How other clubs play. The numbers are team strength you gain or lose by meeting it with each approach and formation.
+export const PLAYS = {
+  press: { name: 'High press', text: 'They chase everything and leave space behind.', approach: { defend: 1.5, balanced: 0, attack: -1.5 }, formation: { '4-4-2': 0, '4-3-3': -1, '5-3-2': 1 } },
+  wall:  { name: 'Eleven behind the ball', text: 'They sit deep and dare you to break them down.', approach: { defend: -1.5, balanced: 0, attack: 1.5 }, formation: { '4-4-2': 0, '4-3-3': 1, '5-3-2': -1 } },
+  long:  { name: 'Long balls', text: 'They launch it early. Sit back and it keeps coming.', approach: { defend: -1.5, balanced: 0.5, attack: 1 }, formation: { '4-4-2': 0, '4-3-3': -1, '5-3-2': 1 } },
+  pass:  { name: 'Patient passing', text: 'They keep the ball and wait for you to lose your shape.', approach: { defend: 0, balanced: 1, attack: -1 }, formation: { '4-4-2': 1, '4-3-3': 0, '5-3-2': -1 } },
+  open:  { name: 'All-out attack', text: 'They pour forward and forget to come back.', approach: { defend: 1.5, balanced: -0.5, attack: -1 }, formation: { '4-4-2': -0.5, '4-3-3': 1, '5-3-2': -0.5 } },
+};
+// Most seasons bring a change that everyone has to live with. `id` is saved. Clubs are picked when the season starts.
+export const TWISTS = {
+  rich:   { icon: 'coin', text: c => `${c} have a rich new owner and have bought half a team.` },
+  crisis: { icon: 'cross', text: c => `${c} are broke and have sold their best players.` },
+  tv:     { icon: 'eye', text: () => 'A new television deal means sponsors pay 15% more this season.' },
+  wet:    { icon: 'bolt', text: () => 'Forecasters say this will be the wettest season on record.' },
+  kids:   { icon: 'up', text: () => 'New youth coaches in the county. Players of 21 and under improve 30% faster this season.' },
+  mad:    { icon: 'people', text: () => 'The town has gone football mad. Wins bring in a quarter more new fans this season.' },
+};
+export const STAR_SHARE = 0.42;        // share of another club's goals that go to its best striker
+export const AIM_PAY = 0.1;            // what each of the board's three aims pays, as a share of the division's prize
+export const NICKNAMES = {
+  GK: ['The Cat', 'Big Hands', 'The Shutter', 'Safe Pair', 'The Bus'], DEF: ['The Wall', 'Rocky', 'The Bailiff', 'Iron Boots', 'The Gate'],
+  MID: ['The Engine', 'Magic', 'The Professor', 'Twinkle Toes', 'The Clock'], FWD: ['The Hammer', 'Goals', 'The Fox', 'Rocket', 'The Postman'],
+};
+
 export const COLOURS = [
   { id: 'claret', name: 'Claret', main: '#8c1c3a', ink: '#ffffff', trim: '#f3c94b' },
   { id: 'royal',  name: 'Royal blue', main: '#1f4fb5', ink: '#ffffff', trim: '#ffffff' },
@@ -222,6 +246,8 @@ export const BADGES = [
   { id: 'cupb', name: 'Silverware', text: 'Win the cup', pay: 200000, done: s => s.stats.cups >= 1 },
   { id: 'legend', near: s => Math.max(...s.squad.map(p => p.total || 0)) / 60, name: 'On the wall', text: 'See a player off after 60 matches', pay: 5000, done: s => s.legends.length >= 1 },
   { id: 'week', near: s => s.stats.days / 7, name: 'Good habits', text: 'Finish all three jobs on seven days', pay: 2000, done: s => s.stats.days >= 7 },
+  { id: 'aims', near: s => (s.stats.perfect || 0), name: 'Teacher\'s pet', text: 'Meet all three of the board\'s aims in a season', pay: 4000, done: s => s.stats.perfect >= 1 },
+  { id: 'aims25', near: s => (s.stats.aims || 0) / 25, name: 'Man with a plan', text: 'Meet 25 board aims', pay: 60000, done: s => s.stats.aims >= 25 },
   { id: 'estate', name: 'Lord of the manor', text: 'Buy the country estate', pay: 500000, done: s => s.home >= 5 },
 ];
 
@@ -242,7 +268,22 @@ export const skyOf = (round, season) => timeOfYear(round) === 'winter' ? (round 
 
 /* ---------- the transfer market ---------- */
 
-export const FOG = [5, 2, 0];          // how far either side of the truth a first look, a proper look and a full report can be
+// Scouting a player fills in a report, one part at a time. Index = parts done so far.
+export const FOG = [6, 4, 2, 1, 0];              // how far either side of the truth their ability can be
+export const SKILL_FOG = [null, 9, 5, 2, 0];     // the same for each skill. null means nothing is known
+export const POT_FOG = [8, 7, 5, 3, 2];          // and for how good they could get
+export const FULL_REPORT = 4;
+export const REPORT_TIME = 3 * MIN;              // for each part. Playing a match finishes a part at once
+export const SHORTLIST = 12;                     // players you can keep on the list
+// Weights say how much each skill counts towards ability in that position. Shooting decides who scores, stamina who tires.
+export const SKILLS = {
+  GK:  { Reflexes: 4, Handling: 3, Positioning: 3, Kicking: 1, Stamina: 1 },
+  DEF: { Tackling: 4, Heading: 3, Pace: 2, Passing: 2, Shooting: 0.5, Stamina: 1.5 },
+  MID: { Passing: 4, Vision: 3, Tackling: 2, Pace: 2, Shooting: 1.5, Stamina: 2 },
+  FWD: { Shooting: 4, Pace: 3, Heading: 2, Passing: 1.5, Tackling: 0.5, Stamina: 1.5 },
+};
+// Names on the market at once. A refresh swaps about half of those you are not scouting.
+export const MARKET = { GK: 4, DEF: 9, MID: 9, FWD: 6, free: 6, loans: 5 };
 export const PATIENCE = 3;             // offers a club will listen to
 export const SELL_ON = 0.2;            // share of a future sale promised to the club you bought from
 export const SELL_ON_WORTH = 1.12;     // how much better that promise makes your offer look
@@ -251,12 +292,12 @@ export const FREE_FEE = 0.3;           // signing-on fee for someone without a c
 export const LOAN_FEE = 0.22, LOANS_MAX = 2;       // borrowing: share of their value for a full season
 export const LOAN_OUT = 12, LOAN_GROWTH = 1.25;     // lending: matches away, and growth against 1 for playing here
 export const DEADLINE_ROUND = 11, DEADLINE_CUT = 0.85;
-// `watch`: players followed at once. `finds`: names in a report. `eye`: chance of already knowing something about a player for sale.
+// `slots`: players scouted at once. `finds`: names in a report. `eye`: chance of already knowing something about a player for sale.
 export const SCOUTS = [
-  { name: 'A mate with a notebook', cost: 0, watch: 2, finds: 2, eye: 0 },
-  { name: 'Part-time scout', cost: 2000, watch: 2, finds: 3, eye: 0.2 },
-  { name: 'Full-time scout', cost: 14000, watch: 3, finds: 3, eye: 0.4 },
-  { name: 'Chief scout', cost: 90000, watch: 3, finds: 4, eye: 0.6 },
-  { name: 'Video analysts', cost: 500000, watch: 4, finds: 4, eye: 0.8 },
-  { name: 'Worldwide network', cost: 2500000, watch: 5, finds: 5, eye: 1 },
+  { name: 'A mate with a notebook', cost: 0, slots: 3, finds: 2, eye: 0 },
+  { name: 'Part-time scout', cost: 2000, slots: 4, finds: 3, eye: 0.2 },
+  { name: 'Full-time scout', cost: 14000, slots: 5, finds: 3, eye: 0.4 },
+  { name: 'Chief scout', cost: 90000, slots: 6, finds: 4, eye: 0.6 },
+  { name: 'Video analysts', cost: 500000, slots: 7, finds: 4, eye: 0.8 },
+  { name: 'Worldwide network', cost: 2500000, slots: 8, finds: 5, eye: 1 },
 ];

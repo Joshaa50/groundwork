@@ -104,10 +104,70 @@ export const EVENTS = [
   { id: 'statueidea', when: s => s.streak >= 3, ask: s => `${s.streak} wins in a row and the town is buzzing. The mayor offers a parade.`, opts: [
     { label: () => 'Open-top bus', go: s => { crowd(s, 6); s.cash -= u(s, 0.6); return 'Half the town turned out. The bus broke down twice, and you paid for both.'; } },
     { label: () => 'Save it for a trophy', go: s => { mood(s, 5); return 'The players like that. They want the real one.'; } }] },
+  // Some decisions come back to you. A `sequel` only turns up when an earlier choice asked for it.
+  { id: 'trial', ask: () => 'A postman says he was once on the books of a big club. He would like a trial.', opts: [
+    { label: () => 'Give him a week', go: s => { later(s, 'trial2', 4); return 'He turns up at six in the morning, as postmen do.'; } },
+    { label: () => 'Thanks, but no', go: () => 'He leaves a card saying he missed you.' }] },
+  { id: 'trial2', sequel: true, ask: () => 'The postman is still here, and the players have taken to him. He would rather coach than play.', opts: [
+    { label: () => 'Let him take the kids', go: s => { s.squad.filter(q => q.age <= 22).forEach(q => { q.ability = Math.min(q.potential, q.ability + 0.7); }); return 'He knows every drill there is. The young ones are visibly better.'; } },
+    { label: () => 'Make him kit man', go: s => { mood(s, 9); return 'Shirts arrive folded, sorted and before breakfast. Everyone is happier.'; } }] },
+  { id: 'loanshark', ask: s => `A local builder offers ${gbp(u(s, 5))} now, if you pay him ${gbp(u(s, 6))} in a few weeks.`, opts: [
+    { label: () => 'Take it', go: s => { s.cash += u(s, 5); later(s, 'loanshark2', 8); return 'The money is in. He says he will be in touch.'; } },
+    { label: () => 'No debts', go: s => { mood(s, 2); return 'You sleep well.'; } }] },
+  { id: 'loanshark2', sequel: true, ask: () => 'The builder is in reception, sitting on the good chair. He would like his money.', opts: [
+    { label: s => `Pay him ${gbp(u(s, 6))}`, cost: s => u(s, 6), go: () => 'He shakes your hand slightly too hard, and goes.' },
+    { label: () => 'Offer him a sponsor board instead', go: s => { s.cash -= u(s, 3); crowd(s, -3); return 'He takes half in cash and the board. It is enormous. It blocks a whole row.'; } }] },
+  { id: 'timecapsule', ask: () => 'Workmen have found a tin box under the pitch. It says "Do not open until we win something".', opts: [
+    { label: () => 'Open it anyway', go: s => { s.wallet += u(s, 1); return 'Two old programmes, a pipe, and a note that says "Impatient, are we?" The programmes are worth a bit.'; } },
+    { label: () => 'Put it back', go: s => { mood(s, 5); later(s, 'timecapsule2', 7); return 'The players like that. It is something to aim for.'; } }] },
+  { id: 'timecapsule2', sequel: true, ask: () => 'The tin box is back on your desk. The groundsman says it has been humming.', opts: [
+    { label: () => 'Open it with the fans watching', go: s => { crowd(s, 6); mood(s, 3); return 'Inside is the first shirt the club ever wore. Grown men cry. It goes on the wall.'; } },
+    { label: () => 'Bury it deeper', go: s => { mood(s, 4); return 'Some things are better left. The humming stops.'; } }] },
+  { id: 'radio', ask: () => 'Local radio want you for a phone-in. The callers are not known for being gentle.', opts: [
+    { label: () => 'Take every call', go: s => { crowd(s, 3.5); return 'You last two hours. Even Barry from Row F says you are all right.'; } },
+    { label: () => 'Send the captain', go: s => { mood(s, 4); crowd(s, 1); return 'He is charming, and tells everyone about the showers.'; } }] },
+  { id: 'burst', ask: () => 'The last good match ball has gone under a tractor.', opts: [
+    { label: s => `Buy a dozen, ${gbp(u(s, 0.8))}`, cost: s => u(s, 0.8), go: s => { mood(s, 5); return 'They argue about who gets to open the bag.'; } },
+    { label: () => 'Use the old ones', go: s => { mood(s, -4); return 'One of them is egg-shaped. It does wonders for nobody.'; } }] },
+  { id: 'statistician', ask: () => 'A maths teacher has sent you forty pages on why you lose. There are graphs.', opts: [
+    { label: () => 'Read it all', go: s => { s.squad.filter(p => p.pos === 'DEF' || p.pos === 'GK').forEach(p => { p.ability = Math.min(p.potential, p.ability + 0.4); }); return 'Page 31 is about marking at corners. Page 31 is right.'; } },
+    { label: () => 'Invite him to a match', go: s => { crowd(s, 2); mood(s, 2); return 'He brings his whole class. They do the attendance figure for you.'; } }] },
+  { id: 'rivalprank', when: s => !!s.rival, ask: s => `Someone from ${s.rival} has painted your goalposts in their colours.`, opts: [
+    { label: () => 'Paint theirs back', go: s => { mood(s, 8); crowd(s, 1.5); s.cash -= u(s, 0.4); return 'You did not hear it from anyone, but the ladder was yours. The players think it is wonderful.'; } },
+    { label: () => 'Send them the bill', go: s => { s.cash += u(s, 0.6); return 'To general surprise, they pay it.'; } }] },
+  { id: 'interview', when: s => !!kid(s), who: s => kid(s).id, ask: s => `${kid(s).name} has been asked to model underpants.`, opts: [
+    { label: () => 'Good for him', go: s => { crowd(s, 4); mood(s, -2); return 'The posters are at every bus stop. The dressing room will not let it go.'; } },
+    { label: () => 'Football first', go: (s, p) => { if (p) p.ability = Math.min(p.potential, p.ability + 0.8); return 'He sulks for a day, then trains like a man with a point to prove.'; } }] },
+  { id: 'floodpower', when: s => s.parts?.lights >= 1, ask: () => 'The floodlights are keeping half the street awake.', opts: [
+    { label: () => 'Free tickets for the street', go: s => { crowd(s, 4); s.cash -= u(s, 0.5); return 'Nobody complains about the lights now. They complain about the full backs.'; } },
+    { label: () => 'Turn them off at ten', go: s => { crowd(s, 1); return 'Peace. The moths are lost.'; } }] },
+  { id: 'heirloom', when: s => s.season >= 3, ask: () => 'An old supporter has left the club something in her will.', opts: [
+    { label: () => 'Put it towards the club', go: s => { s.cash += u(s, 4); return 'She never missed a home match in fifty years. You name the tea hut after her.'; } },
+    { label: () => 'Spend it on a day out for the fans', go: s => { crowd(s, 6); mood(s, 3); return 'Three coaches to the seaside, all singing her name.'; } }] },
+  { id: 'boots', ask: () => 'A boot maker wants the whole team in bright pink.', opts: [
+    { label: s => `Pink it is, for ${gbp(u(s, 2.5))}`, go: s => { s.cash += u(s, 2.5); mood(s, -4); return 'You can see them from the motorway.'; } },
+    { label: () => 'Black boots only', go: s => { mood(s, 3); crowd(s, 1); return 'The older fans applaud. Quietly, as is their way.'; } }] },
+  { id: 'chant', when: s => s.streak >= 2, ask: () => 'The players want to choose the music they run out to.', opts: [
+    { label: () => 'Let them pick', go: s => { mood(s, 7); return 'It is terrible, and it works.'; } },
+    { label: () => 'It has been a brass band since 1922', go: s => { crowd(s, 2.5); return 'The tuba player weeps with relief.'; } }] },
+  { id: 'slump', when: s => s.form.slice(-3).length === 3 && s.form.slice(-3).every(x => x === 'L'), ask: () => 'Three defeats in a row, and the captain wants a meeting without you.', opts: [
+    { label: () => 'Let them have it out', go: s => { mood(s, 14); return 'There is shouting, then laughing. They come out looking like a team.'; } },
+    { label: () => 'Go in and tell them straight', go: s => { mood(s, Math.random() < 0.5 ? 16 : -4); return s.morale > 45 ? 'You could hear a pin drop. Then someone claps.' : 'You could hear a pin drop. You still can.'; } }] },
+  { id: 'mayor', when: s => s.fans > 1500, ask: () => 'The mayor wants to be seen at the next home match, in the best seat.', opts: [
+    { label: () => 'Give up your own seat', go: s => { s.cash += u(s, 2); return 'You stand behind the goal and have the best afternoon in years. The council grant comes through too.'; } },
+    { label: () => 'There is room on the terrace', go: s => { crowd(s, 3); return 'He is given a pie and a song about his hat. The fans love it.'; } }] },
 ];
+/** Puts something back on the desk a few matches from now. */
+const later = (s, id, n) => { s.later = [...(s.later || []).filter(x => x.id !== id), { id, in: n }]; };
+/** Something you decided earlier that has now come round, if there is one. */
+export function dueEvent(s) {
+  const x = s.later.find(x => x.in <= 0); if (!x) return null;
+  s.later = s.later.filter(y => y !== x);
+  const e = EVENTS.find(e => e.id === x.id); return e && (!e.when || e.when(s)) ? { id: e.id, who: e.who ? e.who(s) : null } : null;
+}
 export function rollEvent(s, rng) {
   const recent = s.lastEvents || [];
-  const pool = EVENTS.filter(e => !recent.includes(e.id) && (!e.when || e.when(s)));
+  const pool = EVENTS.filter(e => !e.sequel && !recent.includes(e.id) && (!e.when || e.when(s)));
   if (!pool.length) return null;
   const e = pool[Math.floor(rng() * pool.length)];
   s.lastEvents = [...recent, e.id].slice(-14);

@@ -14,7 +14,7 @@ export function career({ days = 60, checkins = PLAY.regular, matchesPer = 4 } = 
       chores(s, now);
       if (s.seasonEnd) { log.push({ day: d + 1, ...s.seasonEnd, cash: Math.round(s.cash), fans: s.fans, cap: E.capacity(s), team: +E.ratings(s).all.toFixed(1), b: Object.values(s.buildings).join('.'), biz: Object.values(s.biz).join('.'), site: `${s.site}/${Object.values(s.parts).join('.')} £${s.price}`, wallet: Math.round(s.wallet) }); E.newSeason(s); s.deal = 'steady'; }
       const xi = E.pickXI(s); if (xi.reduce((t, x) => t + x.p.fitness, 0) / 11 < 45) break;
-      const tier = s.tier; E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.min === 60) for (let q = 0; q < 3; q++) { const o = s.live.xi.map(x => { const b = E.bench(s).map(p => [E.subGain(s, x.id, p.id), p.id]).sort((a, c) => c[0] - a[0])[0]; return b && [b[0], x.id, b[1]]; }).filter(Boolean).sort((a, c) => c[0] - a[0])[0]; if (o?.[0] > 1) E.substitute(s, o[1], o[2]); } if (s.live.moment) E.resolveMoment(s, Math.random() < 0.7 ? (MOMENTS[s.live.moment.i] || TALKS[s.live.moment.talk]).best : 0); } { const r = E.finishMatch(s); (clock[tier] ||= []).push([r.money.total - r.money.cup, E.hourly(s, 'clubhouse') + E.hourly(s, 'shop'), E.perHour(s), 25 / E.recoveryPerHour(s)]); } E.newBadges(s);
+      const tier = s.tier; E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, Math.random() < 0.7 ? (MOMENTS[s.live.moment.i] || TALKS[s.live.moment.talk]).best : 0); } { const r = E.finishMatch(s); (clock[tier] ||= []).push([r.money.total - r.money.cup, E.hourly(s, 'clubhouse') + E.hourly(s, 'shop'), E.perHour(s), 25 / E.recoveryPerHour(s)]); } E.newBadges(s);
       if (s.desk) decide(s, 1) ?? decide(s, 0) ?? (s.desk = null);
       now += 60e3; E.tick(s, now);
     }
@@ -42,6 +42,8 @@ function chores(s, now) {
   const reserve = E.wageBill(s) * 1.5;
   if (s.report) { const best = [...s.report.players].sort((a, b) => E.reckon(b) - E.reckon(a))[0]; if (E.takeFind(s, best.id)) { if (s.squad.length > 20) E.sell(s, [...s.squad].filter(p => p.pos === best.pos).sort((a, b) => a.ability - b.ability)[0].id); } else E.dropReport(s); }
   if (s.cash > reserve * 3) E.startTrip(s, 'coast', now);
+  for (const p of [...s.market].filter(p => !p.loan && p.price < s.cash && p.know < 4).sort((a, b) => E.reckon(b) - E.reckon(a))) if (!p.watch && !E.watch(s, p.id, now)) break;
+  for (const p of s.market) if (p.watch && p.know === 4) p.watch = false;
   for (const o of [...s.offers]) if (s.squad.length > 17) E.acceptOffer(s, o.id);
   if (s.cash > (D.SCOUTS[s.scouts + 1]?.cost ?? Infinity) * 3) E.hireScouts(s);
   for (const p of [...s.market].filter(p => !p.loan).sort((a, b) => E.reckon(b) - E.reckon(a))) {
