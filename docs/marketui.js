@@ -24,7 +24,7 @@ export function marketUI(ui) {
 
   function row(p, { act, right = '', tags = '', sub }) {
     const l = E.look(p);
-    return `<button class="row" data-act="${act}" data-v="${p.id}"><span class="who2">${face(p, ui.kit())}<span class="pos">${p.pos}</span></span><span class="mid"><div class="nm">${esc(p.name)}</div><div class="sm">${sub ?? `Age ${p.age}${l.pot ? `, could reach ${span(l.pot)}` : ''}`}</div>${tags ? `<div class="tags">${tags}</div>` : ''}</span>${right}<span class="ab num ${l.sure ? '' : 'est'}">${span(l.ab)}</span></button>`;
+    return `<button class="row" data-act="${act}" data-v="${p.id}"><span class="who2">${face(p, ui.kit())}<span class="pos">${p.pos}</span></span><span class="mid"><div class="nm">${esc(p.name)}</div><div class="sm">${sub ?? `Age ${p.age}${l.pot ? `, peak ${span(l.pot)}` : ''}`}</div>${tags ? `<div class="tags">${tags}</div>` : ''}</span>${right}<span class="ab num ${l.sure ? '' : 'est'}">${span(l.ab)}</span></button>`;
   }
 
   /* ---------- the page ---------- */

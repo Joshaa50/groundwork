@@ -7,6 +7,7 @@ const valid = s => s && s.v === 1 && Array.isArray(s.squad) && Array.isArray(s.t
 const read = k => { try { const s = JSON.parse(store.getItem(k)); return valid(s) ? s : null; } catch { return null; } };
 
 export const load = () => store ? read(KEY) || read(PREV) : null;
+export const previous = () => store ? read(PREV) : null;
 let lastRotate = 0;
 export function save(s) {
   if (!store) return false;

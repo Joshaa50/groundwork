@@ -79,6 +79,21 @@ export const APPROACHES = {
   attack:   { name: 'Go for it', att: 5,  def: -5, tire: 1.15 },
 };
 
+// How other clubs play. The numbers are team strength you gain or lose by meeting it with each approach and formation.
+export const PLAYS = {
+  press: { name: 'High press', text: 'They chase everything and leave space behind.', approach: { defend: 1.5, balanced: 0, attack: -1.5 }, formation: { '4-4-2': 0, '4-3-3': -1, '5-3-2': 1 } },
+  wall:  { name: 'Eleven behind the ball', text: 'They sit deep and dare you to break them down.', approach: { defend: -1.5, balanced: 0, attack: 1.5 }, formation: { '4-4-2': 0, '4-3-3': 1, '5-3-2': -1 } },
+  long:  { name: 'Long balls', text: 'They launch it early. Sit back and it keeps coming.', approach: { defend: -1.5, balanced: 0.5, attack: 1 }, formation: { '4-4-2': 0, '4-3-3': -1, '5-3-2': 1 } },
+  pass:  { name: 'Patient passing', text: 'They keep the ball and wait for you to lose your shape.', approach: { defend: 0, balanced: 1, attack: -1 }, formation: { '4-4-2': 1, '4-3-3': 0, '5-3-2': -1 } },
+  open:  { name: 'All-out attack', text: 'They pour forward and forget to come back.', approach: { defend: 1.5, balanced: -0.5, attack: -1 }, formation: { '4-4-2': -0.5, '4-3-3': 1, '5-3-2': -0.5 } },
+};
+export const STAR_SHARE = 0.42;        // share of another club's goals that go to its best striker
+export const AIM_PAY = 0.1;            // what each of the board's three aims pays, as a share of the division's prize
+export const NICKNAMES = {
+  GK: ['The Cat', 'Big Hands', 'The Shutter', 'Safe Pair', 'The Bus'], DEF: ['The Wall', 'Rocky', 'The Bailiff', 'Iron Boots', 'The Gate'],
+  MID: ['The Engine', 'Magic', 'The Professor', 'Twinkle Toes', 'The Clock'], FWD: ['The Hammer', 'Goals', 'The Fox', 'Rocket', 'The Postman'],
+};
+
 export const COLOURS = [
   { id: 'claret', name: 'Claret', main: '#8c1c3a', ink: '#ffffff', trim: '#f3c94b' },
   { id: 'royal',  name: 'Royal blue', main: '#1f4fb5', ink: '#ffffff', trim: '#ffffff' },
@@ -222,6 +237,8 @@ export const BADGES = [
   { id: 'cupb', name: 'Silverware', text: 'Win the cup', pay: 200000, done: s => s.stats.cups >= 1 },
   { id: 'legend', near: s => Math.max(...s.squad.map(p => p.total || 0)) / 60, name: 'On the wall', text: 'See a player off after 60 matches', pay: 5000, done: s => s.legends.length >= 1 },
   { id: 'week', near: s => s.stats.days / 7, name: 'Good habits', text: 'Finish all three jobs on seven days', pay: 2000, done: s => s.stats.days >= 7 },
+  { id: 'aims', near: s => (s.stats.perfect || 0), name: 'Teacher\'s pet', text: 'Meet all three of the board\'s aims in a season', pay: 4000, done: s => s.stats.perfect >= 1 },
+  { id: 'aims25', near: s => (s.stats.aims || 0) / 25, name: 'Man with a plan', text: 'Meet 25 board aims', pay: 60000, done: s => s.stats.aims >= 25 },
   { id: 'estate', name: 'Lord of the manor', text: 'Buy the country estate', pay: 500000, done: s => s.home >= 5 },
 ];
 
