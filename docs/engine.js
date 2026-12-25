@@ -42,7 +42,7 @@ export const wageBill = s => s.squad.reduce((t, p) => t + (p.away ? 0 : wage(p))
 export function scouted(p) {
   if (p.age >= 27) return null;
   const mid = Math.max(p.ability + 1, p.potential + p.guess);
-  return [Math.round(Math.max(p.ability, mid - 3)), Math.round(mid + 3)];
+  return p.ability >= 94.5 ? null : [Math.min(95, Math.round(Math.max(p.ability, mid - 3))), Math.min(95, Math.round(mid + 3))];
 }
 /** Ability points lost to tired legs. The same in every division, so a drained squad is as big a handicap at the top as at the bottom. */
 export const legsLost = p => D.TIRED_LOSS * Math.pow(1 - p.fitness / 100, 1.3);
@@ -312,7 +312,7 @@ export function kickOff(s) {
   const f = nextFixture(s);
   if (!f || s.live || s.seasonEnd) return null;
   const xi = pickXI(s), n = lineUp(s, f, xi), day = normal(0, DAY_SD);
-  s.live = { cup: !!f.cup, derby: !!f.derby, bonus: s.winBonus, sky: D.skyOf(s.round, s.season), moments: 0, moment: null, home: f.home, opp: f.opp.name, xi: xi.map(x => ({ id: x.p.id, pos: x.pos, on: 0 })), off: [], subs: D.SUBS, att: n.att, def: n.def,
+  s.live = { cup: !!f.cup, derby: !!f.derby, bonus: s.winBonus, sky: World.twistOn(s, 'wet') && s.round % 3 ? 'rain' : D.skyOf(s.round, s.season), moments: 0, moment: null, home: f.home, opp: f.opp.name, xi: xi.map(x => ({ id: x.p.id, pos: x.pos, on: 0 })), off: [], subs: D.SUBS, att: n.att, def: n.def,
     str: n.str + day, min: 0, gf: 0, ga: 0, shots: [0, 0], tire: 0, events: [], gate: f.home ? gate(s, f) : null };
   s.winBonus = false;
   return s.live;
@@ -477,7 +477,7 @@ export function finishMatch(s) {
   s.cash += money.total;
   // Fans drift towards or away from the club; growth slows as the division's ceiling nears.
   const room = clamp(1 - s.fans / Ground.fanCeiling(s), 0, 1), before = s.fans;
-  const swing = (m.derby || m.cup ? 1.6 : 1) * (res === 'W' ? 0.055 * room * (1 + (s.extras.mascot ? 0.1 : 0) + (s.extras.fireworks ? 0.1 : 0)) : res === 'D' ? 0.012 * room : -0.013);
+  const swing = (m.derby || m.cup ? 1.6 : 1) * (res === 'W' ? 0.055 * room * (World.twistOn(s, 'mad') ? 1.25 : 1) * (1 + (s.extras.mascot ? 0.1 : 0) + (s.extras.fireworks ? 0.1 : 0)) : res === 'D' ? 0.012 * room : -0.013);
   // At home the ticket price moves the fan base too. Cheap seats stop winning people over once the division has no more to give.
   const dear = m.gate ? Ground.priceMood(Ground.priceRatio(s)) : 0, mood = dear > 0 ? dear * room : dear;
   if (m.gate && s.newness > 0) s.newness--;
@@ -489,7 +489,7 @@ export function finishMatch(s) {
   s.squad.forEach(p => { if (p.injured) p.injured--; });
   for (const p of s.squad) {
     const on = share.has(p.id), old = Math.floor(p.ability);
-    const ageF = p.age <= 18 ? 1.8 : p.age <= 21 ? 1.5 : p.age <= 24 ? 1.1 : p.age <= 28 ? 0.6 : 0.15, hard = p.trait === 'prodigy' ? 1.5 : 1;
+    const ageF = p.age <= 18 ? 1.8 : p.age <= 21 ? 1.5 : p.age <= 24 ? 1.1 : p.age <= 28 ? 0.6 : 0.15, hard = (p.trait === 'prodigy' ? 1.5 : 1) * (p.age <= 21 && World.twistOn(s, 'kids') ? 1.3 : 1);
     if (p.ability < p.potential) p.ability = Math.min(p.potential, p.ability + D.GROWTH * (1 + 0.3 * s.buildings.training) * ageF * hard * (p.id === s.focus ? 1.6 : 1) * (on ? 1 : p.away ? D.LOAN_GROWTH : 0.35) * between(0.6, 1.4));
     if (Math.floor(p.ability) > old) improved.push(p.name);
     p.mins = on ? Math.round(share.get(p.id) * 90) : 0;
@@ -598,7 +598,7 @@ export function newSeason(s) {
 /** Anyone who gave the club enough matches goes on the wall when they leave. */
 export function remember(s, p) {
   if ((p.total || 0) < D.LEGEND_GAMES) return;
-  s.legends.push({ name: p.name, pos: p.pos, games: p.total, home: !!p.home });
+  s.legends.push({ name: p.name, pos: p.pos, games: p.total, home: !!p.home, age: p.age, nick: p.nick, goals: p.scored || 0 });
   s.legends.sort((a, b) => b.games - a.games); s.legends.length = Math.min(s.legends.length, 15);
 }
 const SQUAD_FLOOR = D.SQUAD_MIN;
@@ -622,7 +622,7 @@ export function moveOn(s, club, now) {
   return n;
 }
 /** What a normal sponsor pays per match in this division. */
-export const cheque = s => Math.round(D.TIERS[s.tier].sponsor * D.MATCH_MONEY);
+export const cheque = s => Math.round(D.TIERS[s.tier].sponsor * D.MATCH_MONEY * (World.twistOn(s, 'tv') ? 1.15 : 1));
 export const bonusCost = s => Math.round(wageBill(s) * 0.6 / 10) * 10;
 export const bizHourly = (s, k, L = s.biz[k]) => L ? D.BUSINESSES[k].hourly * Math.pow(D.BIZ_INCOME_GROWTH, L - 1) * (s.staff[k] ? 1.1 : 1) * (1 + 0.25 * (s.legacy || 0)) : 0;
 export const bizCost = (s, k) => { const v = D.BUSINESSES[k].buy * Math.pow(D.BIZ_COST_GROWTH, s.biz[k]); return Math.round(v / 10) * 10; };

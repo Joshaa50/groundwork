@@ -38,12 +38,23 @@ export function aimsNow(s) {
   return s.aims.map(a => { const A = AIMS[a.id], got = Math.min(A.got(s, a), A.of(a)); return { ...a, text: aimText(a), got, of: A.of(a), done: got >= A.of(a), ends: !!A.ends }; });
 }
 export const aimPay = s => Math.round(D.TIERS[s.tier].prize * D.AIM_PAY / 10) * 10;
-/** Where the papers expect you to finish, from the strength of the squad with everyone fresh. */
+/** Where the papers expect you to finish: the strength of the squad with everyone fresh, and how you did last time if you stayed in this league. */
 export function predicted(s) {
   const us = E.ratings({ ...s, morale: 50, squad: s.squad.map(p => ({ ...p, fitness: 100, injured: 0 })) }).all;
-  return 1 + s.table.filter(t => !t.me && t.str > us).length;
+  const rank = 1 + s.table.filter(t => !t.me && t.str > us).length, last = s.history.at(-1);
+  return last?.tier === s.tier && last.season === s.season - 1 ? Math.round((rank + last.pos) / 2) : rank;
 }
+/** The change this season brings, if any. It has to come before the papers make up their minds. */
+function twist(s) {
+  if (s.season < 2 || E.between(0, 1) > 0.8) return null;
+  const id = E.pick(Object.keys(D.TWISTS).filter(k => k !== s.lastTwist)), order = s.table.filter(t => !t.me).sort((a, b) => a.str - b.str); s.lastTwist = id;
+  if (id !== 'rich' && id !== 'crisis') return { id };
+  const t = id === 'rich' ? E.pick(order.slice(0, 6)) : E.pick(order.slice(-6)); t.str = E.clamp(t.str + (id === 'rich' ? 6 : -6), 15, 95);
+  return { id, club: t.name };
+}
+export const twistOn = (s, id) => s.twist?.id === id;
 export function newWorldSeason(s, late = false) {
+  s.twist = late ? null : twist(s);
   const pos = predicted(s), good = (12 - pos) / 11, n = (lo, hi) => Math.round(lo + (hi - lo) * good);
   s.tipped = pos; s.tally = { clean: 0, home: 0, away: 0, derby: 0, run: 0 }; s.lastRound = [];
   s.stars = Object.fromEntries(s.table.filter(t => !t.me).map(t => [t.name, { name: strikerOf(t.name, s.season), goals: 0 }]));

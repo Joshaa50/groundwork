@@ -159,7 +159,8 @@ function extrasSheet() {
 
 function deskSheet() {
   const e = eventOf(S); if (!e) { S.desk = null; return close(); }
-  sheet(`<h2>On your desk</h2><p class="big">${esc(e.ask(S))}</p><div class="stack">${e.opts.map((o, i) => { const why = optionBlock(S, o); return `<button class="btn wide ${i ? 'plain' : ''}" data-act="decide" data-v="${i}" ${why ? 'disabled' : ''}>${esc(o.label(S))}</button>${why ? `<p class="note">${why}.</p>` : ''}`; }).join('')}</div>`, 'desk');
+  const who = S.desk.who && S.squad.find(p => p.id === S.desk.who);
+  sheet(`<h2>On your desk</h2><div class="memo">${who ? face(who, kit()) : `<span class="logo">${icon('mail')}</span>`}<p class="big">${esc(e.ask(S))}</p></div><div class="stack">${e.opts.map((o, i) => { const why = optionBlock(S, o); return `<button class="btn wide ${i ? 'plain' : ''}" data-act="decide" data-v="${i}" ${why ? 'disabled' : ''}>${esc(o.label(S))}</button>${why ? `<p class="note">${why}.</p>` : ''}`; }).join('')}</div>`, 'desk');
 }
 const POSN = { GK: 'Goalkeeper', DEF: 'Defender', MID: 'Midfielder', FWD: 'Forward' };
 const traitRow = p => p.trait ? [[D.TRAITS[p.trait].name, D.TRAITS[p.trait].text, p.trait === 'glass' ? 'bad txt' : 'txt']] : [];
@@ -173,7 +174,7 @@ function trophySheet() {
   const cup = c => `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M11 5h18v10c0 7-4 11-9 11s-9-4-9-11z" fill="${c}"/><path d="M11 8H5c0 7 3 10 7 10M29 8h6c0 7-3 10-7 10" fill="none" stroke="${c}" stroke-width="2.6"/><path d="M18 25h4v5h6v4H12v-4h6z" fill="${c}"/></svg>`;
   sheet(`<h2>Trophy room</h2>${t.length || S.stats.cups ? `<div class="shelf">${t.map(([n, name]) => `<div>${cup('#e0ac2b')}<b>${name}</b>${n > 1 ? `${n} times` : 'Champions'}</div>`).join('')}${S.stats.cups ? `<div>${cup('#9fb0ba')}<b>The cup</b>${S.stats.cups > 1 ? `${S.stats.cups} times` : 'Winners'}</div>` : ''}</div>` : '<p>The shelves are up and dusted. Now win something to put on them.</p>'}
     <h3 class="mini-h">Club records</h3>${kv([['Biggest win', r.win ? `${r.win.score}, ${esc(r.win.opp)}` : 'None yet'], ['Biggest home crowd', r.crowd ? r.crowd.toLocaleString('en-GB') : 'None yet'], ['Most goals in a season', r.scorer ? `${esc(r.scorer.name)}, ${r.scorer.goals}` : 'None yet'], ['Longest winning run', r.streak]])}
-    <h3 class="mini-h">${S.clubs?.length ? `Clubs before this one</h3>${kv(S.clubs.map(c => [esc(c.name), `${plural(c.seasons, 'season')}, ${plural(c.won, 'win')}`]))}<h3 class="mini-h">` : ''}${S.legends.length ? `Club legends</h3>${kv(S.legends.map(l => [`${esc(l.name)}, ${POSN[l.pos].toLowerCase()}${l.home ? ', from the academy' : ''}`, plural(l.games, 'game')]))}<h3 class="mini-h">` : ''}Badges, ${Object.keys(S.badges).length} of ${D.BADGES.length}</h3><div class="rows">${D.BADGES.map(b => `<div class="kv ${S.badges[b.id] ? '' : 'todo'}"><span><b class="l">${b.name}</b>${b.text}</span><b class="${S.badges[b.id] ? 'good' : ''}">${S.badges[b.id] ? 'Done' : short(b.pay)}</b></div>`).join('')}</div>`);
+    <h3 class="mini-h">${S.clubs?.length ? `Clubs before this one</h3>${kv(S.clubs.map(c => [esc(c.name), `${plural(c.seasons, 'season')}, ${plural(c.won, 'win')}`]))}<h3 class="mini-h">` : ''}${S.legends.length ? `Club legends</h3><div class="wall">${S.legends.map(l => `<div>${face({ age: 35, ...l }, kit())}<b>${esc(l.name)}</b>${l.nick ? `“${esc(l.nick)}”<br>` : ''}${plural(l.games, 'game')}${l.goals ? `, ${plural(l.goals, 'goal')}` : ''}${l.home ? '<br>One of our own' : ''}</div>`).join('')}</div><h3 class="mini-h">` : ''}Badges, ${Object.keys(S.badges).length} of ${D.BADGES.length}</h3><div class="rows">${D.BADGES.map(b => `<div class="kv ${S.badges[b.id] ? '' : 'todo'}"><span><b class="l">${b.name}</b>${b.text}</span><b class="${S.badges[b.id] ? 'good' : ''}">${S.badges[b.id] ? 'Done' : short(b.pay)}</b></div>`).join('')}</div>`);
 }
 /** Coins hop from what was tapped to the balance it pays into. */
 function coins(from, own) {
@@ -276,11 +277,13 @@ function buildingSheet(k) {
 const idCard = (p, text) => `<div class="card">${face(p, kit())}<div><h2>${esc(p.name)}</h2><p>${text}</p></div></div>`;
 function playerSheet(p) {
   const pot = E.scouted(p);
-  sheet(`${idCard(p, `${POSN[p.pos]}, age ${p.age}${p.nick ? `. The fans say “${esc(p.nick)}”` : ''}`)}
+  sheet(`${idCard(p, `${POSN[p.pos]}, age ${p.age}${p.nick ? `. Known as “${esc(p.nick)}”` : ''}`)}
     <div class="facts"><div>Ability<b>${Math.floor(p.ability)}</b></div><div>Could reach<b>${pot ? `${pot[0]}–${pot[1]}` : 'Peak'}</b></div><div>Fitness<b style="color:${fitInk(p.fitness)}">${Math.round(p.fitness)}%</b><i class="meter"><i style="width:${p.fitness}%;background:${fitCol(p.fitness)}"></i></i></div></div>
     ${kv([...traitRow(p), ['Wage', money(E.wage(p)) + ' a match'], ['This season', `${plural(p.goals, 'goal')} in ${plural(p.apps, 'game')}`], ['For the club', `${plural(p.scored ?? p.goals, 'goal')} in ${plural(p.total || 0, 'game')}`], ...(p.stars ? [['Player of the match', p.stars === 1 ? 'Once' : `${p.stars} times`]] : [])])}
     ${p.story?.length ? `<h3 class="mini-h">Their story</h3>${world.storyOf(p)}` : ''}
-    <div class="stack">${pot ? `<button class="btn wide plain" data-act="focus" data-v="${p.id}">${S.focus === p.id ? 'Stop extra coaching' : 'Give extra coaching'}</button><p class="note">One player at a time improves much faster.${S.focus && S.focus !== p.id && find(S.squad, S.focus) ? ` That is ${esc(find(S.squad, S.focus).name)} now.` : ''}</p>` : ''}<button class="btn wide plain" data-act="captain" data-v="${p.id}">${S.captain === p.id ? 'Take the armband back' : 'Make captain'}</button>${S.captain ? '' : '<p class="note">The team is a little stronger whenever its captain plays.</p>'}<button class="btn wide plain" data-act="rest" data-v="${p.id}">${p.rest ? 'Make available again' : 'Rest this player'}</button>
+    <div class="trio3">${pot ? `<button class="btn small plain" data-act="focus" data-v="${p.id}" aria-pressed="${S.focus === p.id}">${icon('up')}${S.focus === p.id ? 'Coached' : 'Coach'}</button>` : ''}<button class="btn small plain" data-act="captain" data-v="${p.id}" aria-pressed="${S.captain === p.id}">${icon('star')}Captain</button><button class="btn small plain" data-act="rest" data-v="${p.id}" aria-pressed="${!!p.rest}">${icon('clock')}${p.rest ? 'Resting' : 'Rest'}</button></div>
+    <p class="note">${pot ? `Extra coaching makes one player improve much faster.${S.focus && S.focus !== p.id && find(S.squad, S.focus) ? ` ${esc(find(S.squad, S.focus).name)} has it now.` : ''} ` : ''}The team is a little stronger when its captain plays.</p>
+    <div class="stack">
     ${market.sellButtons(p)}</div>`);
 }
 function youthSheet(p) {
@@ -300,13 +303,13 @@ function whyRows() {
   const list = E.factors(S).filter(x => x.id !== 'bonus' || S.winBonus), most = Math.max(12, ...list.map(x => Math.abs(x.by * 100)));
   return `<div class="why">${list.map(x => { const n = Math.round(x.by * 100); return `<div><span>${name[x.id](x)}</span><i class="${n < 0 ? 'neg' : ''}"><i style="width:${Math.abs(n) / most * 50}%"></i></i><b class="${n > 0 ? 'good' : n < 0 ? 'bad' : ''}">${n ? `${n > 0 ? '+' : '−'}${Math.abs(n)}` : '0'}</b></div>`; }).join('')}</div><p class="note">Points each one adds to or takes from your win chance.</p>`;
 }
-const vs = (f, mid, sub) => { const me = `<span class="side">${crest('xl')}<b>${esc(S.name)}</b></span>`, op = `<span class="side">${bdg(f.opp.name, 'xl')}<b>${esc(f.opp.name)}</b></span>`; return `<div class="vs">${f.home ? me : op}<span class="mid">${mid}<small>${sub}</small></span>${f.home ? op : me}</div>`; };
+const vs = (f, mid, sub, head) => { const me = `<span class="side">${crest('xl')}<b>${esc(S.name)}</b></span>`, op = `<span class="side">${bdg(f.opp.name, 'xl')}<b>${esc(f.opp.name)}</b></span>`; return `<h2 class="sr">${head}</h2><div class="vs">${f.home ? me : op}<span class="mid">${mid}<small>${sub}</small></span>${f.home ? op : me}</div>`; };
 const arrow = v => v >= 1 ? '<i class="ar good" aria-label="suits you">▲</i>' : v <= -1 ? '<i class="ar bad" aria-label="does not suit you">▼</i>' : '';
 function prematch() {
   lastOdds = Date.now();
   const f = E.nextFixture(S), o = E.outlook(S), gap = Math.round(o.fresh[0] * 100) - Math.round(o.now[0] * 100), left = Math.max(5, o.fit - o.cost), P = D.PLAYS[E.playOf(f.opp.name)], up = E.matchUp(S, f.opp.name);
   const what = f.cup ? `Cup ${f.round.toLowerCase()}` : f.derby ? 'Derby day' : D.TIERS[S.tier].name;
-  sheet(`${vs(f, ring(o.now[0], pct(o.now[0]).replace('under ', '<'), 'lg'), 'to win')}<p class="where">${what}, ${f.home ? `at ${esc(S.ground)}` : 'away from home'}. ${strengthWord(f)}</p>${world.stakesLine()}
+  sheet(`${vs(f, ring(o.now[0], pct(o.now[0]).replace('under ', '<'), 'lg'), 'to win', `Next match: ${esc(f.opp.name)}`)}<p class="where">${what}, ${f.home ? `at ${esc(S.ground)}` : 'away from home'}. ${strengthWord(f)}</p>${world.stakesLine()}
     ${f.cup ? `<p class="hint">${icon('coin')}<span>${f.opp.tier !== S.tier ? `They play in the ${D.TIERS[f.opp.tier].name}. ` : ''}${f.home ? 'Television money' : 'Your share of their gate'} is ${money(E.cupShare(f.opp))}, win or lose.</span></p>` : f.derby ? `<p class="hint">${icon('people')}<span>Fans and players care twice as much about this one.</span></p>` : ''}
     <div class="state"><div class="cap"><span>Team fitness</span><b style="color:${fitInk(o.fit)}">${legsWord(o.fit)}, ${Math.round(o.fit)}%</b></div><i class="meter"><i style="width:${o.fit}%;background:${fitCol(o.fit)}"></i></i>
       ${oddsBar('If you play now', o.now)}${gap >= 1 ? oddsBar(`If you wait ${readyIn(o.wait)}`, o.fresh) : ''}
@@ -439,7 +442,7 @@ function fullTime() {
   const ace = r.best && find(S.squad, r.best.id), star = ace ? `<div class="ace">${face(ace, kit())}<div><small>Player of the match</small><b>${esc(ace.name)}</b><span>${r.best.goals ? plural(r.best.goals, 'goal') : r.best.clean && ['GK', 'DEF'].includes(ace.pos) ? 'Nothing got past' : r.res === 'L' ? 'Deserved better' : { GK: 'Safe hands', DEF: 'A rock all day', MID: 'Ran the game', FWD: 'Never stopped' }[ace.pos]}</span></div></div>` : '';
   const at = E.position(S), k = S.seasonEnd ? null : E.stakes(S), total = rows.pop();
   const score = `<b class="final ${r.res}">${r.home ? `${r.gf}–${r.ga}` : `${r.ga}–${r.gf}`}</b>`, word = `${{ W: 'You won', D: 'A draw', L: 'You lost' }[r.res]}${r.cup?.pens ? `, ${r.cup.pens.join('–')} on penalties` : ''}`;
-  sheet(`${r.cup?.won ? world.stage('You have won the cup!', `${r.gf}–${r.ga} against ${esc(r.opp)} in the final.`, '#c3ced6') : ''}${vs({ home: r.home, opp: { name: r.opp } }, score, word)}${scorers(r)}${world.paper(r.press)}${star}
+  sheet(`${r.cup?.won ? world.stage('You have won the cup!', `${r.gf}–${r.ga} against ${esc(r.opp)} in the final.`, '#c3ced6') : ''}${vs({ home: r.home, opp: { name: r.opp } }, score, word, `${{ W: 'Won', D: 'Drew', L: 'Lost' }[r.res]} ${r.gf}–${r.ga}`)}${scorers(r)}${world.paper(r.press)}${star}
     <div class="tiles"><div><small>Money</small><b class="${total[2]}">${total[1]}</b></div><div><small>League</small><b>${ord(at)}</b><span class="${at < r.was ? 'good' : at > r.was ? 'bad' : ''}">${at < r.was ? `Up from ${ord(r.was)}` : at > r.was ? `Down from ${ord(r.was)}` : 'No change'}</span></div><div><small>Form</small>${dots(S.form)}</div></div>
     ${k ? world.stakesLine() : S.seasonEnd || !zoneText(at) ? '' : `<p class="stakes ${zoneOf(S.tier, at) === 'down' ? 'bad' : 'good'}">${icon('target')}<span>${zoneText(at)}</span></p>`}${tip(r)}
     ${news.length ? `<ul class="news">${news.join('')}</ul>` : ''}<details class="more"><summary>Where the money went</summary>${kv(rows)}</details>
@@ -470,7 +473,7 @@ function almost() {
   return `<h3 class="mini-h">What's next</h3><div class="rows">${list.map(x => `<div class="kv near"><span>${say[x.kind](x)}<div class="prog"><i style="width:${Math.round(x.at * 100)}%"></i></div></span></div>`).join('')}</div>`;
 }
 function dealSheet() {
-  sheet(`<h2>Pick a shirt sponsor</h2><p>One deal for the whole of season ${S.season}. A normal cheque in this division is ${money(E.cheque(S) * E.sponsorLift(S))} a match.</p><div class="rows">${Object.entries(D.DEALS).map(([k, d]) => `<button class="row" data-act="deal" data-v="${k}"><span class="mid"><div class="nm">${d.name}</div><div class="sm wrap">${d.text}</div></span><span class="price">Sign</span></button>`).join('')}</div>`, 'forced');
+  sheet(`<h2>Pick a shirt sponsor</h2><p>One deal for the whole of season ${S.season}. A normal cheque in this division is ${money(E.cheque(S) * E.sponsorLift(S))} a match.</p>${world.twistLine()}<div class="rows">${Object.entries(D.DEALS).map(([k, d]) => `<button class="row" data-act="deal" data-v="${k}"><span class="logo ${k}">${icon({ steady: 'home', winner: 'bolt', goals: 'star', crowd: 'people' }[k])}</span><span class="mid"><div class="nm">${d.name}</div><div class="sm wrap">${d.text}</div></span><span class="price">Sign</span></button>`).join('')}</div>`, 'forced');
 }
 function review() { if (world.review()) { party(); play.win(); } }
 
@@ -553,7 +556,7 @@ const ACT = {
   formation: v => { S.formation = v; refresh(); if (openSheet === 'prematch') again(); },
   approach: v => { S.approach = v; persist(); if (openSheet === 'prematch') return again(); layer.querySelectorAll('[data-act=approach]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); },
   player: v => playerSheet(find(S.squad, v)), youth: v => youthSheet(find(S.youth, v)),
-  captain: v => { S.captain = S.captain === +v ? null : +v; refresh(); playerSheet(find(S.squad, v)); play.win(); },
+  captain: v => { S.captain = S.captain === +v ? null : +v; if (S.captain && !find(S.squad, v).story?.some(x => x[1] === 'Given the captain\'s armband')) E.tell(S, find(S.squad, v), 'Given the captain\'s armband'); refresh(); playerSheet(find(S.squad, v)); play.win(); },
   focus: v => { S.focus = S.focus === +v ? null : +v; refresh(); playerSheet(find(S.squad, v)); play.tap(); },
   moveon: () => sheet(`<h2>Take on a new club</h2><p>Hand over ${esc(S.name)} and start again in the ${D.TIERS[0].name}. You keep your home, car, badges, titles and club legends. The club and the town businesses go.</p>${kv([['Business income, from now on', `+${25 * (S.legacy + 1)}%`, 'good'], ['Sponsor money, from now on', `+${25 * (S.legacy + 1)}%`, 'good']])}<p class="note" style="margin-top:10px">It can't be undone unless you copy a backup code first.</p><label class="nlab" for="nn">New club's name</label><input id="nn" class="nin" maxlength="22" placeholder="Muddy Lane FC" autocomplete="off"><label class="nlab" for="ng">Name of the ground</label><input id="ng" class="nin" maxlength="22" placeholder="The Rec" autocomplete="off"><div class="stack"><button class="btn wide" data-act="domoveon">Take over</button><button class="btn wide plain" data-act="backup">Copy backup code</button></div>`),
   domoveon: () => { const n = E.moveOn(S, { name: $('#nn').value.trim() || 'Muddy Lane FC', ground: $('#ng').value.trim() || 'The Rec', colour: S.colour }, Date.now()); if (!n) return; S = n; tab = 'ground'; refresh(); close(); party(); play.win(); },
@@ -563,7 +566,7 @@ const ACT = {
   kickoff: () => { $('#toast').classList.remove('on'); E.tick(S, Date.now()); if (E.kickOff(S)) { persist(); play.whistle(); showMatch(); } },
   speed: (v, b) => { S.fast = fast = !fast; persist(); b.textContent = fast ? 'Slower' : 'Faster'; },
   skip: () => { while (S.live && S.live.min < 90) { E.playMinute(S); if (S.live.moment) E.resolveMoment(S, null); } fullTime(); },
-  newseason: () => { const gone = E.newSeason(S); refresh(); close(); gone?.length ? world.farewell(gone) : dealSheet(); },
+  newseason: () => { document.querySelectorAll('.party').forEach(e => e.remove()); const gone = E.newSeason(S); refresh(); close(); gone?.length ? world.farewell(gone) : dealSheet(); },
   reopen: () => location.reload(),
   lastsave: () => { const s = Save.previous(); if (!s) return toast('There is no earlier save to go back to.'); S = E.upgradeSave(s); broken = null; persist(); location.reload(); },
   skipinstall: () => { skipInstall = true; render(); },

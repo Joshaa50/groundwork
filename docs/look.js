@@ -7,6 +7,7 @@ const PATHS = {
   mail: '<rect x="3.500" y="6" width="17" height="12.500" rx="1.500"/><path d="M4 7.500l8 6 8-6"/>', shirt: '<path d="M8 3.500l4 2 4-2 5 4-3 4-1-1V20H7V10.500l-1 1-3-4z"/>', hammer: '<path d="M4 20l9-9M9.500 6.500l3-3 8 8-3 3zM9.500 6.500L8 9"/>',
   home: '<path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/>', away: '<path d="M4 17V8.500C4 7 5 6 6.500 6h11C19 6 20 7 20 8.500V17zM4 12h16"/><circle cx="8" cy="18" r="1.800"/><circle cx="16" cy="18" r="1.800"/>', swap: '<path d="M4 8.500h15l-4-4M20 15.500H5l4 4"/>',
   cross: '<path d="M9 4h6v5h5v6h-5v5H9v-5H4V9h5z"/>', book: '<path d="M12 6.500C10 5 7 4.500 4 5v13c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V5c-3-.5-6 0-8 1.500zM12 6.500v13"/>', eye: '<path d="M2.500 12C5 7.500 8.500 5.500 12 5.500s7 2 9.500 6.500c-2.500 4.500-6 6.500-9.500 6.500S5 16.500 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>',
+  no: '<path d="M6 6l12 12M18 6L6 18"/>',
   car: '<path d="M3.500 16.500v-4l2-5.500h13l2 5.500v4zM4 12.500h16"/><circle cx="7.500" cy="17" r="1.800"/><circle cx="16.500" cy="17" r="1.800"/>', clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5.500l3.500 2"/>', whistle: '<circle cx="9" cy="14" r="5.500"/><path d="M9 8.500h12v4h-6.700M9 14h.01"/>', tick: '<path d="M4.500 12.500l5 5 10-11"/>', check: '<path d="M5 9h14v11H5zM9 9V5.500h6V9"/>',
 };
 export const icon = (k, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[k]}</svg>`;

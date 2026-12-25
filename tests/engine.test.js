@@ -222,7 +222,7 @@ test('a season has aims, a boot race, form and results, and pays what the board 
     const e = s.seasonEnd, T = E.standings(s); assert.ok(s.table.every(t => t.form.length === 5)); assert.equal(e.aimPay, e.aims.filter(a => a.done).length * E.aimPay(s)); assert.ok(e.awards.length && e.boot.goals >= 5 && e.boot.goals < 40, `${e.boot.goals}`);
     for (const [name, x] of Object.entries(s.stars)) assert.ok(x.goals <= s.table.find(t => t.name === name).gf);
     const up = T.slice(0, 2).filter(t => !t.me).map(t => t.name); E.newSeason(s); assert.ok(s.pools.every(p => p.length === 11 || p.length === 12)); assert.equal(new Set(s.pools.flat().map(t => t.name)).size, D.TEAM_NAMES.flat().length);
-    if (!e.move) up.forEach(n => assert.ok(s.pools[1].some(t => t.name === n), n));
+    s.twist && assert.ok(D.TWISTS[s.twist.id].text(s.twist.club)); if (!e.move) up.forEach(n => assert.ok(s.pools[1].some(t => t.name === n), n));
   }
 });
 test('what the run-in says is always true', () => {

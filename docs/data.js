@@ -87,6 +87,15 @@ export const PLAYS = {
   pass:  { name: 'Patient passing', text: 'They keep the ball and wait for you to lose your shape.', approach: { defend: 0, balanced: 1, attack: -1 }, formation: { '4-4-2': 1, '4-3-3': 0, '5-3-2': -1 } },
   open:  { name: 'All-out attack', text: 'They pour forward and forget to come back.', approach: { defend: 1.5, balanced: -0.5, attack: -1 }, formation: { '4-4-2': -0.5, '4-3-3': 1, '5-3-2': -0.5 } },
 };
+// Most seasons bring a change that everyone has to live with. `id` is saved. Clubs are picked when the season starts.
+export const TWISTS = {
+  rich:   { icon: 'coin', text: c => `${c} have a rich new owner and have bought half a team.` },
+  crisis: { icon: 'cross', text: c => `${c} are broke and have sold their best players.` },
+  tv:     { icon: 'eye', text: () => 'A new television deal means sponsors pay 15% more this season.' },
+  wet:    { icon: 'bolt', text: () => 'Forecasters say this will be the wettest season on record.' },
+  kids:   { icon: 'up', text: () => 'New youth coaches in the county. Players of 21 and under improve 30% faster this season.' },
+  mad:    { icon: 'people', text: () => 'The town has gone football mad. Wins bring in a quarter more new fans this season.' },
+};
 export const STAR_SHARE = 0.42;        // share of another club's goals that go to its best striker
 export const AIM_PAY = 0.1;            // what each of the board's three aims pays, as a share of the division's prize
 export const NICKNAMES = {
