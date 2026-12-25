@@ -99,7 +99,7 @@ export class MatchView {
     const y = h - foot / 2 + 3, step = (w - 20) / 90;
     g.fillStyle = '#10261a'; g.fillRect(0, h - foot + 8, w, foot); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(10, y, w - 20, 1);
     const v = new Float32Array(92); // each chance swells over a few minutes either side
-    for (const e of this.live.events) if (!e.sub) for (let d = -3; d <= 3; d++) if (v[e.min + d] !== undefined) v[e.min + d] += (e.side ? -1 : 1) * (e.goal ? 1.5 : e.big ? 1.2 : 0.8) * (1 - Math.abs(d) / 4);
+    for (const e of this.live.events) if (!e.sub && !e.card) for (let d = -3; d <= 3; d++) if (v[e.min + d] !== undefined) v[e.min + d] += (e.side ? -1 : 1) * (e.goal ? 1.5 : e.big ? 1.2 : 0.8) * (1 - Math.abs(d) / 4);
     for (let i = 1; i <= this.live.min; i++) { const n = Math.max(-1, Math.min(1, v[i])) * 10; g.fillStyle = n > 0 ? this.mine.main === '#1b1b1b' ? '#fff' : this.mine.trim : '#c4d3c8'; g.fillRect(10 + (i - 1) * step, n > 0 ? y - n : y + 1, Math.max(1, step - 1), Math.abs(n)); }
     for (const e of this.live.events) if (e.goal) { g.fillStyle = '#fff'; g.beginPath(); g.arc(10 + (e.min - .5) * step, e.side ? y + 9 : y - 8, 2.6, 0, 7); g.fill(); }
   }

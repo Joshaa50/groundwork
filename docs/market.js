@@ -136,7 +136,7 @@ export function buy(s, id) {
   s.cash -= price; s.stats.signed++; s.stats.spent += price;
   log(s, { in: true, loan: !!loan, free: !!free, name: p.name, pos: p.pos, club, fee: price });
   s.market = s.market.filter(x => x !== p); s.squad.push(settle(p));
-  if (loan) p.borrowed = club; else p.paid = price;
+  if (loan) p.borrowed = club; else { p.paid = price; E.signOn(p, E.usualYears(p) + (s.seasonEnd ? 1 : 0)); }
   if (free) p.tied = s.season; // no signing for next to nothing and selling the same day
   return p;
 }
@@ -173,7 +173,8 @@ export function sellBlock(s, p) {
 }
 /** What reaches the bank after a promised share goes to the last club. */
 export const keeps = (p, fee) => tens(fee * (p.owed ? 1 - D.SELL_ON : 1));
-export const worth = p => tens(E.value(p) * (p.injured ? 0.7 : 1));
+/** A contract about to end takes a lot off the price, as they could soon leave for nothing. */
+export const worth = p => tens(E.value(p) * (p.injured ? 0.7 : 1) * (p.years <= 1 ? D.LAST_YEAR : 1));
 export const salePrice = p => tens(worth(p) * D.QUICK_SALE);
 function part(s, p, fee, club) {
   const got = keeps(p, fee);
@@ -183,6 +184,8 @@ function part(s, p, fee, club) {
   E.remember(s, p);
   return p;
 }
+/** The bank finds a buyer in a hurry. */
+export const bankSale = (s, p) => { const fee = tens(worth(p) * 0.8); part(s, p, fee, 'another club'); return keeps(p, fee); };
 /** Straight away, to whoever will have them, for less than they are worth. */
 export function sell(s, id) {
   const p = s.squad.find(x => x.id === id);
@@ -303,7 +306,7 @@ export function finishTrip(s) {
 export function takeFind(s, id) {
   const p = s.report?.players.find(x => x.id === id);
   if (!p || s.squad.length >= D.SQUAD_MAX) return null;
-  s.report = null; s.squad.push(settle(p)); if (p.gem) s.stats.gems++;
+  s.report = null; s.squad.push(E.signOn(settle(p), 3)); if (p.gem) s.stats.gems++;
   p.paid = 0; log(s, { in: true, name: p.name, pos: p.pos, club: null, fee: 0 });
   return p;
 }

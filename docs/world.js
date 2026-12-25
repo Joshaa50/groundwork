@@ -76,6 +76,7 @@ export function goldenBoot(s, n = 5) {
 }
 /** What the run-in means: what is won, what is lost, and what the next match could settle. Quiet until six matches are left. */
 export function stakes(s) {
+  if (s.playoff && !s.seasonEnd) return { big: true, text: s.playoff.round ? 'The final. Win this and you are promoted.' : 'Win this and you are one match from promotion.' };
   const left = s.fixtures.length - s.round; if (s.seasonEnd || left > 6 || left < 1) return null;
   const me = s.table[0].pts, others = s.table.filter(t => !t.me).map(t => t.pts), top = s.tier === D.TIERS.length - 1;
   // `k` places are safe: count who could still catch a total, and who is already past it.
@@ -86,7 +87,9 @@ export function stakes(s) {
   if (!top) {
     if (sure(me, 2)) return { good: true, text: 'Promotion is certain. Only the title is left to settle.' };
     if (sure(me + 3, 2)) return { big: true, text: 'Win this and you are promoted.' };
-    if (!gone(best(3), 2) && gone(best(1), 2)) return { big: true, text: 'Only a win keeps promotion alive.' };
+    if (!sure(me, 6) && sure(me + 3, 6) && gone(me + 3 * left, 2)) return { big: true, text: 'Win this and you are in the play-offs.' };
+    if (gone(me + 3 * left, 2) && !gone(best(3), 6) && gone(best(1), 6)) return { big: true, text: 'Only a win keeps the play-offs alive.' };
+    if (!gone(best(3), 2) && gone(best(1), 2)) return { big: true, text: 'Only a win keeps the top two in reach.' };
   } else if (!gone(best(3), 1) && gone(best(1), 1)) return { big: true, text: 'Only a win keeps the title alive.' };
   if (s.tier) {
     if (gone(me + 3 * left, 10)) return { bad: true, text: 'You are going down. Play the rest for pride.' };
@@ -95,7 +98,8 @@ export function stakes(s) {
   }
   const order = E.standings(s), pos = E.position(s), line = top ? 1 : 2;
   if (pos <= line) return { text: `${left} to go, and ${me - order[line].pts || 'no'} ${me - order[line].pts === 1 ? 'point' : 'points'} clear of ${ord(line + 1)}.` };
-  if (!gone(me + 3 * left, line)) return { text: `${left} to go, ${order[line - 1].pts - me || 'no'} ${order[line - 1].pts - me === 1 ? 'point' : 'points'} off ${top ? 'the top' : 'promotion'}.` };
+  if (!gone(me + 3 * left, line)) return { text: `${left} to go, ${order[line - 1].pts - me || 'no'} ${order[line - 1].pts - me === 1 ? 'point' : 'points'} off ${top ? 'the top' : 'the top two'}.${!top && pos <= 6 ? ' You are in the play-off places.' : ''}` };
+  if (!top && pos <= 8 && !gone(me + 3 * left, 6)) return pos <= 6 ? { text: `${left} to go, and you are in the play-off places.` } : { text: `${left} to go, ${order[5].pts - me || 'no'} ${order[5].pts - me === 1 ? 'point' : 'points'} off the play-offs.` };
   if (s.tier && pos >= 9) return { bad: pos > 10, text: pos > 10 ? `${left} to go, ${order[9].pts - me || 'no'} ${order[9].pts - me === 1 ? 'point' : 'points'} from safety.` : `${left} to go, ${me - order[10].pts || 'no'} ${me - order[10].pts === 1 ? 'point' : 'points'} above the drop.` };
   return null;
 }
@@ -109,6 +113,9 @@ export const nickname = p => { const a = D.NICKNAMES[p.pos]; return a[hash(p.nam
 /* ---------- after a match ---------- */
 
 const HEADS = [
+  ['playup', x => x.po?.final && x.res === 'W', ['{US} ARE GOING UP', 'PROMOTED, THE HARD WAY', 'NINETY MINUTES THAT CHANGED {GROUND}']],
+  ['playlost', x => x.po && x.res === 'L', ['SO NEAR, SO FAR', 'PLAY-OFF HEARTBREAK FOR {US}', '{THEM} END THE DREAM']],
+  ['playsemi', x => x.po && x.res === 'W', ['ONE MORE WIN', '{US} ARE IN THE FINAL', '{THEM} BEATEN, AND NOW THE BIG ONE']],
   ['cupwon', x => x.cup?.won, ['{US} LIFT THE CUP', 'IT IS COMING HOME TO {GROUND}', 'CUP KINGS']],
   ['giant', x => x.cup?.giant, ['GIANTS FELLED BY {US}', '{THEM} SENT PACKING', 'DAVID 1, GOLIATH 0', 'WHO ARE {US}? {THEM} KNOW NOW']],
   ['derbywin', x => x.derby && x.res === 'W', ['THE TOWN IS OURS', '{THEM} SILENCED IN THE DERBY', 'BRAGGING RIGHTS TO {US}', 'DERBY DELIGHT']],
@@ -147,7 +154,7 @@ const fresh = (s, list) => { const left = list.filter(t => !s.lastHeads.includes
 export function afterWorld(s, m, x) {
   const row = s.met[m.opp] ??= { w: 0, d: 0, l: 0 }; row[{ W: 'w', D: 'd', L: 'l' }[x.res]]++; row.last = `${m.gf}–${m.ga}`;
   const theirs = m.events.filter(e => e.goal && e.side), star = theirs.filter(e => e.star).length; row.star = (row.star || 0) + star;
-  if (!m.cup) {
+  if (!m.cup && !m.po) {
     s.lastRound = [{ h: m.home ? s.name : m.opp, a: m.home ? m.opp : s.name, hg: m.home ? m.gf : m.ga, ag: m.home ? m.ga : m.gf, me: true }, ...x.played.map(({ h, a, hg, ag }) => ({ h, a, hg, ag }))];
     if (s.stars[m.opp]) s.stars[m.opp].goals += star;
     for (const g of x.played) for (const [club, n] of [[g.h, g.hg], [g.a, g.ag]]) for (let i = 0; i < n; i++) if (s.stars[club] && E.between(0, 1) < D.STAR_SHARE) s.stars[club].goals++;
@@ -160,8 +167,8 @@ export function afterWorld(s, m, x) {
   const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0], goals = m.events.filter(e => e.goal); let us = 0, them = 0, behind = false;
   goals.forEach(e => { e.side ? them++ : us++; if (them > us) behind = true; });
   const last = goals.at(-1), before = s.form.slice(0, -1); let dry = 0; while (dry < before.length && before.at(-1 - dry) !== 'W') dry++;
-  const f = { ...x, gf: m.gf, ga: m.ga, derby: m.derby, last, behind, hero: top && { name: top[0], n: top[1] }, pos: E.position(s), streak: s.streak, dry: x.res === 'W' ? dry : dry + 1, tough: x.edge < -6 };
-  if (m.cup) f.was = f.pos;
+  const f = { ...x, po: m.po, gf: m.gf, ga: m.ga, derby: m.derby, last, behind, hero: top && { name: top[0], n: top[1] }, pos: E.position(s), streak: s.streak, dry: x.res === 'W' ? dry : dry + 1, tough: x.edge < -6 };
+  if (m.cup || m.po) f.was = f.pos;
   const [id, , set] = HEADS.find(h => h[1](f)), usable = set.filter(t => !t.includes('{P}') || f.hero), sur = n => n.split(' ').at(-1);
   const text = fresh(s, usable.length ? usable : ['{US} AND {THEM}, ALL OVER']).replaceAll('{US}', s.name).replaceAll('{THEM}', m.opp).replaceAll('{GROUND}', s.ground).replaceAll('{P}', sur(['late', 'latepoint'].includes(id) ? last?.who || '' : f.hero?.name || ''))
     .replaceAll('{N}', ['', '', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX'][f.hero?.n] || String(f.hero?.n)).replaceAll('{SCORE}', `${m.gf}–${m.ga}`).replaceAll('{MIN}', last?.min).replaceAll('{STREAK}', s.streak).replaceAll('{DRY}', f.dry).toUpperCase();
@@ -194,14 +201,16 @@ export function endWorldSeason(s, order) {
   if (hit === e.aims.length) { e.perfect = Math.round(pay / 2 / 10) * 10; s.wallet += e.perfect; s.stats.perfect++; }
   const boot = goldenBoot(s, 1)[0], by = f => [...played].sort((a, b) => f(b) - f(a))[0];
   const best = by(p => p.goals * (p.pos === 'FWD' ? 1 : 1.4) + (p.seasonStars || 0) * 2.5 + p.apps * 0.12), grown = by(p => p.ability - (p.from ?? p.ability));
-  e.awards = [];
+  e.awards = []; const kid = [...played].filter(p => p.age <= 21).sort((a, b) => (b.ability + b.goals + (b.seasonStars || 0) * 2) - (a.ability + a.goals + (a.seasonStars || 0) * 2))[0];
   if (best) { e.awards.push({ what: 'Player of the season', id: best.id, name: best.name, why: `${best.apps} games, ${best.goals} ${best.goals === 1 ? 'goal' : 'goals'}` }); tell(s, best, `Voted player of the season in the ${T.name}`); }
   if (grown && grown !== best && grown.ability - (grown.from ?? grown.ability) >= 1) e.awards.push({ what: 'Most improved', id: grown.id, name: grown.name, why: `Ability up from ${Math.floor(grown.from)} to ${Math.floor(grown.ability)}` });
+  if (kid && !e.awards.some(a => a.id === kid.id)) e.awards.push({ what: 'Young player of the season', id: kid.id, name: kid.name, why: `Age ${kid.age}, ${kid.apps} games` });
   if (boot?.goals) { e.boot = boot; if (boot.me) { const p = s.squad.find(q => q.id === boot.id); tell(s, p, `Won the golden boot with ${boot.goals} goals`); } }
   if (e.pos === 1 || e.move > 0) s.squad.filter(p => p.apps >= 5).forEach(p => tell(s, p, e.pos === 1 ? `Champions of the ${T.name}` : `Promoted from the ${T.name}`));
   if (e.pos === 1) clip(s, `${s.name} ARE CHAMPIONS`.toUpperCase(), `${T.name}, ${order[e.pos - 1].pts} points`); else if (e.move > 0) clip(s, 'GOING UP'.toUpperCase(), `Promoted from the ${T.name}`);
+  if (e.playoff?.won) clip(s, 'UP THROUGH THE PLAY-OFFS', `Promoted from the ${T.name}`);
   const clubs = (a, b) => order.slice(a, b).filter(t => !t.me).map(t => t.name);
-  e.up = e.tier < D.TIERS.length - 1 ? clubs(0, 2) : []; e.down = e.tier > 0 ? clubs(10, 12) : [];
+  e.up = e.tier < D.TIERS.length - 1 ? [...clubs(0, 2), ...(e.playoff?.winner && e.playoff.winner !== s.name ? [e.playoff.winner] : [])] : []; e.down = e.tier > 0 ? clubs(10, 12) : [];
 }
 /** Other clubs go up and down too, in your division and in the ones you can't see. Every swap is one for one, so no division changes size. */
 export function moveClubs(s) {

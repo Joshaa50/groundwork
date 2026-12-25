@@ -22,8 +22,8 @@ export function worldUI(ui) {
   function tablePart() {
     const s = S(), T = E.standings(s), top = s.tier < topTier, drop = s.tier > 0, up = D.TIERS[s.tier + 1]?.name, down = D.TIERS[s.tier - 1]?.name;
     const bar = (c, i, t) => `<tr class="zone ${c}"><td colspan="6">${i ? icon(i) : ''}${t}</td></tr>`;
-    const head = i => i === 0 ? (top ? bar('up', 'up', `Go up to the ${up}`) : bar('win', 'cup', 'Champions')) : i === (top ? 2 : 1) ? bar('', '', 'Stay in this league') : i === 10 && drop ? bar('down', 'up', `Go down to the ${down}`) : '';
-    return `${steps()}<p class="note mid-note">${top ? 'Finish in the top two to go up a step.' : 'You are at the top. Finish first to be champions.'}${drop ? ' The bottom two go down.' : ' Nobody goes down from here.'}</p>${stakesLine()}
+    const head = i => i === 0 ? (top ? bar('up', 'up', `Go up to the ${up}`) : bar('win', 'cup', 'Champions')) : top && i === 2 ? bar('po', 'swap', 'Play-offs for one more place') : i === (top ? 6 : 1) ? bar('', '', 'Stay in this league') : i === 10 && drop ? bar('down', 'up', `Go down to the ${down}`) : '';
+    return `${steps()}<p class="note mid-note">${top ? 'The top two go up. Third to sixth play off for one more place.' : 'You are at the top. Finish first to be champions.'}${drop ? ' The bottom two go down.' : ' Nobody goes down from here.'}</p>${stakesLine()}
       <h2 class="sec">${D.TIERS[s.tier].name}</h2><div class="tablewrap"><table><thead><tr><th></th><th>Club</th><th>Form</th><th>P</th><th>GD</th><th>Pts</th></tr></thead><tbody>
       ${T.map((t, i) => `${head(i)}<tr class="z-${zoneOf(s.tier, i + 1)} ${t.me ? 'me' : ''}" ${t.me ? '' : `data-act="rivalclub" data-v="${esc(t.name)}"`}><td>${i + 1}</td><td><span class="cl">${crestOf(t.name)}<span>${esc(t.name)}</span>${t.name === s.rival ? `<em class="riv" role="img" aria-label="Your rivals">${icon('bolt')}</em>` : ''}</span></td><td>${dots(t.form)}</td><td>${t.p}</td><td>${t.gf - t.ga > 0 ? '+' : ''}${t.gf - t.ga}</td><td>${t.pts}</td></tr>`).join('')}</tbody></table></div>
       <p class="note mid-note">${icon('bolt')} marks your rivals. Tap any club to see how they play.</p>`;
@@ -74,8 +74,8 @@ export function worldUI(ui) {
   const moves = (list, up) => list.length ? `<p class="movers">${icon('up', up ? 'good' : 'bad down')}${list.map(n => `<span>${bdg(n)}${esc(n)}</span>`).join('')}</p>` : '';
   function review() {
     const s = S(), e = s.seasonEnd, T = D.TIERS[e.tier].name, big = e.pos === 1 || e.move > 0;
-    const head = e.pos === 1 ? 'Champions!' : e.move > 0 ? 'Promoted!' : e.move < 0 ? 'Relegated' : `Finished ${ord(e.pos)}`;
-    const body = e.move > 0 ? `Up to the ${D.TIERS[e.tier + 1].name}. Bigger crowds, better players, bigger bills.` : e.move < 0 ? `You drop to the ${D.TIERS[e.tier - 1].name}. The ground you built is still yours.` : e.pos === 1 ? `Kings of the ${T}. Now defend it.` : e.tier === topTier ? 'Another go at the title next season.' : `Two places go up. You were ${e.pos - 2} short.`;
+    const head = e.pos === 1 ? 'Champions!' : e.move > 0 ? e.playoff?.won ? 'Promoted in the final!' : 'Promoted!' : e.move < 0 ? 'Relegated' : `Finished ${ord(e.pos)}`;
+    const body = e.move > 0 ? `Up to the ${D.TIERS[e.tier + 1].name}. Bigger crowds, better players, bigger bills.` : e.move < 0 ? `You drop to the ${D.TIERS[e.tier - 1].name}. The ground you built is still yours.` : e.pos === 1 ? `Kings of the ${T}. Now defend it.` : e.tier === topTier ? 'Another go at the title next season.' : e.playoff && 'won' in e.playoff ? `Beaten in the play-off ${e.playoff.final ? 'final' : 'semi-final'}. ${esc(e.playoff.winner)} went up instead.` : `The play-offs start at 6th. You were ${plural(e.pos - 6, 'place')} short.`;
     const beat = e.tipped ? e.tipped - e.pos : 0, who = id => s.squad.find(p => p.id === id);
     sheet(`${big ? stage(head, body, e.pos === 1 ? '#f0bd3a' : null) : `<h2>${head}</h2><p>${body}</p>`}
       ${e.tipped ? `<p class="stakes ${beat > 0 ? 'good' : beat < 0 ? 'bad' : ''}">${icon(beat > 0 ? 'up' : 'target')}<span>The papers tipped you for ${ord(e.tipped)}. ${beat > 0 ? `You finished ${plural(beat, 'place')} higher.` : beat < 0 ? `You finished ${plural(-beat, 'place')} lower.` : 'They were spot on.'}</span></p>` : ''}

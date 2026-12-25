@@ -177,6 +177,8 @@ export const TRAITS = {
   hero:     { name: 'Local hero', text: 'Brings extra fans through the gate' },
   glass:    { name: 'Injury prone', text: 'Gets hurt twice as often' },
   prodigy:  { name: 'Hard worker', text: 'Improves half as fast again' },
+  hothead:  { name: 'Hothead', text: 'Gets booked far more often' },
+  loyal:    { name: 'Loyal', text: 'Asks for less in wage talks' },
 };
 export const TRIPS = {
   park:   { name: 'Sunday league pitches', matches: 1, cost: 0.25, gem: 0.05, miss: 0.15, text: 'Cheap and quick. Just don\'t expect miracles.' },
@@ -199,6 +201,7 @@ export const GOALS = [
   { id: 'training', text: 'Build a Training Ground', reward: 300, done: s => s.buildings.training >= 1 },
   { id: 'trip', text: 'Send your scout on a trip', reward: 250, done: s => s.stats.trips >= 1 },
   { id: 'sign', text: 'Sign a player', reward: 250, done: s => s.stats.signed >= 1 },
+  { id: 'boss', text: 'Hire a manager of your own', reward: 300, done: s => s.stats.hired >= 1 },
   { id: 'club2', text: 'Upgrade the Clubhouse to level 2', reward: 400, done: s => s.buildings.clubhouse >= 2 },
   { id: 'stand', text: 'Build the Main Stand', reward: 400, done: s => s.buildings.stand >= 1 },
   { id: 'taxi', text: 'Buy the Taxi Firm', reward: 500, done: s => s.biz.taxi >= 1 },
@@ -207,6 +210,7 @@ export const GOALS = [
   { id: 'cup', text: 'Win a cup tie', reward: 700, done: s => s.stats.cupWins >= 1 },
   { id: 'price', text: 'Set your own ticket price', reward: 300, done: s => s.priceSet },
   { id: 'part1', text: 'Improve a part of the stadium', reward: 500, done: s => Object.values(s.parts).some(Boolean) },
+  { id: 'renew', text: 'Agree a new contract with a player', reward: 400, done: s => s.stats.renewed >= 1 },
   { id: 'win10', text: 'Win 10 matches', reward: 700, done: s => s.stats.won >= 10 },
   { id: 'shop', text: 'Open the Club Shop', reward: 700, done: s => s.buildings.shop >= 1 },
   { id: 'half', text: 'Finish a season in the top half', reward: 1500, done: s => s.stats.bestFinish[0] <= 6 || s.tier > 0 },
@@ -248,6 +252,8 @@ export const BADGES = [
   { id: 'fifteen', near: s => Math.max(...s.squad.map(p => p.goals)) / 15, name: 'Goal machine', text: 'Have a player score 15 in a season', pay: 1500, done: s => (s.records.scorer?.goals || 0) >= 15 },
   { id: 'own', name: 'One of our own', text: 'Have an academy player reach 50 matches', pay: 3000, done: s => s.squad.some(p => p.home && (p.total || 0) >= 50) },
   { id: 'title', name: 'Champions', text: 'Win any division', pay: 5000, done: s => s.stats.titles.some(Boolean) },
+  { id: 'playoff', name: 'The long way up', text: 'Win promotion through the play-offs', pay: 5000, done: s => s.stats.playoffs >= 1 },
+  { id: 'faith', near: s => (s.boss?.games || 0) / 66, name: 'Keeping the faith', text: 'Keep the same manager for 66 matches', pay: 4000, done: s => s.boss?.games >= 66 || s.bosses.some(b => b.games >= 66) },
   { id: 'boss', name: 'Hands off', text: 'Put a manager in charge of a business', pay: 1000, done: s => Object.values(s.staff).some(Boolean) },
   { id: 'hundred', near: s => s.stats.won / 100, name: 'Centurions', text: 'Win 100 matches', pay: 20000, done: s => s.stats.won >= 100 },
   { id: 'car', name: 'Midlife crisis', text: 'Buy the classic convertible', pay: 10000, done: s => s.car >= 3 },
@@ -309,3 +315,41 @@ export const SCOUTS = [
   { name: 'Video analysts', cost: 500000, slots: 7, finds: 4, parts: 2, eye: 0.8 },
   { name: 'Worldwide network', cost: 2500000, slots: 8, finds: 5, parts: 4, eye: 1 },
 ];
+
+/* ---------- the boardroom: managers, contracts, the bank, season tickets, play-offs and discipline ---------- */
+
+// `lean` is the approach a manager likes. The formation they like is theirs alone. `id`s are saved.
+export const NATURES = {
+  calm:   { name: 'Calm', text: 'Defeats hurt morale half as much.' },
+  fiery:  { name: 'Fiery', text: 'Wins lift morale by half as much again, but the team gets more cards.' },
+  teacher: { name: 'Teacher', text: 'Players of 21 and under improve 25% faster.' },
+  strict: { name: 'Strict', text: 'The team gets about half as many cards.' },
+  loved:  { name: 'Charming', text: 'Players ask for 8% less in wage talks.' },
+  tactic: { name: 'Tactician', text: 'Worth a bit more when picking the plan.' },
+};
+export const BOSS_STEP = 8, BOSS_MOST = 1.8;   // skill points above the division's usual that are worth 1 strength, and the most it can be worth
+export const BOSS_NONE = 2;                  // strength lost with nobody in charge
+export const BOSS_OWN = 0.5;                 // strength added when the team plays in the formation its manager likes
+export const BOSS_WAGE = 2.4;                // times what a player of the same number earns
+export const CANDIDATES = 6, CANDIDATES_EVERY = 6;   // managers looking for work, and matches until the list changes
+export const TALKS_PATIENCE = 3;             // offers someone will listen to
+export const COLD = 5;                       // matches before a player who walked out will talk again
+export const YEARS_MOST = 4;
+export const LAST_YEAR = 0.7;                // what a player in the last year of a contract is worth, against 1
+// The bank. Limits by division.
+export const OVERDRAFT = [600, 3500, 18000, 90000, 400000];
+export const LOAN_MOST = [2500, 14000, 70000, 350000, 1600000];
+export const LOAN_MATCHES = 22, LOAN_COST = 0.12, OVERDRAFT_COST = 0.01, BANK_PATIENCE = 4;
+// Season tickets: the discount, and the share of fans who buy at a fair price.
+export const PASSES = [
+  { off: 0, take: 0, name: 'No season tickets', text: 'Everyone pays on the day.' },
+  { off: 0.1, take: 0.25, name: '10% off', text: 'The diehards buy. You keep most of your gate money.' },
+  { off: 0.2, take: 0.42, name: '20% off', text: 'A good lump of money now, and a decent crowd whatever happens.' },
+  { off: 0.35, take: 0.62, name: '35% off', text: 'A full bank account and a full ground, but not much on the gate.' },
+];
+export const HOME_GAMES = 11;
+export const PLAYOFF_PLACES = [3, 6];
+export const BOOKING = 0.09, RED = 0.0028;    // chance per outfield player per match
+export const BOOKED_BAN = 4;                  // yellow cards in a season that bring a one-match ban
+export const SHORT_MAN = 3.5;                 // strength lost with a man sent off
+export const APPEAL = 0.4;                    // chance an appeal is upheld
