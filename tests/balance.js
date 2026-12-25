@@ -17,9 +17,14 @@ export function career({ seasons = 40, skill = 0.7, care = true, leave = true, o
     fit.push(E.teamFitness(s)); const tier = s.tier; E.kickOff(s);
     while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, Math.random() < skill ? (MOMENTS[s.live.moment.i] || TALKS[s.live.moment.talk]).best : 0); }
     const r = E.finishMatch(s); (pay[tier] ||= []).push([r.money.total - r.money.cup, r.made.club, r.made.own]); E.newBadges(s);
-    if (s.desk) decide(s, 1) ?? decide(s, 0) ?? (s.desk = null);
+    if (s.desk) answer(s);
   }
   return { s, log, pay, fit };
+}
+/** Says yes to players who come to see you, as long as you can keep your word. Anything else gets the second answer. */
+function answer(s) {
+  const p = s.squad.find(p => p.id === s.desk.who), ask = E.ASKS.some(a => a.id === s.desk.id);
+  decide(s, ask ? 0 : 1) ?? decide(s, ask ? 1 : 0) ?? (s.desk = null); if (p?.promise?.k === 'games') p.start = true;
 }
 /** Hires whoever is best for each job once it is easily affordable, and lets the assistant set the training. */
 function backroom(s) {

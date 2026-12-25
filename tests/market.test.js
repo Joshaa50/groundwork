@@ -40,7 +40,7 @@ test('listed players attract bids, a sale pays exactly the fee, and the squad ne
 test('loans both ways end when they should', () => {
   const s = club(); s.cash = 1e6; const l = s.market.find(p => p.loan); assert.ok(E.buy(s, l.id)); assert.ok(l.borrowed); assert.equal(E.sell(s, l.id), null);
   const kid = s.squad[4]; kid.age = 18; kid.injured = 0; assert.ok(E.lend(s, kid.id)); assert.ok(!E.pickXI(s).some(x => x.p === kid)); assert.equal(E.sell(s, kid.id), null);
-  for (let i = 0; i < D.LOAN_OUT; i++) play(s); assert.equal(kid.away, undefined);
+  for (let i = 0; i < D.LOAN_TERMS[1]; i++) play(s); assert.equal(kid.away, undefined);
   kid.age = 18; kid.injured = 0; while (!s.seasonEnd) play(s); E.lend(s, kid.id); E.newSeason(s); assert.ok(!s.squad.includes(l)); assert.equal(kid.away, undefined); assert.ok(s.market.every(p => p.club || p.free));
 });
 test('free agents are affordable for a new club but cannot be flipped the same season', () => {
