@@ -295,7 +295,7 @@ function youthSheet(p) {
 /* ---------- legs: how fresh the team is and what that does to the next match ---------- */
 
 const pct = v => v < 0.01 ? 'under 1%' : Math.round(v * 100) + '%';
-const legsWord = f => f >= 90 ? 'Fresh' : f >= 75 ? 'Ready' : f >= 55 ? 'Tiring' : f >= 35 ? 'Tired' : 'Shattered';
+const legsWord = v => { const f = Math.round(v); return f >= 90 ? 'Fresh' : f >= 75 ? 'Ready' : f >= 55 ? 'Tiring' : f >= 35 ? 'Tired' : 'Shattered'; };
 const readyIn = ms => ms < 60e3 ? 'under a minute' : dur(Math.ceil(ms / 60e3) * 60e3);
 const oddsBar = (label, o) => `<div class="odds"><div class="cap"><span>${label}</span><b>${pct(o[0])} to win</b></div><div class="split" role="img" aria-label="Win ${pct(o[0])}, draw ${pct(o[1])}, lose ${pct(o[2])}"><i style="flex:${o[0]}"></i><i style="flex:${o[1]}"></i><i style="flex:${o[2]}"></i></div></div>`;
 /** What is behind the win chance, as bars to the left or right of the middle. */
