@@ -4,6 +4,7 @@ import * as D from './data.js';
 import * as E from './engine.js';
 import { cheer } from './condition.js';
 import { freshHands, level } from './staff.js';
+import { askingMore, dealDone } from './people.js';
 
 const TOP = D.TIERS.length - 1;
 const gbp = n => '£' + Math.round(n).toLocaleString('en-GB');
@@ -94,7 +95,7 @@ export const underpaid = p => !p.borrowed && p.pay !== undefined && E.fairWage(p
 export function openTalks(s, who) {
   if (who.ask) return who.ask;
   if (who.skill !== undefined) return who.ask = { wage: Math.max(2, Math.round(bossFair(who) * E.between(0.95, 1.2))), years: E.int(1, 3), need: E.between(0.88, 0.97), patience: D.TALKS_PATIENCE };
-  const rank = [...s.squad].sort((a, b) => b.ability - a.ability).indexOf(who), k = 1 + (rank < 3 ? 0.12 : rank > 13 ? -0.05 : 0) - (who.trait === 'loyal' ? 0.15 : 0) - (bossIs(s, 'loved') ? 0.08 : 0) + (who.morale < 35 ? 0.1 : who.morale > 70 ? -0.05 : 0);
+  const rank = [...s.squad].sort((a, b) => b.ability - a.ability).indexOf(who), k = 1 + (rank < 3 ? 0.12 : rank > 13 ? -0.05 : 0) - (who.trait === 'loyal' ? 0.15 : 0) - (bossIs(s, 'loved') ? 0.08 : 0) + (who.morale < 35 ? 0.1 : who.morale > 70 ? -0.05 : 0) + askingMore(who);
   return who.ask = { wage: Math.max(1, Math.round(E.fairWage(who) * k * E.between(0.98, 1.1))), years: usualYears(who), need: E.between(0.86, 0.97), patience: D.TALKS_PATIENCE };
 }
 const score = (ask, wage, years) => wage / ask.wage - 0.05 * Math.abs(years - ask.years);
@@ -114,7 +115,7 @@ export function offerTerms(s, who, wage, years) {
   if (score(ask, wage, years) >= Math.min(ask.need, 1)) {
     if (job) { if (s.boss) { const v = verdict(s).mood; s.cash -= payoff(s); goodbye(s, 'Replaced'); cheer(s, v < 0 ? 2 : -3 * v); } who.from = s.season; }
     who.pay = wage; who.years = years + (job && !s.seasonEnd ? 0 : 1); delete who.ask; // a new deal starts when this season ends
-    if (job) appoint(s, who); else { if (who !== s.boss) { s.stats.renewed++; who.morale = Math.min(100, who.morale + 6); } }
+    if (job) appoint(s, who); else { if (who !== s.boss) { s.stats.renewed++; who.morale = Math.min(100, who.morale + 6); dealDone(s, who); } }
     return 'yes';
   }
   if (--ask.patience > 0) return 'no';

@@ -286,6 +286,8 @@ export const BADGES = [
   { id: 'aims25', near: s => (s.stats.aims || 0) / 25, name: 'Man with a plan', text: 'Meet 25 board aims', pay: 60000, done: s => s.stats.aims >= 25 },
   { id: 'drilled', near: s => Math.max(0, ...s.squad.flatMap(p => Object.values(p.learned || {}))) / LEARN_MOST, name: 'Practice makes perfect', text: 'Take a skill as far as training can', pay: 6000, done: s => s.squad.some(p => Object.values(p.learned || {}).some(v => v >= LEARN_MOST)) },
   { id: 'room', near: s => Object.keys(s.room).length / 6, name: 'Safe hands', text: 'Fill every job in the backroom', pay: 3000, done: s => Object.keys(ROLES).every(r => s.room[r]) },
+  { id: 'word', near: s => s.stats.kept / 5, name: 'As good as your word', text: 'Keep five promises to players', pay: 4000, done: s => s.stats.kept >= 5 },
+  { id: 'loanee', near: s => Math.max(0, ...s.squad.map(p => (p.loans || []).reduce((t, l) => t + l.up, 0))) / 3, name: 'Finishing school', text: 'Have a player gain three ability points out on loan', pay: 4000, done: s => s.squad.some(p => (p.loans || []).reduce((t, l) => t + l.up, 0) >= 3) },
   { id: 'estate', name: 'Lord of the manor', text: 'Buy the country estate', pay: 500000, done: s => s.home >= 5 },
 ];
 
@@ -327,7 +329,6 @@ export const SELL_ON_WORTH = 1.12;     // how much better that promise makes you
 export const QUICK_SALE = 0.65;        // share of their value you get for selling on the spot
 export const FREE_FEE = 0.3;           // signing-on fee for someone without a club, as a share of their value
 export const LOAN_FEE = 0.22, LOANS_MAX = 2;       // borrowing: share of their value for a full season
-export const LOAN_OUT = 12, LOAN_GROWTH = 1.25;     // lending: matches away, and growth against 1 for playing here
 export const DEADLINE_ROUND = 11, DEADLINE_CUT = 0.85;
 // `slots`: players scouted at once. `finds`: names in a report. `parts`: report parts finished by each match. `eye`: chance of already knowing something about a player for sale.
 export const SCOUTS = [
@@ -407,3 +408,32 @@ export const COACH_DRILL = 0.8, COACH_BEST = 1.25, COACH_GROWTH = 0.2;   // on t
 export const FIT_COACH = 2;                   // extra fitness back between matches
 export const PHYSIO_LIFT = 0.4, HEAL = 0.3;   // treatment, and the chance each match that an injury clears a match sooner
 export const SCOUT_EXTRA = 0.5, SCOUT_GEM = 0.5;      // chance of an extra report part each match, and more gems
+
+/* ---------- personalities, promises and youngsters out on loan ---------- */
+
+// What a player is like off the pitch. `id`s are saved. `often` is how common each one is, `waits` how many matches they sit out before they come and see you.
+export const PERSONAS = {
+  steady:    { name: 'Down to earth', often: 34, waits: 6, text: 'Takes things as they come.' },
+  rock:      { name: 'Role model', often: 8, waits: 7, tone: 'good', text: 'Lifts everyone\'s morale a little after every match, and young players learn faster around them.' },
+  joker:     { name: 'Joker', often: 8, waits: 6, tone: 'good', text: 'Keeps spirits up after a defeat.' },
+  quiet:     { name: 'Quiet', often: 14, waits: 10, text: 'Rarely asks for anything.' },
+  ambitious: { name: 'Ambitious', often: 15, waits: 5, text: 'Improves 10% faster, but wants a better deal sooner and a bigger stage.' },
+  proud:     { name: 'Proud', often: 13, waits: 4, text: 'Hates the bench, and never forgets a broken promise.' },
+  trouble:   { name: 'Troublemaker', often: 8, waits: 5, tone: 'bad', text: 'Drags the others down when unhappy, and starts rows.' },
+};
+export const ROCK_LIFT = 0.18, JOKER_LIFT = 1, TROUBLE_DRAG = 0.35;   // morale for everyone else after a match
+export const SULKING = 42;                     // morale below this counts as unhappy
+export const ROCK_TEACH = 1.06, DRIVE = 1.1;   // growth of anyone of 21 or under with a role model about, and of ambitious players
+export const FRIENDS = 13, FRIENDS_MOST = 3;   // chance in 100 that any two players are friends, and the most who count
+export const ASK_GAP = 4, ASK_CHANCE = 0.45, ASK_AGAIN = 16;   // matches between visits to your office, the chance of one after that, and matches before the same player is back
+export const GAMES_NEED = 3, GAMES_IN = 8, DEAL_IN = 6;        // a promise of games, and matches you have to sort out a new contract
+export const KEPT = { them: 12, friends: 3 }, BROKEN = { them: -25, friends: -10, rest: -2 };   // morale when you keep your word, and when you don't
+export const GRUDGE = 22, GRUDGE_WAGE = 0.2;   // matches a player holds a broken promise against you, and what it adds to their wage demands
+
+export const LOAN_AGE = 21;
+export const LOAN_TERMS = [6, 12];             // matches away, besides the rest of the season. Everyone comes home in the summer anyway
+export const LOAN_LEAST = 3;                   // matches before you can call someone back
+export const LOAN_PLAYED = 1.5, LOAN_SAT = 0.3;   // growth in a match they play and one they don't, against 1 for playing here
+export const REPORT_EVERY = 4;                 // matches between reports from the other club
+// Small clubs below the lowest division who are glad of a youngster. Strength against the County League's 24 to 41.
+export const FEEDERS = [['Duck Pond Rangers', 10], ['Lower Mudford', 13], ['Bakery Lane', 16], ['Station Hotel FC', 19], ['Gasworks Athletic', 22], ['Hilltop Reserves', 25]];

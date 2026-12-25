@@ -15,6 +15,10 @@ import * as Room from './staff.js';
 export * from './staff.js';
 import * as Train from './training.js';
 export * from './training.js';
+import * as People from './people.js';
+export * from './people.js';
+import * as Loans from './loans.js';
+export * from './loans.js';
 import * as Cond from './condition.js';
 export { shown, spirit, fitnessMod, moraleMod, sessionGain, physioSlots, physioGain, neutral } from './condition.js';
 
@@ -49,7 +53,7 @@ export const value = p => {
 export const fairWage = p => Math.max(1, Math.round(3.6 * D.MATCH_MONEY * Math.pow(1.085, p.ability)));
 /** What a player costs you a match: what their contract says, once they have one. */
 export const wage = p => p.pay ?? fairWage(p);
-export const wageBill = s => s.squad.reduce((t, p) => t + (p.away ? 0 : wage(p)), 0);
+export const wageBill = s => s.squad.reduce((t, p) => t + (p.away ? Math.round(wage(p) * (1 - (p.away.pays ?? 1))) : wage(p)), 0);
 /** What the scouts reckon, not the truth: a six-point window around a slightly wrong guess. A good assistant, `sharp` from 0 to 1, narrows it. */
 export function scouted(p, sharp = 0) {
   if (p.age >= 27) return null;
@@ -107,7 +111,7 @@ export function upgradeSave(s) {
   World.upgradeWorld(s);
   s.euro ??= null;
   Office.upgradeOffice(s);
-  Room.upgradeRoom(s); Train.upgradeTraining(s);
+  Room.upgradeRoom(s); Train.upgradeTraining(s); People.upgradePeople(s); Loans.upgradeLoans(s);
   return s;
 }
 
@@ -244,18 +248,20 @@ export const treat = (s, p) => Cond.treatPlayer(s, p, treatCost(p));
 
 /* ---------- team selection ---------- */
 
+/** Anyone you asked the manager to start comes first, and anyone being rested last. */
+const turn = p => (p.rest ? 1 : 0) - (p.start ? 1 : 0);
 export const available = s => s.squad.filter(p => !p.injured && !p.away && !p.banned);
 export function pickXI(s) {
   const f = D.FORMATIONS[s.formation], xi = [];
   const pool = new Set(available(s));
   for (const [pos, n] of [['GK', 1], ['DEF', f.DEF], ['MID', f.MID], ['FWD', f.FWD]]) {
     for (let i = 0; i < n; i++) {
-      const best = [...pool].filter(p => p.pos === pos).sort((a, b) => a.rest - b.rest || effective(b) - effective(a))[0];
+      const best = [...pool].filter(p => p.pos === pos).sort((a, b) => turn(a) - turn(b) || effective(b) - effective(a))[0];
       if (best) { pool.delete(best); xi.push({ p: best, pos }); } else xi.push({ p: null, pos });
     }
   }
   for (const slot of xi) if (!slot.p) {
-    const best = [...pool].sort((a, b) => a.rest - b.rest || effective(b, slot.pos) - effective(a, slot.pos))[0];
+    const best = [...pool].sort((a, b) => turn(a) - turn(b) || effective(b, slot.pos) - effective(a, slot.pos))[0];
     if (best) { pool.delete(best); slot.p = best; }
   }
   return shuffleRound(xi.filter(x => x.p), pool);
@@ -266,10 +272,10 @@ function shuffleRound(xi, pool) {
   if (![...pool, ...xi.map(x => x.p)].some(two)) return xi;
   for (let n = 0; n < 6; n++) {
     let best = null; const at = x => effective(x.p, x.pos), spare = [...pool].filter(p => !p.rest), offer = (by, go) => { if (by > (best?.by ?? 0.01)) best = { by, go }; };
-    for (const x of xi) for (const p of spare) {
+    for (const x of xi) if (!x.p.start) for (const p of spare) {
       if (Train.suits(p, x.pos) >= 1) offer(effective(p, x.pos) - at(x), () => { pool.delete(p); pool.add(x.p); x.p = p; });
       // Someone on the pitch moves across, and the spare player takes the place they leave.
-      else for (const y of xi) if (y !== x && y.pos === p.pos && two(y.p) && Train.suits(y.p, x.pos) >= 1) offer(effective(y.p, x.pos) + effective(p, y.pos) - at(x) - at(y), () => { pool.delete(p); pool.add(x.p); x.p = y.p; y.p = p; });
+      else for (const y of xi) if (y !== x && y.pos === p.pos && !y.p.start && two(y.p) && Train.suits(y.p, x.pos) >= 1) offer(effective(y.p, x.pos) + effective(p, y.pos) - at(x) - at(y), () => { pool.delete(p); pool.add(x.p); x.p = y.p; y.p = p; });
     }
     if (!best) break; best.go();
   }
@@ -525,10 +531,11 @@ export function finishMatch(s) {
   const best = manOfTheMatch(s, m), around = !league ? [] : played.sort((a, b) => b.say - a.say).slice(0, 3);
   s.squad.forEach(p => { if (p.injured) p.injured--; if (p.injured && rng() < Room.healChance(s)) p.injured--; });
   const feel = { W: Office.bossIs(s, 'fiery') ? 7.5 : 5, D: 0, L: Office.bossIs(s, 'calm') ? -2.5 : -5 }[res] * (m.derby ? 1.6 : 1), first = [...s.squad].sort((a, b) => b.ability - a.ability).slice(0, 13);
+  Loans.playAway(s);
   for (const p of s.squad) {
     const on = share.has(p.id), old = Math.floor(p.ability);
     const ageF = p.age <= 18 ? 1.8 : p.age <= 21 ? 1.5 : p.age <= 24 ? 1.1 : p.age <= 28 ? 0.6 : 0.15, hard = (p.trait === 'prodigy' ? 1.5 : 1) * (p.age <= 21 && World.twistOn(s, 'kids') ? 1.3 : 1) * (p.age <= 21 && Office.bossIs(s, 'teacher') ? 1.25 : 1);
-    if (p.ability < p.potential && !s.idle) p.ability = Math.min(p.potential, p.ability + D.GROWTH * (1 + 0.3 * s.buildings.training) * ageF * hard * Train.growthLift(s, p) * (s.focus.includes(p.id) ? 1.6 : 1) * (on ? 1 : p.away ? D.LOAN_GROWTH : 0.35) * between(0.6, 1.4));
+    if (p.ability < p.potential && !s.idle) p.ability = Math.min(p.potential, p.ability + D.GROWTH * (1 + 0.3 * s.buildings.training) * ageF * hard * Train.growthLift(s, p) * (s.focus.includes(p.id) ? 1.6 : 1) * People.pitchTime(s, p, on) * between(0.6, 1.4));
     if (Math.floor(p.ability) > old) improved.push(p.name);
     const taught = Train.train(s, p, on); if (taught) drills.push(taught);
     p.mins = on ? Math.round(share.get(p.id) * 90) : 0;
@@ -571,9 +578,10 @@ export function finishMatch(s) {
   if (m.po ? Office.playoffResult(s, res === 'W') : s.round >= s.fixtures.length && !Office.inPlayoffs(s, position(s))) endSeason(s);
   else if (!m.po && s.round >= s.fixtures.length) Office.startPlayoffs(s);
   else if (m.po) s.desk = null;
-  else { s.later.forEach(x => x.in--); s.desk = dueEvent(s) || (rng() < D.DESK_CHANCE ? rollEvent(s, rng) : null); const off = office.bans.find(b => b.red); if (off) s.desk = { id: 'sentoff', who: off.id }; }
+  else { s.later.forEach(x => x.in--); s.desk = dueEvent(s) || People.knock(s) || (rng() < D.DESK_CHANCE ? rollEvent(s, rng) : null); const off = office.bans.find(b => b.red); if (off) s.desk = { id: 'sentoff', who: off.id }; }
+  const people = [...People.afterPeople(s, res), ...Loans.afterLoans(s)];
   Office.planAhead(s);
-  return { res, str: m.str, gf: m.gf, ga: m.ga, opp: m.opp, home: m.home, gate: m.gate, money, fans: s.fans - before, improved, drills, hurt, youth: youth?.name, events: m.events, cup, eu: eu && { ...eu, neutral: m.eu.neutral, pens: m.pens }, po: m.po && { ...m.po, pens: m.pens }, bans: office.bans, derby: m.derby, best, around, was, marks, moves, press, names, done, made };
+  return { people, res, str: m.str, gf: m.gf, ga: m.ga, opp: m.opp, home: m.home, gate: m.gate, money, fans: s.fans - before, improved, drills, hurt, youth: youth?.name, events: m.events, cup, eu: eu && { ...eu, neutral: m.eu.neutral, pens: m.pens }, po: m.po && { ...m.po, pens: m.pens }, bans: office.bans, derby: m.derby, best, around, was, marks, moves, press, names, done, made };
 }
 /** Goals count most, then a good day at the back when nothing got past. */
 function manOfTheMatch(s, m) {
