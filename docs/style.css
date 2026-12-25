@@ -221,6 +221,16 @@ textarea { width: 100%; height: 96px; border: 1px solid #aab5ab; border-radius: 
 .ladder .here { background: var(--kit); border-color: var(--kit); color: var(--kit-ink); font-weight: 700; } .ladder .here i, .ladder .here em { color: inherit; }
 tr.zone td { text-align: left; font: 600 14px/1 var(--head); padding: 7px 10px; background: #e6eae3; color: #4a574e; } tr.zone.up td { background: #2b7f45; color: #fff; } tr.zone.win td { background: var(--gold); color: #231c04; } tr.zone.down td { background: #b5342a; color: #fff; }
 tr.z-up:not(.me) td { background: #e2f2e4; } tr.z-down:not(.me) td { background: #fae5e2; } tr.z-win:not(.me) td { background: #fdf3d3; }
+
+/* transfers */
+.seg.slim button { min-height: 38px; font-size: 16px; } .count { font-style: normal; display: inline-block; min-width: 20px; padding: 2px 5px; border-radius: 10px; background: var(--gold); color: #231c04; font-size: 14px; }
+.ab.est { width: 52px; font-size: 19px; color: var(--soft); } .tags { margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px 6px; } .tags .tag { margin-left: 0; }
+.deadline { margin-top: 12px; padding: 11px 14px; border-radius: 8px; background: var(--gold); color: #231c04; font-size: 14px; } .deadline b { display: block; font: 800 22px/1.1 var(--head); }
+.note.alert { background: #fff4d2; color: #4d3a00; padding: 9px 12px; border-radius: 8px; margin: 0 0 10px; }
+.bid { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .bid b { font-size: 34px; } .bid span { font-size: 14px; color: var(--soft); }
+.bidslide { width: 100%; height: 44px; margin: 0; accent-color: var(--good); touch-action: pan-y; }
+.find { margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--line); } .find .btn { margin-top: 10px; }
+.tag.up { background: var(--good); color: #fff; } .tag.may { background: #dfe9f5; color: #1d4470; } .card .tag { margin-left: 0; display: inline-block; margin-top: 6px; }
 .stadium { position: absolute; left: 8px; bottom: 8px; background: rgba(15, 38, 24, .9); color: #fff; border-radius: 8px; padding: 8px 12px; text-align: left; min-height: 44px; } .stadium b { display: block; font: 800 17px/1.1 var(--head); } .stadium span { font-size: 13px; color: #c4d3c8; } .stadium i { font-style: normal; color: var(--gold); } .stadium.can { box-shadow: 0 0 0 2px var(--gold); }
 .price.dim { color: var(--soft); }
 .pricebox { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 8px; } .pricebox .rows { border: 0; } .pricebox .kv { padding: 7px 0; } .pricebox .cap b { font-size: 26px; }

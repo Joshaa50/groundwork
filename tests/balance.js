@@ -40,11 +40,14 @@ function chores(s, now) {
   if (s.wallet > (D.CARS[s.car + 1]?.cost ?? 1e12) * 1.5) E.buyCar(s);
   for (const k in D.EXTRAS) if (s.wallet > D.EXTRAS[k].cost * 2) E.buyExtra(s, k);
   const reserve = E.wageBill(s) * 1.5;
+  if (s.report) { const best = [...s.report.players].sort((a, b) => E.reckon(b) - E.reckon(a))[0]; if (E.takeFind(s, best.id)) { if (s.squad.length > 20) E.sell(s, [...s.squad].filter(p => p.pos === best.pos).sort((a, b) => a.ability - b.ability)[0].id); } else E.dropReport(s); }
   if (s.cash > reserve * 3) E.startTrip(s, 'coast', now);
-  for (const p of [...s.market].sort((a, b) => b.ability - a.ability)) {
+  for (const o of [...s.offers]) if (s.squad.length > 17) E.acceptOffer(s, o.id);
+  if (s.cash > (D.SCOUTS[s.scouts + 1]?.cost ?? Infinity) * 3) E.hireScouts(s);
+  for (const p of [...s.market].filter(p => !p.loan).sort((a, b) => E.reckon(b) - E.reckon(a))) {
     const same = s.squad.filter(q => q.pos === p.pos).sort((a, b) => a.ability - b.ability);
-    if (p.ability > (same[0]?.ability ?? -9) + 4 && p.age < 31 && s.cash - p.price > reserve && p.price < s.cash * 0.6) {
-      E.buy(s, p.id); if (s.squad.length > 18 && same.length > 1) E.sell(s, same[0].id);
+    if (E.reckon(p) > (same[0]?.ability ?? -9) + 4 && p.age < 31 && s.cash - p.price > reserve && p.price < s.cash * 0.6) {
+      if (!E.bid(s, p.id, p.price * 0.9) || s.market.includes(p)) E.buy(s, p.id); if (s.squad.length > 18 && same.length > 1) E.sell(s, same[0].id);
     }
   }
   // Move when there is money to spare, otherwise do the cheapest part. Try a few prices and keep whichever pays best without driving fans off.

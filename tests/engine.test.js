@@ -70,7 +70,7 @@ test('businesses earn while away, managers lift the cap, and money moves only wi
   assert.equal(E.invest(s, 1e9), D.INVEST_LIMIT[0]); assert.equal(E.invest(s, 1), 0); s.cash = 1e6; assert.equal(E.takeDividend(s, 1e9), D.INVEST_LIMIT[0]);
 });
 test('a scouting trip comes home while the app is closed', () => {
-  let found = 0; for (let i = 0; i < 60; i++) { const s = club(); s.cash = 1e5; E.startTrip(s, 'abroad', 0); assert.ok(!E.startTrip(s, 'park', 0)); assert.ok(E.tick(s, 13 * 36e5).includes('trip')); assert.equal(s.trip, null); found += s.youth.length; } assert.ok(found > 40);
+  let found = 0; for (let i = 0; i < 60; i++) { const s = club(); s.cash = 1e5; E.startTrip(s, 'abroad', 0); assert.ok(!E.startTrip(s, 'park', 0)); assert.ok(E.tick(s, 13 * 36e5).includes('trip')); assert.equal(s.trip, null); found += s.report ? 1 : 0; } assert.ok(found > 40);
 });
 
 test('three jobs a day, paid once, with new ones the next morning', () => {
@@ -171,9 +171,20 @@ test('a new club starts against beatable sides, and the league is still whole', 
     assert.ok(s.table[0].me); assert.equal(new Set(s.table.map(t => t.name)).size, 12);
   }
 });
-test('cup draws get harder as the rounds go by', () => {
-  const mean = r => { let t = 0; for (let i = 0; i < 200; i++) { const s = club(); s.round = D.CUP_AFTER[r]; s.cup = { round: r, out: false, tie: null }; const f = E.nextFixture(s); assert.ok(f.cup && f.opp.name !== s.name); if (!r) assert.equal(f.opp.tier, 0); t += f.opp.str; } return t / 200; };
-  const all = [0, 1, 2, 3, 4].map(mean); all.slice(1).forEach((m, i) => assert.ok(m > all[i], all.join()));
+const cupTie = (s, tier, home) => { s.round = D.CUP_AFTER[0]; const o = s.pools[tier].find(x => x.name !== s.name); s.cup = { round: 0, out: false, tie: { name: o.name, str: o.str, tier, home } }; };
+test('any club from any league can come out of the cup draw in every round', () => {
+  for (const r of [0, 1, 2, 3, 4]) {
+    const seen = new Set();
+    for (let i = 0; i < 300; i++) { const s = club(); s.round = D.CUP_AFTER[r]; s.cup = { round: r, out: false, tie: null }; const f = E.nextFixture(s); assert.ok(f.cup && f.opp.name !== s.name); seen.add(f.opp.tier); }
+    assert.equal(seen.size, D.TIERS.length);
+  }
+});
+test('a bigger cup opponent is worth more, at home and away', () => {
+  for (const home of [true, false]) {
+    const pay = D.TIERS.map((_, t) => { const s = club(); s.buildings.terrace = 6; cupTie(s, t, home); return E.purse(s); });
+    pay.slice(1).forEach((p, i) => assert.ok(p > pay[i], pay.join()));
+    const s = club(); cupTie(s, 4, home); const r = play(s); assert.equal(r.money.share, E.cupShare({ tier: 4, home }));
+  }
 });
 test('the money forecast is close to what a defeat pays', () => {
   let gap = 0, n = 0; const s = club();

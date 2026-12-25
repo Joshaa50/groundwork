@@ -1,6 +1,8 @@
 // Game rules only: no DOM, no storage. Every function takes the state and, where time matters, `now`.
 import * as D from './data.js';
 import { MOMENTS, TALKS, rollEvent } from './events.js';
+import { upgradeMarket, refreshMarket, afterMatch, endLoans, finishTrip } from './market.js';
+export * from './market.js';
 import * as Ground from './stadium.js';
 export * from './stadium.js';
 
@@ -8,14 +10,14 @@ let rng = Math.random;
 export const setRng = f => { rng = f; };
 
 const HOUR = 3600e3;
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const between = (a, b) => a + rng() * (b - a);
-const int = (a, b) => Math.floor(between(a, b + 1));
-const pick = a => a[Math.floor(rng() * a.length)];
-const normal = (m, sd) => m + sd * Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const between = (a, b) => a + rng() * (b - a);
+export const int = (a, b) => Math.floor(between(a, b + 1));
+export const pick = a => a[Math.floor(rng() * a.length)];
+export const normal = (m, sd) => m + sd * Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
 const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
 function poisson(l) { const L = Math.exp(-l); let k = 0, p = 1; do { k++; p *= rng(); } while (p > L); return k - 1; }
-function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+export function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 /* ---------- players ---------- */
 
@@ -33,7 +35,7 @@ export const value = p => {
   return Math.round(40 * Math.pow(1.125, p.ability) * youth * t / 10) * 10;
 };
 export const wage = p => Math.max(1, Math.round(3.6 * D.MATCH_MONEY * Math.pow(1.085, p.ability)));
-export const wageBill = s => s.squad.reduce((t, p) => t + wage(p), 0);
+export const wageBill = s => s.squad.reduce((t, p) => t + (p.away ? 0 : wage(p)), 0);
 /** What the scouts reckon, not the truth: a six-point window around a slightly wrong guess. */
 export function scouted(p) {
   if (p.age >= 27) return null;
@@ -86,6 +88,7 @@ export function upgradeSave(s) {
   if (!s.cup) s.cup = { round: D.CUP_AFTER.filter(r => r < s.round).length, out: false, tie: null };
   if (s.live && s.live.subs === undefined) Object.assign(s.live, { subs: D.SUBS, off: [] });
   if (s.live && s.live.moments === undefined) Object.assign(s.live, { moments: 0, moment: null, cup: false });
+  upgradeMarket(s);
   return s;
 }
 
@@ -135,12 +138,10 @@ export function nextFixture(s) {
   return { home, opp, derby: opp.name === s.rival };
 }
 export const cupDue = s => !s.seasonEnd && !s.cup.out && s.cup.round < D.CUP_AFTER.length && s.round === D.CUP_AFTER[s.cup.round];
-/** Later rounds bring in clubs from higher up, which is where the big prizes and the shocks are. */
+/** An open draw: every club in every league has the same chance of coming out of the hat. */
 function drawCup(s) {
-  const r = s.cup.round, [up, from, to] = D.CUP_DRAW[r], t = Math.min(D.TIERS.length - 1, s.tier + (rng() < up ? 1 : 0));
-  const all = s.pools[t].filter(x => x.name !== s.name).sort((a, b) => a.str - b.str);
-  const o = pick(all.slice(Math.floor(all.length * from), Math.ceil(all.length * to)));
-  return { name: o.name, str: o.str, tier: t, home: rng() < 0.5 };
+  const o = pick(s.pools.flatMap((p, tier) => p.map(x => ({ ...x, tier }))).filter(x => x.name !== s.name));
+  return { name: o.name, str: o.str, tier: o.tier, home: rng() < 0.5 };
 }
 
 /* ---------- ground ---------- */
@@ -215,7 +216,7 @@ export function tick(s, now) {
 
 /* ---------- team selection ---------- */
 
-export const available = s => s.squad.filter(p => !p.injured);
+export const available = s => s.squad.filter(p => !p.injured && !p.away);
 export function pickXI(s) {
   const f = D.FORMATIONS[s.formation], xi = [];
   const pool = new Set(available(s));
@@ -251,11 +252,13 @@ function lineUp(s, f, xi, neutral = false) {
   const r = ratings(s, xi), venue = f.home ? HOME_EDGE + D.BUILDINGS.pitch.home[s.buildings.pitch] + Ground.noise(s) : 0, lift = (s.winBonus ? 1.5 : 0) + (s.extras.flags ? 0.5 : 0) + (s.extras.lab ? 1 : 0) + (neutral ? 0 : venue);
   return { att: r.att + lift, def: r.def + lift, str: f.opp.str + (f.home || neutral ? 0 : HOME_EDGE) };
 }
+/** What a cup tie pays on top of the gate. It depends on who you drew, not on you. */
+export const cupShare = tie => Math.round(D.TIERS[tie.tier].sponsor * D.MATCH_MONEY * D.CUP_SHARE[tie.home ? 'home' : 'away']);
 /** Roughly what the next match will add to the club's cash if you don't win it. */
 export function purse(s) {
   const f = nextFixture(s); if (!f) return 0;
   const g = f.home ? gate(s, f, 0.99) : null;
-  return Math.round((g ? g.tickets + g.bar + g.boxes : 0) + cheque(s) * sponsorLift(s) * D.DEALS[s.deal].base + (f.cup ? D.TIERS[s.tier].prize * D.CUP_PRIZE[s.cup.round] * 0.35 : 0) - wageBill(s) - upkeep(s));
+  return Math.round((g ? g.tickets + g.bar + g.boxes : 0) + cheque(s) * sponsorLift(s) * D.DEALS[s.deal].base + (f.cup ? cupShare(f.opp) + D.TIERS[s.tier].prize * D.CUP_PRIZE[s.cup.round] * 0.35 : 0) - wageBill(s) - upkeep(s));
 }
 /** The line of the team furthest behind the rest. */
 export function weakLine(s) {
@@ -312,7 +315,7 @@ function gate(s, f, luck = between(0.88, 1.1), price = s.price) {
   const form = s.form.slice(-5).reduce((t, r) => t + (r === 'W' ? 0.04 : r === 'L' ? -0.03 : 0), 0);
   const heroes = Math.min(3, s.squad.filter(p => p.trait === 'hero').length) * 0.03;
   const pull = 1 + perk(s, 'taxi') + heroes + Ground.pullOfGround(s) + (s.extras.gates ? 0.04 : 0) + (s.extras.station ? 0.12 : 0) + (f.derby ? 0.2 : 0) + (f.cup ? 0.15 : 0);
-  const r = price / Ground.fairPrice(s), want = Math.round(s.fans * (0.92 + form) * pull * luck * Ground.turnout(r)), cap = Ground.capacity(s), crowd = Math.min(want, cap);
+  const r = price / Ground.fairPrice(s), want = Math.round((s.fans * (0.92 + form) * pull + (f.cup ? D.CUP_VISITORS[f.opp.tier] : 0)) * luck * Ground.turnout(r)), cap = Ground.capacity(s), crowd = Math.min(want, cap);
   const sat = Math.min(crowd, Ground.seats(s));
   return { crowd, cap, away: want - crowd, tickets: Math.round((crowd + sat * 0.3) * price * Ground.keep(s)), bar: Math.round(crowd * matchSpend(s) * (1 + perk(s, 'van') + (s.extras.board ? 0.1 : 0))), boxes: Math.round(cheque(s) * D.PARTS.boxes.rent[s.parts.boxes]) };
 }
@@ -427,7 +430,7 @@ export function finishMatch(s) {
   if (m.cup) {
     const r = s.cup.round, tie = s.cup.tie;
     if (res === 'D') { m.pens = shootOut(clamp(0.76 + (m.att - m.str) * 0.004, 0.6, 0.9)); res = m.pens[0] > m.pens[1] ? 'W' : 'L'; }
-    cup = { round: D.CUP_ROUNDS[r], prize: Math.round(T.prize * D.CUP_PRIZE[r] * (res === 'W' ? 1 : 0.35) / 10) * 10, pens: m.pens, won: res === 'W' && r === D.CUP_ROUNDS.length - 1, giant: res === 'W' && tie.tier > s.tier };
+    cup = { tier: tie.tier, share: cupShare(tie), round: D.CUP_ROUNDS[r], prize: Math.round(T.prize * D.CUP_PRIZE[r] * (res === 'W' ? 1 : 0.35) / 10) * 10, pens: m.pens, won: res === 'W' && r === D.CUP_ROUNDS.length - 1, giant: res === 'W' && tie.tier > s.tier };
     if (res === 'W') { s.stats.cupWins++; if (cup.giant) s.stats.giants++; if (cup.won) s.stats.cups++; } else s.cup.out = true;
     s.cup.round++; s.cup.tie = null;
   } else s.fixtures[s.round].forEach(([h, a]) => {
@@ -440,8 +443,8 @@ export function finishMatch(s) {
     }
   });
   // Money
-  const wages = wageBill(s), money = { tickets: m.gate?.tickets || 0, bar: m.gate?.bar || 0, boxes: m.gate?.boxes || 0, sponsor: Math.round(T.sponsor * sponsorLift(s) * D.DEALS[s.deal].base), bonus: Math.round(T.sponsor * ((res === 'W' ? 0.8 : 0) + D.DEALS[s.deal].match(m, res, sponsorLift(s)))), wages: -wages, upkeep: -upkeep(s), cup: cup?.prize || 0, players: m.bonus && res === 'W' ? -bonusCost(s) : 0 };
-  money.total = money.tickets + money.bar + money.boxes + money.sponsor + money.bonus + money.wages + money.upkeep + money.cup + money.players;
+  const wages = wageBill(s), money = { tickets: m.gate?.tickets || 0, bar: m.gate?.bar || 0, boxes: m.gate?.boxes || 0, sponsor: Math.round(T.sponsor * sponsorLift(s) * D.DEALS[s.deal].base), bonus: Math.round(T.sponsor * ((res === 'W' ? 0.8 : 0) + D.DEALS[s.deal].match(m, res, sponsorLift(s)))), wages: -wages, upkeep: -upkeep(s), cup: cup?.prize || 0, share: cup?.share || 0, players: m.bonus && res === 'W' ? -bonusCost(s) : 0 };
+  money.total = money.tickets + money.bar + money.boxes + money.sponsor + money.bonus + money.wages + money.upkeep + money.cup + money.share + money.players;
   s.cash += money.total;
   // Fans drift towards or away from the club; growth slows as the division's ceiling nears.
   const room = clamp(1 - s.fans / Ground.fanCeiling(s), 0, 1), before = s.fans;
@@ -458,7 +461,7 @@ export function finishMatch(s) {
   for (const p of s.squad) {
     const on = share.has(p.id), old = Math.floor(p.ability);
     const ageF = p.age <= 18 ? 1.8 : p.age <= 21 ? 1.5 : p.age <= 24 ? 1.1 : p.age <= 28 ? 0.6 : 0.15, hard = p.trait === 'prodigy' ? 1.5 : 1;
-    if (p.ability < p.potential) p.ability = Math.min(p.potential, p.ability + D.GROWTH * (1 + 0.3 * s.buildings.training) * ageF * hard * (p.id === s.focus ? 1.6 : 1) * (on ? 1 : 0.35) * between(0.6, 1.4));
+    if (p.ability < p.potential) p.ability = Math.min(p.potential, p.ability + D.GROWTH * (1 + 0.3 * s.buildings.training) * ageF * hard * (p.id === s.focus ? 1.6 : 1) * (on ? 1 : p.away ? D.LOAN_GROWTH : 0.35) * between(0.6, 1.4));
     if (Math.floor(p.ability) > old) improved.push(p.name);
     if (!on) continue;
     p.apps++; p.total = (p.total || 0) + 1;
@@ -482,7 +485,6 @@ export function finishMatch(s) {
       s.youth.push(youth);
     }
   }
-  if (++s.sinceMarket >= D.MATCHES_PER_MARKET) refreshMarket(s);
   s.form.push(res); s.stats.played++; s.stats[{ W: 'won', D: 'drawn', L: 'lost' }[res]]++;
   s.lastGate = m.gate || s.lastGate;
   s.streak = res === 'W' ? s.streak + 1 : 0; s.records.streak = Math.max(s.records.streak, s.streak);
@@ -491,9 +493,10 @@ export function finishMatch(s) {
   for (const p of s.squad) if (p.goals > (s.records.scorer?.goals || 0)) s.records.scorer = { name: p.name, goals: p.goals };
   if (!m.cup) s.round++;
   s.live = null;
+  const moves = afterMatch(s, !m.cup);
   if (s.round >= s.fixtures.length) endSeason(s);
   else if (rng() < D.DESK_CHANCE) s.desk = rollEvent(s, rng);
-  return { res, str: m.str, gf: m.gf, ga: m.ga, opp: m.opp, home: m.home, gate: m.gate, money, fans: s.fans - before, improved, hurt, youth: youth?.name, events: m.events, cup, derby: m.derby, best, around, was, marks };
+  return { res, str: m.str, gf: m.gf, ga: m.ga, opp: m.opp, home: m.home, gate: m.gate, money, fans: s.fans - before, improved, hurt, youth: youth?.name, events: m.events, cup, derby: m.derby, best, around, was, marks, moves };
 }
 /** Goals count most, then a good day at the back when nothing got past. */
 function manOfTheMatch(s, m) {
@@ -546,6 +549,7 @@ export function newSeason(s) {
     s.fans = Math.round(s.fans * (e.move > 0 ? 1.3 : 0.85));
   }
   s.pools.forEach((p, t) => { const [lo, hi] = D.TIERS[t].strength; p.forEach(x => { x.str = clamp(x.str + normal(0, 2), lo, hi); }); });
+  endLoans(s);
   const leaving = [];
   s.squad.forEach(p => {
     p.age++; p.injured = 0; p.fitness = 100;
@@ -560,7 +564,7 @@ export function newSeason(s) {
   return leaving.map(p => p.name);
 }
 /** Anyone who gave the club enough matches goes on the wall when they leave. */
-function remember(s, p) {
+export function remember(s, p) {
   if ((p.total || 0) < D.LEGEND_GAMES) return;
   s.legends.push({ name: p.name, pos: p.pos, games: p.total, home: !!p.home });
   s.legends.sort((a, b) => b.games - a.games); s.legends.length = Math.min(s.legends.length, 15);
@@ -569,73 +573,6 @@ const SQUAD_FLOOR = D.SQUAD_MIN;
 function neededPos(s) {
   const n = pos => s.squad.filter(p => p.pos === pos).length;
   return n('GK') < 1 ? 'GK' : n('DEF') < 5 ? 'DEF' : n('MID') < 4 ? 'MID' : 'FWD';
-}
-
-/* ---------- transfers ---------- */
-
-export function refreshMarket(s) {
-  s.sinceMarket = 0;
-  const base = D.TIERS[s.tier].market;
-  s.market = shuffle(['GK', 'DEF', 'DEF', 'MID', 'MID', 'FWD', 'FWD']).map(pos => {
-    const p = makePlayer(s, pos, clamp(normal(base, 6), base - 12, base + 10), int(18, 33));
-    p.price = Math.round(value(p) * between(0.9, 1.45) / 10) * 10;
-    return p;
-  });
-}
-export function buyBlock(s, p) {
-  if (s.squad.length >= D.SQUAD_MAX) return 'Squad is full';
-  if ((p.price || 0) > s.cash) return `You need £${(p.price - Math.floor(s.cash)).toLocaleString('en-GB')} more`;
-  return null;
-}
-export function buy(s, id) {
-  const p = s.market.find(x => x.id === id);
-  if (!p || buyBlock(s, p)) return null;
-  s.cash -= p.price; delete p.price;
-  s.market = s.market.filter(x => x !== p); s.squad.push(p); s.stats.signed++;
-  return p;
-}
-export const salePrice = p => Math.round(value(p) * 0.75 * (p.injured ? 0.7 : 1) / 10) * 10;
-export function sell(s, id) {
-  const p = s.squad.find(x => x.id === id);
-  if (!p || s.squad.length <= D.SQUAD_MIN || s.live) return null;
-  s.squad = s.squad.filter(x => x !== p); s.cash += salePrice(p); remember(s, p);
-  return p;
-}
-/** One low offer per player. Returns 'yes', 'no' (price stands) or 'gone' (they walk away). */
-export function haggle(s, id) {
-  const p = s.market.find(x => x.id === id);
-  if (!p || p.firm || buyBlock(s, { price: haggled(p) })) return null;
-  const r = rng();
-  if (r < 0.5 + s.home * 0.03) { p.price = haggled(p); return buy(s, id) ? 'yes' : null; }
-  if (r > 0.9) { s.market = s.market.filter(x => x !== p); return 'gone'; }
-  p.firm = true; return 'no';
-}
-export const haggled = p => Math.round(p.price * 0.8 / 10) * 10;
-
-/* ---------- scouting trips ---------- */
-
-export const tripCost = (s, k) => Math.max(30, Math.round(40 * Math.pow(1.125, D.TIERS[s.tier].market) * D.TRIPS[k].cost * 0.6 / 10) * 10);
-export const tripTime = (s, k) => D.TRIPS[k].time * (1 - 0.07 * s.car);
-export function tripBlock(s, k) {
-  if (s.trip) return 'Your scout is already away';
-  if (s.youth.length >= 8) return 'Decide on the players waiting first';
-  return s.cash < tripCost(s, k) ? `You need £${(tripCost(s, k) - Math.floor(s.cash)).toLocaleString('en-GB')} more` : null;
-}
-export function startTrip(s, k, now) {
-  if (tripBlock(s, k)) return false;
-  s.cash -= tripCost(s, k); s.trip = { k, start: now, end: now + tripTime(s, k) }; s.stats.trips++;
-  return true;
-}
-function finishTrip(s) {
-  const k = s.trip.k, T = D.TRIPS[k], base = D.TIERS[s.tier].market; s.trip = null;
-  if (rng() < T.miss) return { k, player: null };
-  const pos = pick(['GK', 'DEF', 'DEF', 'MID', 'MID', 'FWD', 'FWD']), gem = rng() < { park: 0.04, coast: 0.08, abroad: 0.2 }[k];
-  const p = gem ? makePlayer(s, pos, normal(base - 4, 3), int(16, 19), base + between(18, 32))
-    : k === 'abroad' ? makePlayer(s, pos, normal(base - 4, 4), int(17, 21), base + between(4, 14))
-    : makePlayer(s, pos, normal(base + (k === 'coast' ? 3 : -3), 4), int(18, 29));
-  p.found = true; p.gem = gem; if (gem) { s.stats.gems++; p.trait ??= 'prodigy'; }
-  s.youth.push(p);
-  return { k, player: p.id, gem };
 }
 
 /* ---------- your own money ---------- */
@@ -734,6 +671,8 @@ export function closeTo(s, now) {
   for (const b of D.BADGES) if (b.near && !s.badges[b.id]) out.push({ kind: 'badge', name: b.name, text: b.text, at: b.near(s) });
   if (!d.paid) out.push({ kind: 'day', got: d.jobs.filter(j => j.got >= j.of).length, at: d.jobs.reduce((t, j) => t + j.got / j.of, 0) / 3 });
   if (g && goalDone(s)) out.push({ kind: 'goal', text: g.text, at: 1 });
+  const want = s.market.filter(p => p.watch).sort((a, b) => a.price - b.price)[0];
+  if (want) out.push({ kind: 'target', name: want.name, left: want.price - s.cash, at: s.cash / want.price });
   const p = [...s.squad].filter(p => p.ability < p.potential).sort((a, b) => b.ability % 1 - a.ability % 1)[0];
   if (p) out.push({ kind: 'player', name: p.name, to: Math.floor(p.ability) + 1, at: p.ability % 1 });
   return out.map(x => ({ ...x, at: Math.max(0, Math.min(1, x.at)) })).filter(x => x.at > 0.05).sort((a, b) => b.at - a.at).slice(0, 3);
