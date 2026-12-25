@@ -118,7 +118,7 @@ export function marketUI(ui) {
   function reportSheet() {
     const S = ui.S, r = S.report; if (!r) return;
     const full = S.squad.length >= D.SQUAD_MAX;
-    sheet(`<h2>Your scout is back</h2><p>Pick one to sign. There is no fee, but the others will go elsewhere.</p>${r.players.map(p => { const l = E.look(p); return `<div class="find">${idCard(p, `${POSN[p.pos]}, age ${p.age}<br>${upTag(p)}`)}${report(p)}${kv([['Could reach', potText(l)], ...traitRow(p), ['Wage', wageOf(p)]])}<button class="btn wide" data-act="takefind" data-v="${p.id}" ${full ? 'disabled' : ''}>Sign ${esc(p.name)}</button>${scoutBox(p)}</div>`; }).join('')}
+    sheet(`<h2>Your scout is back</h2><p>Pick one to sign. There is no fee, but the others will go elsewhere.</p>${r.players.map(p => { const l = E.look(p); return `<div class="find">${idCard(p, `${POSN[p.pos]}, age ${p.age}<br>${upTag(p)}`)}${scoutBox(p)}${report(p)}${kv([['Could reach', potText(l)], ...traitRow(p), ['Wage', wageOf(p)]])}<button class="btn wide" data-act="takefind" data-v="${p.id}" ${full ? 'disabled' : ''}>Sign ${esc(p.name)}</button></div>`; }).join('')}
       <div class="stack">${full ? '<p class="note">Your squad is full. Sell someone and come back to this report.</p>' : ''}<button class="btn wide plain" data-act="dropreport">None of them</button></div>`, 'report');
   }
   /** Redraws the open sheet in place. */
