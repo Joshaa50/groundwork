@@ -362,3 +362,10 @@ main.ground .plan, main.town .plan { margin-bottom: 0; } main.ground .stadium, m
 .cardic { width: 13px; height: 18px; border-radius: 3px; background: #f2c21b; flex: none; margin: 2px 4px 0 5px; } .cardic.red { background: #d3291c; } .ev.sentoff { background: #f9deda; font-weight: 600; }
 .cupline.four { grid-template-columns: repeat(4, 1fr); margin-bottom: 12px; } .eugroup { margin-bottom: 10px; } .eugroup th:nth-child(3) { width: 34px; }
 tr.zone.po td { background: #cfe0f3; color: #1c3a5e; } tr.z-po:not(.me) td { background: #edf4fb; }
+
+/* training and the backroom */
+.vacant { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; border: 2px dashed #a9b5aa; color: var(--soft); } .vacant .ic { width: 20px; height: 20px; }
+.drillno { flex: none; min-width: 44px; text-align: right; } .drillno b { display: block; font-size: 24px; line-height: 1; } .drillno small { font: 800 15px/1.2 var(--head); }
+.row .mid .track { display: block; margin-top: 6px; height: 7px; } .track .won, s.won { background: var(--gold); } s.won { display: inline-block; width: 14px; height: 9px; border-radius: 3px; }
+.drillpick[aria-pressed=true] { background: #e3f0e0; } .dotpick { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #8a958d; } .drillpick[aria-pressed=true] .dotpick { border: 7px solid var(--good); } .drillpick:disabled { color: var(--soft); }
+.check:disabled { opacity: .65; }

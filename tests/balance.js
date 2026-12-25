@@ -21,6 +21,13 @@ export function career({ seasons = 40, skill = 0.7, care = true, leave = true, o
   }
   return { s, log, pay, fit };
 }
+/** Hires whoever is best for each job once it is easily affordable, and lets the assistant set the training. */
+function backroom(s) {
+  if (globalThis.process.env.NOROOM) { s.focus = [[...s.squad].sort((a, b) => (b.potential - b.ability) - (a.potential - a.ability))[0].id]; return; }
+  for (const r of Object.keys(D.ROLES)) { const h = s.hands.filter(h => h.role === r)[0]; if (h && !s.seasonEnd && s.cash > E.hireCost(s, h) * 5 + E.wageBill(s) * 2 && E.handLevel(s, h) > E.level(s, r) + 0.2) E.hireHand(s, h.id); }
+  s.focus = [...s.squad].sort((a, b) => (b.potential - b.ability) - (a.potential - a.ability)).slice(0, E.extraSlots(s)).map(p => p.id);
+  if (!E.adviseAll(s) && !s.room.assistant) for (const p of s.squad) if (!p.drill && p.potential - p.ability < 2) { const k = E.drillsFor(p).slice(0, 3).find(k => !E.drillBlock(p, k)); if (k) E.setDrill(s, p, k); }
+}
 const worth = (s, p) => { const g = E.forecastGate(s, p); return (g.tickets + g.bar) * (1 + g.fans / s.fans * 12); };
 function chores(s, care) {
   // The cheapest session that brings the team back up, and the physio for whoever needs it most.
@@ -29,7 +36,7 @@ function chores(s, care) {
     if (s.cash > E.wageBill(s) * 4) for (const p of [...E.available(s)].sort((a, b) => a.fitness - b.fitness).slice(0, 2)) if (p.fitness < 65) E.treat(s, p);
   }
   if (E.bossWorth(s) < -0.5 && s.jobs[0]) { const b = s.jobs[0]; if (E.bossWorth(s, b) > 0.5 && s.cash > E.payoff(s) * 4) { const a = E.openTalks(s, b); E.offerTerms(s, b, a.wage, a.years); } }
-  E.claimDay(s); s.focus = [...s.squad].sort((a, b) => (b.potential - b.ability) - (a.potential - a.ability))[0].id;
+  E.claimDay(s); backroom(s);
   E.collect(s, 'clubhouse'); E.collect(s, 'shop'); while (E.claimGoal(s));
   if (s.crews === 1 && s.cash > D.SECOND_CREW_COST * 1.5) E.hireCrew(s);
   for (const p of [...s.youth]) (p.ability > 18 && E.promoteYouth(s, p.id)) || E.releaseYouth(s, p.id);

@@ -29,10 +29,11 @@ export function officeUI(ui) {
         <p class="stakes ${v.mood > 0 ? 'good' : v.mood < 0 ? 'bad' : ''}">${icon('people')}<span>${v.text}</span></p></div>
       ${kv([['Worth to the team', worth(w), tone(w)], ['Won, drawn, lost', `${b.won}, ${b.drawn}, ${b.lost}`], ...(b.honours ? [['Titles and promotions', b.honours]] : []), ['Wage', `${money(b.pay)} a match`], ['Contract', ends(b), b.years <= 1 ? 'bad' : '']])}
       <div class="two2"><button class="btn plain" data-act="talk" data-v="${b.id}" ${E.talkBlock(s, b) ? 'disabled' : ''}>New contract</button><button class="btn plain bad" data-act="sack">Sack</button></div>`
-      : `<div class="bosscard"><h2>Nobody in charge</h2><p>Your assistant is picking the team, and it is costing you. ${worth(w)}.</p></div>`;
+      : `<div class="bosscard"><h2>Nobody in charge</h2><p>${s.room.assistant ? esc(s.room.assistant.name) : 'A stand-in'} is picking the team, and it is costing you. ${worth(w)}.</p></div>`;
     return `${top}<button class="btn wide ${b ? 'plain' : ''}" data-act="jobs" style="margin-top:10px">${icon('people')}${b ? 'See who else is looking for work' : 'Find a manager'}</button>
       <button class="check" data-act="leave" aria-pressed="${s.leave}"><i></i><span>Let the manager pick the plan<small>Formation and approach for every match. Switch it off to choose yourself.</small></span></button>
-      <h2 class="sec">What ${b ? esc(b.name.split(' ')[0]) : 'your assistant'} thinks</h2><div class="rows">${says.rows.map(([k, t, c]) => `<div class="kv"><span>${k}</span><b class="txt ${c}">${t}</b></div>`).join('')}</div>
+      ${ui.backroom()}
+      <h2 class="sec">What ${esc((b || s.room.assistant)?.name.split(' ')[0] || 'the stand-in')} thinks</h2><div class="rows">${says.rows.map(([k, t, c]) => `<div class="kv"><span>${k}</span><b class="txt ${c}">${t}</b></div>`).join('')}</div>
       <button class="btn wide plain" data-act="wants" data-v="${says.want}" style="margin-top:10px">${icon('swap')}Wants a ${POSN[says.want]}</button>
       ${s.bosses.length ? `<h2 class="sec">Managers before</h2><div class="rows">${s.bosses.map(x => `<div class="kv"><span><b class="l">${esc(x.name)}</b>Season ${x.from}${x.to > x.from ? ` to ${x.to}` : ''}. ${x.why}</span><b class="txt">${x.games ? `${Math.round(x.won / x.games * 100)}% won<br>${plural(x.games, 'match').replace('matchs', 'matches')}` : 'No matches'}</b></div>`).join('')}</div>` : ''}`;
   }
@@ -105,7 +106,7 @@ export function officeUI(ui) {
   const MOOD = [['good', 'Relaxed'], ['', 'Keeping an eye on you'], ['bad', 'Worried'], ['bad', 'About to step in']];
   function bankPart() {
     const s = S(), [c, t] = MOOD[E.bankMood(s)], over = s.cash < -E.overdraft(s);
-    const out = [['Wages', E.wageBill(s)], ['Manager', E.bossPay(s)], ['Running the ground', E.upkeep(s)], ['Loan', E.loanDue(s)], ['Overdraft interest', E.interest(s)]].filter(x => x[1]);
+    const out = [['Wages', E.wageBill(s)], ['Manager', E.bossPay(s)], ['Backroom staff', E.roomPay(s)], ['Running the ground', E.upkeep(s)], ['Loan', E.loanDue(s)], ['Overdraft interest', E.interest(s)]].filter(x => x[1]);
     return `<h3 class="mini-h">What goes out every match</h3>${kv([...out.map(([a, v]) => [a, money(v)]), ['Total', money(out.reduce((x, [, v]) => x + v, 0)), 'bad']])}
       <h3 class="mini-h">The bank</h3>${kv([['The bank manager is', t, 'txt ' + c], ['Overdraft limit', money(E.overdraft(s))], ...(s.loan ? [['Loan', `${money(s.loan.each)} a match, ${games(s.loan.left)} to go`, 'txt']] : [])])}
       ${over ? `<p class="note alert" style="margin-top:10px">You are over the limit. If that lasts ${games(D.BANK_PATIENCE - s.bank)} more, the bank sells one of your players.</p>` : ''}
@@ -132,7 +133,7 @@ export function officeUI(ui) {
       if (r === 'no') { talk.said = `“${E.chances(who.ask, talk.wage, talk.years) ? 'Close, but not quite.' : 'You will have to do a lot better than that.'}”`; return talkSheet(who.id, true); }
       talk = null; if (summer) contractsSheet(); else if (job) jobsSheet(); else close(); toast(`${who.name} has walked out of the talks`);
     },
-    sack: () => { const s = S(), b = s.boss, c = E.payoff(s); if (!b) return; sheet(`<h2>Sack ${esc(b.name)}?</h2><p>${E.verdict(s).text} Ending the contract early costs ${money(c)}. Your assistant takes over until you hire someone, and will not do as well.</p><div class="stack"><button class="btn wide" data-act="dosack" ${s.cash < c ? 'disabled' : ''}>Sack them, ${money(c)}</button>${s.cash < c ? '<p class="note">The club can\'t afford that.</p>' : ''}<button class="btn wide plain" data-act="close">Give them more time</button></div>`); },
+    sack: () => { const s = S(), b = s.boss, c = E.payoff(s); if (!b) return; sheet(`<h2>Sack ${esc(b.name)}?</h2><p>${E.verdict(s).text} Ending the contract early costs ${money(c)}. ${s.room.assistant ? esc(s.room.assistant.name) : 'A stand-in'} takes over until you hire someone, and will not do as well.</p><div class="stack"><button class="btn wide" data-act="dosack" ${s.cash < c ? 'disabled' : ''}>Sack them, ${money(c)}</button>${s.cash < c ? '<p class="note">The club can\'t afford that.</p>' : ''}<button class="btn wide plain" data-act="close">Give them more time</button></div>`); },
     dosack: () => { const b = E.sackBoss(S()); if (!b) return; refresh(); play.groan(); jobsSheet(); toast(`${b.name} has gone`); },
     leave: () => { const s = S(); s.leave = !s.leave; E.planAhead(s); ui.saved(); play.tap(); },
     wants: v => ui.wants(v),

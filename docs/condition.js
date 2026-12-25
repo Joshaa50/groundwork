@@ -1,6 +1,7 @@
 // Form, morale and fitness: what each one does to a player on the day, and the ways to win them back.
 // Nothing here runs on a clock. Everyone recovers a little after each match, and the rest is up to the chairman.
 import * as D from './data.js';
+import { extraRest, physioLift, level } from './staff.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -43,7 +44,7 @@ export function newForm(p, mark) { p.form = mark === null ? p.form * 0.85 : clam
 const care = s => 1 + 0.05 * s.buildings.training;
 const freshen = (p, by) => { p.fitness = clamp(p.fitness + by, D.FIT_LEAST, 100); };
 /** What everyone gets back between two matches without the chairman doing anything. */
-export const recovery = (s, gym) => (D.REST_BETWEEN + 0.25 * s.buildings.training) * (1 + gym);
+export const recovery = (s, gym) => (D.REST_BETWEEN + 0.25 * s.buildings.training) * (1 + gym) + extraRest(s);
 export const restAll = (s, by) => s.squad.forEach(p => freshen(p, by + (p.mins ? 0 : D.REST_BENCH)));
 
 /** One session for the whole team between matches. */
@@ -59,8 +60,8 @@ export function runSession(s, k, wages) {
   s.squad.forEach(p => { if (!p.away) freshen(p, sessionGain(s, k)); }); cheer(s, D.SESSIONS[k].mood || 0); return true;
 }
 /** The physio sees a player or two between matches: fresher legs, or a match less on the treatment table. */
-export const physioSlots = s => 1 + (s.buildings.training >= 3) + (s.buildings.training >= 7);
-export const physioGain = s => Math.round(D.PHYSIO_FIT * care(s));
+export const physioSlots = s => 1 + (s.buildings.training >= 3) + (s.buildings.training >= 7) + (level(s, 'physio') >= 0.5);
+export const physioGain = s => Math.round(D.PHYSIO_FIT * care(s) * physioLift(s));
 export function treatBlock(s, p, cost) {
   if (p.away) return 'Away on loan';
   if (!p.injured && p.fitness >= 99.5) return 'Nothing to treat';

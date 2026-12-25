@@ -6,6 +6,7 @@ A football club builder for iPhone. Plain HTML, CSS and JavaScript with no build
 - `docs/engine.js`: the rules, with no screen code. Goals are a Poisson process driven by attack minus defence
 - `docs/condition.js`: form, morale and fitness, and the ways to win them back. Nothing in the game runs on a clock: matches played move everything along
 - `docs/office.js`: the manager, contracts and wage talks, the bank, season tickets, play-offs and red cards. Its screens are in `docs/officeui.js`
+- `docs/training.js`: what each player works on, the skills that rise and learning a new position. `docs/staff.js`: the assistant, coaches, physio and head scout. Their screens are in `docs/staffui.js`
 - `docs/europe.js`: the European Cup, from getting in to the final
 - `docs/scene.js`: draws the ground from the building levels
 - `docs/ui.js`: screens and taps. `docs/save.js`: saving and backup codes. `docs/sw.js`: the offline copy
