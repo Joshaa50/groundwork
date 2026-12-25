@@ -70,7 +70,7 @@ test('businesses earn while away, managers lift the cap, and money moves only wi
   assert.equal(E.invest(s, 1e9), D.INVEST_LIMIT[0]); assert.equal(E.invest(s, 1), 0); s.cash = 1e6; assert.equal(E.takeDividend(s, 1e9), D.INVEST_LIMIT[0]);
 });
 test('a scouting trip comes home while the app is closed', () => {
-  let found = 0; for (let i = 0; i < 60; i++) { const s = club(); s.cash = 1e5; E.startTrip(s, 'abroad', 0); assert.ok(!E.startTrip(s, 'park', 0)); assert.ok(E.tick(s, 13 * 36e5).includes('trip')); assert.equal(s.trip, null); found += s.youth.length; } assert.ok(found > 40);
+  let found = 0; for (let i = 0; i < 60; i++) { const s = club(); s.cash = 1e5; E.startTrip(s, 'abroad', 0); assert.ok(!E.startTrip(s, 'park', 0)); assert.ok(E.tick(s, 13 * 36e5).includes('trip')); assert.equal(s.trip, null); found += s.report ? 1 : 0; } assert.ok(found > 40);
 });
 
 test('three jobs a day, paid once, with new ones the next morning', () => {

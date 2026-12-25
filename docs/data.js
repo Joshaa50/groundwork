@@ -146,9 +146,9 @@ export const TRAITS = {
   prodigy:  { name: 'Hard worker', text: 'Improves half as fast again' },
 };
 export const TRIPS = {
-  park:   { name: 'Sunday league pitches', time: 30 * MIN, cost: 0.25, miss: 0.25, text: 'Cheap and quick. Often comes back with nobody.' },
-  coast:  { name: 'Around the country', time: 4 * HOUR, cost: 0.9, miss: 0.1, text: 'A decent chance of someone who can play now.' },
-  abroad: { name: 'Overseas', time: 12 * HOUR, cost: 2.4, miss: 0.05, text: 'Young talent, and the best chance of a gem.' },
+  park:   { name: 'Sunday league pitches', time: 30 * MIN, cost: 0.25, gem: 0.05, miss: 0.15, text: 'Cheap and quick. Just don\'t expect miracles.' },
+  coast:  { name: 'Around the country', time: 4 * HOUR, cost: 0.9, gem: 0.1, miss: 0.1, text: 'A decent chance of someone who can play now.' },
+  abroad: { name: 'Overseas', time: 12 * HOUR, cost: 2.4, gem: 0.24, miss: 0.05, text: 'Young talent, and the best chance of a gem.' },
 };
 export const CUP_AFTER = [2, 6, 10, 15, 20];   // league matches played before each cup round
 export const CUP_ROUNDS = ['First round', 'Second round', 'Quarter-final', 'Semi-final', 'Final'];
@@ -205,7 +205,8 @@ export const BADGES = [
   { id: 'five', near: s => (s.records.win?.by || 0) / 5, name: 'Hammering', text: 'Win by five goals', pay: 300, done: s => (s.records.win?.by || 0) >= 5 },
   { id: 'streak', near: s => s.streak / 5, name: 'On a roll', text: 'Win five in a row', pay: 500, done: s => s.records.streak >= 5 },
   { id: 'giant', name: 'Giant killers', text: 'Knock out a side from a higher division', pay: 1000, done: s => s.stats.giants >= 1 },
-  { id: 'gem', name: 'Diamond in the rough', text: 'Have your scout find a gem', pay: 1000, done: s => s.stats.gems >= 1 },
+  { id: 'gem', name: 'Diamond in the rough', text: 'Sign a gem your scout found', pay: 1000, done: s => s.stats.gems >= 1 },
+  { id: 'flip', name: 'Wheeler dealer', text: 'Sell a player for twice what you paid', pay: 2000, done: s => s.stats.flips >= 1 },
   { id: 'full', name: 'Full house', text: 'Sell out the ground', pay: 300, done: s => s.stats.sellouts >= 1 },
   { id: 'thousand', near: s => s.records.crowd / 1000, name: 'Four figures', text: 'Draw a crowd of 1,000', pay: 1500, done: s => s.records.crowd >= 1000 },
   { id: 'fifteen', near: s => Math.max(...s.squad.map(p => p.goals)) / 15, name: 'Goal machine', text: 'Have a player score 15 in a season', pay: 1500, done: s => (s.records.scorer?.goals || 0) >= 15 },
@@ -235,3 +236,24 @@ export const DEALS = {
 /** A season runs from summer to spring, so the view changes as the matches go by. */
 export const timeOfYear = round => round < 6 ? 'summer' : round < 11 ? 'autumn' : round < 17 ? 'winter' : 'spring';
 export const skyOf = (round, season) => timeOfYear(round) === 'winter' ? (round % 2 ? 'snow' : 'clear') : (round * 7 + season) % 5 < 2 ? 'rain' : 'clear';
+
+/* ---------- the transfer market ---------- */
+
+export const FOG = [5, 2, 0];          // how far either side of the truth a first look, a proper look and a full report can be
+export const PATIENCE = 3;             // offers a club will listen to
+export const SELL_ON = 0.2;            // share of a future sale promised to the club you bought from
+export const SELL_ON_WORTH = 1.12;     // how much better that promise makes your offer look
+export const QUICK_SALE = 0.65;        // share of their value you get for selling on the spot
+export const FREE_FEE = 0.3;           // signing-on fee for someone without a club, as a share of their value
+export const LOAN_FEE = 0.22, LOANS_MAX = 2;       // borrowing: share of their value for a full season
+export const LOAN_OUT = 12, LOAN_GROWTH = 1.25;     // lending: matches away, and growth against 1 for playing here
+export const DEADLINE_ROUND = 11, DEADLINE_CUT = 0.85;
+// `watch`: players followed at once. `finds`: names in a report. `eye`: chance of already knowing something about a player for sale.
+export const SCOUTS = [
+  { name: 'A mate with a notebook', cost: 0, watch: 2, finds: 2, eye: 0 },
+  { name: 'Part-time scout', cost: 2000, watch: 2, finds: 3, eye: 0.2 },
+  { name: 'Full-time scout', cost: 14000, watch: 3, finds: 3, eye: 0.4 },
+  { name: 'Chief scout', cost: 90000, watch: 3, finds: 4, eye: 0.6 },
+  { name: 'Video analysts', cost: 500000, watch: 4, finds: 4, eye: 0.8 },
+  { name: 'Worldwide network', cost: 2500000, watch: 5, finds: 5, eye: 1 },
+];
