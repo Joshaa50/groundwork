@@ -70,7 +70,7 @@ function ground() {
   }).join('');
   const tills = ['clubhouse', 'shop'].filter(tillReady).map(k => { const [x, y] = spot(k); return `<button class="till" data-act="collect" data-v="${k}" style="${pc(x + 14, y - 20)}" aria-label="Collect ${D.BUILDINGS[k].name} takings">${short(S.till[k])}</button>`; }).join('');
   return `<div class="bars">${g ? `<button class="goal ${done ? 'done' : ''}" data-act="goal"><span>${done ? 'Done: ' : 'Target: '}${esc(g.text)}</span><b>${done ? 'Collect ' : ''}${short(g.reward)}</b></button>` : `<div class="goal"><span>${D.TIERS[S.tier].name}, season ${S.season}</span></div>`}${todayPill()}</div>
-    <div class="plan"><div class="field">${dress(drawGround(S, kit(), isNight()), season())}${snowing()}${hits}${tills}${stadiumPill()}</div></div>
+    <div class="plan"><div class="field">${dress(drawGround(S, kit(), isNight()), season())}${snowing()}${hits}${tills}</div>${stadiumPill()}</div>
     ${S.seasonEnd ? `<div class="next"><h2>Season over</h2><p>You finished ${ord(S.seasonEnd.pos)}</p><button class="btn" data-act="review">Review</button></div>`
       : S.desk ? '<div class="next desk"><h2>On your desk</h2><p>Something needs a decision.</p><button class="btn" data-act="desk">Look</button></div>'
       : `${legsBar()}<div class="next ${f.cup ? 'cup' : ''}"><h2>${esc(f.opp.name)}</h2><p>${f.cup ? `Cup ${f.round.toLowerCase()}, ${f.home ? 'home' : 'away'}.` : `${f.derby ? `Derby, ${f.home ? 'home' : 'away'}` : f.home ? 'Home' : 'Away'}, match ${S.round + 1} of 22.`} ${strengthWord(f)}</p><button class="btn ${S.stats.played < 1 ? 'nudge' : ''}" data-act="prematch">Match day</button></div>`}`;

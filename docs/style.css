@@ -218,3 +218,4 @@ textarea { width: 100%; height: 96px; border: 1px solid #aab5ab; border-radius: 
 .slide input { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; background: none; margin: 0; touch-action: pan-y; } .slide input::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #2f9a4f, #e0ac2b 55%, #c8372d); } .slide input::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -11px; border-radius: 50%; background: #fff; border: 3px solid var(--night); }
 .check.inrow { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; } .check.inrow:first-child { border-top: 0; }
 .field-in { width: 100%; min-height: 48px; border: 1px solid #aab5ab; border-radius: 8px; padding: 0 12px; font-size: 17px; background: #fff; -webkit-user-select: text; user-select: text; }
+.plan { position: relative; }
