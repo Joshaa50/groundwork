@@ -40,7 +40,7 @@ export function aimsNow(s) {
 export const aimPay = s => Math.round(D.TIERS[s.tier].prize * D.AIM_PAY / 10) * 10;
 /** Where the papers expect you to finish: the strength of the squad with everyone fresh, and how you did last time if you stayed in this league. */
 export function predicted(s) {
-  const us = E.ratings({ ...s, morale: 50, squad: s.squad.map(p => ({ ...p, fitness: 100, injured: 0 })) }).all;
+  const us = E.ratings({ ...s, squad: s.squad.map(p => ({ ...E.neutral(p), fitness: 80 })) }).all;
   const rank = 1 + s.table.filter(t => !t.me && t.str > us).length, last = s.history.at(-1);
   return last?.tier === s.tier && last.season === s.season - 1 ? Math.round((rank + last.pos) / 2) : rank;
 }

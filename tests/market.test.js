@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import * as E from '../docs/engine.js'; import * as D from '../docs/data.js';
-const club = () => E.newGame({ name: 'X', colour: 'red', ground: 'x' }, 0);
+const club = () => E.newGame({ name: 'X', colour: 'red', ground: 'x' });
 const play = s => { E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, null); } const r = E.finishMatch(s); s.desk = null; s.squad.forEach(p => { p.fitness = 100; }); return r; };
 const forSale = s => s.market.find(p => !p.loan && !p.free);
 
@@ -11,11 +11,11 @@ test('the truth is always inside every range, and each part of a report narrows 
     assert.equal(l.skills.filter(x => x.range).length, [0, 3, l.skills.length][Math.min(2, k)]);
   } assert.equal(last, 0); } }
 });
-test('a report arrives by the clock or by playing, also while the app is closed, and is limited by the scouting team', () => {
-  let s = club(), p = forSale(s); p.know = 0; delete p.wanted; assert.ok(E.watch(s, p.id, 0)); E.tick(s, D.REPORT_TIME - 1); assert.equal(p.know, 0); E.tick(s, D.REPORT_TIME); assert.equal(p.know, 1); E.tick(s, 36e5); assert.equal(p.know, D.FULL_REPORT); assert.equal(E.scouting(s).length, 0);
+test('a report gets a part with every match, more with better scouts, and is limited by the scouting team', () => {
+  let s = club(), p = forSale(s); p.know = 0; assert.ok(E.watch(s, p.id)); for (let i = 1; i <= 4; i++) { delete p.wanted; play(s); assert.equal(p.know, i); } assert.equal(E.scouting(s).length, 0);
   for (let i = 0; i < 12; i++) { delete p.wanted; play(s); } assert.ok(s.market.includes(p), 'a scouted player outlasts new lists');
-  s = club(); p = forSale(s); p.know = 0; E.watch(s, p.id, 0); for (let i = 0; i < 4; i++) { delete p.wanted; play(s); } assert.equal(p.know, D.FULL_REPORT);
-  s = club(); s.market.forEach(x => E.watch(s, x.id, 0)); assert.equal(E.scouting(s).length, D.SCOUTS[0].slots);
+  s = club(); s.scouts = 3; p = forSale(s); p.know = 0; delete p.wanted; E.watch(s, p.id); play(s); assert.equal(p.know, 2);
+  s = club(); s.market.forEach(x => E.watch(s, x.id)); assert.equal(E.scouting(s).length, D.SCOUTS[0].slots);
 });
 test('skills add up to the ability, never change, and the shooters do the scoring', () => {
   const s = club(); for (const p of s.squad) { const W = D.SKILLS[p.pos], n = Object.values(W).reduce((a, b) => a + b); p.ability = 50; const mean = Object.keys(W).reduce((t, k) => t + E.skill(p, k) * W[k], 0) / n; assert.ok(Math.abs(mean - 50) < 0.01); assert.equal(E.skill(p, 'Pace'), E.skill(JSON.parse(JSON.stringify(p)), 'Pace')); assert.ok(E.legs(p) >= 0.5 && E.legs(p) <= 1.15); }
@@ -48,7 +48,7 @@ test('free agents are affordable for a new club but cannot be flipped the same s
   const s = club(); s.cash = 1e5; const p = E.buy(s, s.market.find(p => p.free).id); assert.equal(E.sell(s, p.id), null); assert.ok(!E.listPlayer(s, p.id)); s.season++; assert.ok(E.sell(s, p.id));
 });
 test('a trip brings a choice in the position asked for, and you sign one', () => {
-  let got = 0; for (let i = 0; i < 40; i++) { const s = club(); s.cash = 1e6; s.brief = 'GK'; E.startTrip(s, 'coast', 0); E.tick(s, 13 * 36e5); if (!s.report) continue; got++; assert.equal(s.report.players.length, D.SCOUTS[0].finds); assert.ok(s.report.players.every(p => p.pos === 'GK')); assert.ok(E.tripBlock(s, 'park')); const n = s.squad.length; assert.ok(E.takeFind(s, s.report.players[0].id)); assert.equal(s.squad.length, n + 1); assert.equal(s.report, null); }
+  let got = 0; for (let i = 0; i < 40; i++) { const s = club(); s.cash = 1e6; s.brief = 'GK'; E.startTrip(s, 'coast'); while (s.trip) play(s); if (!s.report) continue; got++; assert.equal(s.report.players.length, D.SCOUTS[0].finds); assert.ok(s.report.players.every(p => p.pos === 'GK')); assert.ok(E.tripBlock(s, 'park')); const n = s.squad.length; assert.ok(E.takeFind(s, s.report.players[0].id)); assert.equal(s.squad.length, n + 1); assert.equal(s.report, null); }
   assert.ok(got > 25);
 });
 test('deadline day comes once a season, brings a longer list, and passes after a match', () => {
@@ -56,5 +56,5 @@ test('deadline day comes once a season, brings a longer list, and passes after a
 });
 test('a club saved before all this keeps its list, its price and its scout', () => {
   const s = JSON.parse(fs.readFileSync(new URL('./save-v1.json', import.meta.url))), prices = s.market.map(p => p.price).join(); s.trip = { k: 'coast', start: 0, end: 1 };
-  E.upgradeSave(s); const n = s.market.length; assert.ok(s.market.map(p => p.price).join().startsWith(prices)); assert.ok(n > 30); assert.ok(s.market.every(p => p.min)); assert.ok(E.look(s.market[0]).sure); E.upgradeSave(s); assert.equal(s.market.length, n); E.tick(s, Date.now()); assert.equal(s.trip, null);
+  E.upgradeSave(s); const n = s.market.length; assert.ok(s.market.map(p => p.price).join().startsWith(prices)); assert.ok(n > 30); assert.ok(s.market.every(p => p.min)); assert.ok(E.look(s.market[0]).sure); E.upgradeSave(s); assert.equal(s.market.length, n); assert.equal(s.trip.left, 1);
 });

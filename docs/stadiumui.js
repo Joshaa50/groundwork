@@ -2,10 +2,10 @@
 import * as D from './data.js';
 import * as E from './engine.js';
 
-export function stadiumScreens({ club, sheet, kv, money, short, dur, esc, pounds, num, done, start }) {
+export function stadiumScreens({ club, sheet, kv, money, short, games, esc, pounds, num, done, start }) {
   const pc = v => `${+(v * 100).toFixed(1)}%`;
   const nextSite = S => D.SITES[S.site + 1];
-  const timer = w => `<button class="btn wide" disabled>Ready in&nbsp;<span data-end="${w.end}">${dur(w.end - Date.now())}</span></button>`;
+  const timer = w => `<button class="btn wide" disabled>Ready after ${games(w.left)}</button>`;
 
   /* ---------- the price slider ---------- */
 
@@ -45,19 +45,19 @@ export function stadiumScreens({ club, sheet, kv, money, short, dur, esc, pounds
     const S = club(), n = nextSite(S), w = S.works, here = E.site(S);
     const rows = Object.entries(D.PARTS).map(([k, p]) => {
       const L = S.parts[k], why = E.partBlock(S, k), [a, b] = effect(S, k, L), at = w?.part === k;
-      const right = at ? `<span data-end="${w.end}">${dur(w.end - Date.now())}</span>` : L >= here.parts ? 'Full' : short(E.partCost(k, L));
+      const right = at ? `${games(w.left)}` : L >= here.parts ? 'Full' : short(E.partCost(k, L));
       return `<button class="row" data-act="part" data-v="${k}"><span class="mid"><div class="nm">${p.name}${L ? ` <em class="tag">Level ${L}</em>` : ''}</div><div class="sm">${L ? `${a} ${b}` : 'Not built yet'}</div></span><span class="price ${why && !at ? 'dim' : ''}">${right}</span></button>`;
     }).join('');
     sheet(`<h2>${esc(S.ground)}</h2><p>${here.name}, with room for ${num(E.capacity(S))}.${S.newness ? ` People are coming just to see the new place, for ${S.newness} more home ${S.newness === 1 ? 'match' : 'matches'}.` : ''}</p>
       ${priceBox(S)}
       <h3 class="mini-h">Parts of the ground</h3><p class="note">The ground staff do one job at a time. The building crews carry on as normal.</p><div class="rows">${rows}</div>
-      ${n ? `<h3 class="mini-h">A new stadium</h3><div class="rows"><button class="row" data-act="move"><span class="mid"><div class="nm">${n.name}</div><div class="sm wrap">${w?.move ? 'The builders are on site' : S.stats.topTier < n.tier ? `Reach the ${D.TIERS[n.tier].name} first` : 'Bigger stands and room for better parts'}</div></span><span class="price ${E.moveBlock(S) && !w?.move ? 'dim' : ''}">${w?.move ? `<span data-end="${w.end}">${dur(w.end - Date.now())}</span>` : short(n.cost)}</span></button></div>` : ''}`, 'stadium');
+      ${n ? `<h3 class="mini-h">A new stadium</h3><div class="rows"><button class="row" data-act="move"><span class="mid"><div class="nm">${n.name}</div><div class="sm wrap">${w?.move ? 'The builders are on site' : S.stats.topTier < n.tier ? `Reach the ${D.TIERS[n.tier].name} first` : 'Bigger stands and room for better parts'}</div></span><span class="price ${E.moveBlock(S) && !w?.move ? 'dim' : ''}">${w?.move ? `${games(w.left)}` : short(n.cost)}</span></button></div>` : ''}`, 'stadium');
   }
   function part(k) {
     const S = club(), p = D.PARTS[k], L = S.parts[k], why = E.partBlock(S, k), max = L >= D.PART_MAX, [a, now] = effect(S, k, L), next = max ? '' : effect(S, k, L + 1)[1];
     const loud = k === 'roof' ? [['Extra strength at home', `${L ? `+${D.PARTS.roof.noise * L}` : ''}${L && !max ? ' → ' : ''}${max ? '' : `+${D.PARTS.roof.noise * (L + 1)}`}`]] : [];
     sheet(`<h2>${p.name}${L ? `, level ${L}` : ''}</h2><p>${p.blurb}</p>${kv([[a, `${L ? now : ''}${L && !max ? ' → ' : ''}${next}`], ...loud, ['Club balance', money(S.cash)]])}
-      <div class="stack">${S.works?.part === k ? timer(S.works) : max ? '<button class="btn wide" disabled>Fully upgraded</button>' : `<button class="btn wide" data-act="startpart" data-v="${k}" ${why ? 'disabled' : ''}>${L ? 'Upgrade' : 'Build'} for ${money(E.partCost(k, L))}, takes ${dur(E.partTime(S, k))}</button>${why ? `<p class="note">${why}.</p>` : ''}`}
+      <div class="stack">${S.works?.part === k ? timer(S.works) : max ? '<button class="btn wide" disabled>Fully upgraded</button>' : `<button class="btn wide" data-act="startpart" data-v="${k}" ${why ? 'disabled' : ''}>${L ? 'Upgrade' : 'Build'} for ${money(E.partCost(k, L))}, ready after ${games(E.partMatches(S, k))}</button>${why ? `<p class="note">${why}.</p>` : ''}`}
       <button class="btn wide plain" data-act="stadium">Back to the stadium</button></div>`, 'part:' + k);
   }
 
@@ -72,13 +72,13 @@ export function stadiumScreens({ club, sheet, kv, money, short, dur, esc, pounds
       ${kv([['Room for', `${num(E.capacity(S))} → ${num(E.capacity(after))}`], ['Fair ticket price', `${pounds(E.fairPrice(S))} → ${pounds(E.fairPrice(after))}`], ['Most fans you can have', `${num(E.fanCeiling(S))} → ${num(E.fanCeiling(after))}`], ['Parts can reach', `level ${here.parts} → ${n.parts}`], [`First ${D.NEW_GROUND_MATCHES} home matches`, 'Crowds +15%', 'good']])}
       <h3 class="mini-h">What kind of ground?</h3><div class="rows">${Object.entries(D.STYLES).map(([k, x]) => `<button class="check inrow" data-act="style" data-v="${k}" aria-pressed="${style === k}"><i></i><span>${x.name}<small>${x.text}</small></span></button>`).join('')}</div>
       <h3 class="mini-h">Name</h3><input id="site-name" class="field-in" maxlength="24" autocomplete="off" value="${esc(name ?? S.ground)}" aria-label="Stadium name">
-      <div class="stack"><button class="btn wide" data-act="startmove" ${why ? 'disabled' : ''}>Build it for ${money(n.cost)}, takes ${dur(n.time)}</button>${why ? `<p class="note">${why}.</p>` : ''}<button class="btn wide plain" data-act="stadium">Back to the stadium</button></div>`, 'move');
+      <div class="stack"><button class="btn wide" data-act="startmove" ${why ? 'disabled' : ''}>Build it for ${money(n.cost)}, ready after ${games(n.matches)}</button>${why ? `<p class="note">${why}.</p>` : ''}<button class="btn wide plain" data-act="stadium">Back to the stadium</button></div>`, 'move');
   }
   return {
     stadium, part, move,
     nudge: v => { price(club().price + +v); done(); },
     style: v => { name = document.querySelector('#site-name').value; style = v; const y = document.querySelector('.sheet').scrollTop; move(); document.querySelector('.veil').classList.add('still'); document.querySelector('.sheet').scrollTop = y; },
-    startpart: v => { if (E.startPart(club(), v, Date.now())) { start(`Work has started on the ${D.PARTS[v].name}`); stadium(); } },
-    startmove: () => { name = document.querySelector('#site-name').value; if (E.startMove(club(), { style, name }, Date.now())) { name = null; start('Work has started on the new stadium'); move(); } },
+    startpart: v => { if (E.startPart(club(), v)) { start(`Work has started on the ${D.PARTS[v].name}`); stadium(); } },
+    startmove: () => { name = document.querySelector('#site-name').value; if (E.startMove(club(), { style, name })) { name = null; start('Work has started on the new stadium'); move(); } },
   };
 }

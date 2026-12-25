@@ -345,3 +345,10 @@ main.ground .plan, main.town .plan { margin-bottom: 0; } main.ground .stadium, m
 .chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0; } .chips button { min-height: 40px; padding: 0 13px; border-radius: 20px; border: 1px solid #aab5ab; background: var(--card); font: 600 16px/1 var(--head); } .chips [aria-pressed=true] { background: var(--night); border-color: var(--night); color: #fff; }
 .found { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 14px; color: var(--soft); } .found .seg { flex: 1; max-width: 250px; }
 .duo { display: grid; justify-items: end; gap: 5px; flex: none; } .duo .ab { width: auto; font-size: 23px; } .duo .price { font-size: 16px; }
+
+/* form, morale and fitness */
+.mods { display: inline-flex; gap: 9px; white-space: nowrap; } .mods b { font-weight: 700; } .mods b:not(.good):not(.bad) { color: var(--soft); } .resting { color: #8a5a00; font-weight: 600; margin-right: 8px; }
+.ratesum { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--card); border-radius: var(--r); box-shadow: var(--lift); overflow: hidden; margin-bottom: 12px; text-align: center; }
+.ratesum span { padding: 9px 2px 10px; border-left: 1px solid var(--line); } .ratesum span:first-child { border-left: 0; } .ratesum small, .ratesum em { display: block; font-size: 13px; font-style: normal; color: var(--soft); white-space: nowrap; } .ratesum b { display: block; font: 800 25px/1.15 var(--head); }
+.ratesum .sum { background: var(--kit); } .ratesum .sum * { color: var(--kit-ink); }
+.mcard button.legs { font: inherit; font-size: 14px; border: 0; text-align: left; position: relative; } .mcard button.legs u { float: right; text-decoration: none; font: 700 15px/1.2 var(--head); color: var(--good); }

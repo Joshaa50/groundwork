@@ -2,7 +2,6 @@
 // engine.js re-exports all of this, so the rest of the game reaches it as E.something.
 import * as D from './data.js';
 
-const HOUR = 3600e3;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const tenth = v => Math.max(0.5, Math.round(v * 10) / 10);   // prices move in 10p steps
 
@@ -40,7 +39,7 @@ export function keepPriceInStep(s, change) { const r = priceRatio(s); change(); 
 /* ---------- parts of the ground ---------- */
 
 export const partCost = (k, level) => Math.round(D.PARTS[k].base * Math.pow(D.PART_GROWTH, level) / 10) * 10;
-export const partTime = (s, k) => D.BUILD_TIME[s.parts[k] + 1] * D.PART_TIME;
+export const partMatches = (s, k) => Math.ceil(D.BUILD_MATCHES[s.parts[k] + 1] / 2);
 const need = (s, cost) => s.cash < cost ? `You need £${(cost - Math.floor(s.cash)).toLocaleString('en-GB')} more` : null;
 export function partBlock(s, k) {
   const L = s.parts[k];
@@ -50,10 +49,10 @@ export function partBlock(s, k) {
   if (s.works) return 'The ground staff are busy';
   return need(s, partCost(k, L));
 }
-export function startPart(s, k, now) {
+export function startPart(s, k) {
   if (partBlock(s, k)) return false;
-  const end = now + partTime(s, k);
-  s.cash -= partCost(k, s.parts[k]); s.works = { part: k, start: now, end }; s.stats.works++;
+  const left = partMatches(s, k);
+  s.cash -= partCost(k, s.parts[k]); s.works = { part: k, left, of: left }; s.stats.works++;
   return true;
 }
 
@@ -68,15 +67,15 @@ export function moveBlock(s) {
   return need(s, n.cost);
 }
 /** The club plays on at the old ground until the new one is ready. */
-export function startMove(s, { style, name }, now) {
+export function startMove(s, { style, name }) {
   if (moveBlock(s) || !D.STYLES[style]) return false;
   const n = D.SITES[s.site + 1];
-  s.cash -= n.cost; s.works = { move: true, style, name: String(name || '').trim().slice(0, 24) || s.ground, start: now, end: now + n.time }; s.stats.works++;
+  s.cash -= n.cost; s.works = { move: true, style, name: String(name || '').trim().slice(0, 24) || s.ground, left: n.matches, of: n.matches }; s.stats.works++;
   return true;
 }
-/** Finishes whatever the ground staff were doing. Returns what it was, or null. */
-export function finishWorks(s, now) {
-  const w = s.works; if (!w || w.end > now) return null;
+/** One match nearer to finishing whatever the ground staff are doing. Returns what it was if that was the last one, or null. */
+export function workOn(s) {
+  const w = s.works; if (!w || --w.left > 0) return null;
   s.works = null;
   if (w.part) { keepPriceInStep(s, () => s.parts[w.part]++); return 'part:' + w.part; }
   keepPriceInStep(s, () => { s.site++; s.style = w.style; s.ground = w.name; s.newness = D.NEW_GROUND_MATCHES; });

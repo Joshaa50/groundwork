@@ -1,17 +1,18 @@
-// Game rules only: no DOM, no storage. Every function takes the state and, where time matters, `now`.
+// Game rules only: no DOM, no storage. Every function takes the state and, nothing depends on the clock: matches move the club along.
 import * as D from './data.js';
 import { MOMENTS, TALKS, rollEvent, dueEvent } from './events.js';
-import { upgradeMarket, refreshMarket, afterMatch, endLoans, finishTrip, scoutTick, skill, legs } from './market.js';
+import { upgradeMarket, refreshMarket, afterMatch, endLoans, finishTrip, skill, legs } from './market.js';
 export * from './market.js';
 import * as World from './world.js';
 export * from './world.js';
 import * as Ground from './stadium.js';
 export * from './stadium.js';
+import * as Cond from './condition.js';
+export { shown, spirit, fitnessMod, moraleMod, sessionGain, physioSlots, physioGain, neutral } from './condition.js';
 
 let rng = Math.random;
 export const setRng = f => { rng = f; };
 
-const HOUR = 3600e3;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const between = (a, b) => a + rng() * (b - a);
 export const int = (a, b) => Math.floor(between(a, b + 1));
@@ -28,7 +29,7 @@ export function makePlayer(s, pos, ability, age = int(19, 32), potential) {
   const room = age <= 18 ? between(12, 30) : age <= 22 ? between(4, 18) : age <= 26 ? between(0, 8) : between(0, 2);
   const pot = clamp(potential ?? ability + room, ability, 95);
   return { id: s.nextId++, name: `${pick(D.FIRST_NAMES)} ${pick(D.LAST_NAMES)}`, pos, age, ability, potential: pot,
-    guess: between(-4, 4), fitness: 100, injured: 0, rest: false, goals: 0, apps: 0, total: 0, trait: rollTrait() };
+    guess: between(-4, 4), fitness: 100, form: 0, morale: 55, injured: 0, rest: false, goals: 0, apps: 0, total: 0, trait: rollTrait() };
 }
 function rollTrait() { return rng() < 0.38 ? pick(Object.keys(D.TRAITS)) : null; }
 export const value = p => {
@@ -44,14 +45,13 @@ export function scouted(p) {
   const mid = Math.max(p.ability + 1, p.potential + p.guess);
   return p.ability >= 94.5 ? null : [Math.min(95, Math.round(Math.max(p.ability, mid - 3))), Math.min(95, Math.round(mid + 3))];
 }
-/** Ability points lost to tired legs. The same in every division, so a drained squad is as big a handicap at the top as at the bottom. */
-export const legsLost = p => D.TIRED_LOSS * Math.pow(1 - p.fitness / 100, 1.3);
-export const effective = (p, pos = p.pos) => Math.max(1, p.ability * (pos === p.pos ? 1 : (pos === 'GK' || p.pos === 'GK') ? 0.3 : 0.8) - legsLost(p));
+/** What a player is worth on the day: ability, out of position or not, then form, morale and fitness, each worth up to three points either way. */
+export const effective = (p, pos = p.pos) => Math.max(1, p.ability * (pos === p.pos ? 1 : (pos === 'GK' || p.pos === 'GK') ? 0.3 : 0.8) + Cond.lift(p));
 
 /* ---------- new game ---------- */
 
-export function newGame({ name, colour, ground }, now) {
-  const s = { v: 1, name, colour, ground, cash: 900, fans: 150, tier: 0, season: 1, round: 0, t: now, nextId: 1,
+export function newGame({ name, colour, ground }) {
+  const s = { v: 1, name, colour, ground, cash: 900, fans: 150, tier: 0, season: 1, round: 0, nextId: 1,
     buildings: Object.fromEntries(Object.entries(D.BUILDINGS).map(([k, b]) => [k, b.start])),
     building: [], crews: 1, till: { clubhouse: 0, shop: 0 }, formation: '4-4-2', approach: 'balanced',
     squad: [], market: [], youth: [], youthClock: 0, sinceMarket: 0, goal: 0, live: null, seasonEnd: null, form: [],
@@ -78,7 +78,7 @@ export function upgradeSave(s) {
   for (const k of Object.keys(D.BUSINESSES)) { s.biz[k] ??= 0; s.staff[k] ??= false; s.bizTill[k] ??= 0; }
   s.home ??= 0; s.car ??= 0; s.extras ??= {}; s.invested ??= 0; s.taken ??= 0;
   Ground.upgradeStadium(s);
-  s.morale ??= 55; s.desk ??= null; s.lastEvents ??= []; s.bet ??= 0; s.winBonus ??= false;
+  s.desk ??= null; s.lastEvents ??= []; s.bet ??= 0; s.winBonus ??= false;
   s.trip ??= null; s.badges ??= {}; s.sound ??= true;
   s.records = { win: null, crowd: 0, scorer: null, streak: 0, ...s.records }; s.streak ??= 0;
   for (const k of ['trips', 'gems', 'cupWins', 'cups', 'giants', 'sellouts', 'collects', 'works', 'grown', 'days']) s.stats[k] ??= 0;
@@ -91,8 +91,19 @@ export function upgradeSave(s) {
   if (s.live && s.live.subs === undefined) Object.assign(s.live, { subs: D.SUBS, off: [] });
   if (s.live && s.live.moments === undefined) Object.assign(s.live, { moments: 0, moment: null, cup: false });
   upgradeMarket(s);
+  Cond.upgradeCondition(s);
+  offTheClock(s);
   World.upgradeWorld(s);
   return s;
+}
+
+/** Clubs from when the game ran on real time: whatever was under way is ready after the next match, and everyone is rested. */
+function offTheClock(s) {
+  if (s.t === undefined) return;
+  delete s.t; s.day = null;
+  for (const b of [...s.building, s.works, s.trip]) if (b && b.left === undefined) { b.left = b.of = 1; delete b.start; delete b.end; delete b.rushed; }
+  for (const p of [...s.market, ...(s.report?.players || [])]) delete p.next;
+  if (!s.live) s.squad.forEach(p => { p.fitness = 100; });
 }
 
 function startSeason(s) {
@@ -150,12 +161,13 @@ function drawCup(s) {
 
 /* ---------- ground ---------- */
 
-export const upgradeCost = (k, level) => Math.round(D.BUILDINGS[k].base * Math.pow(D.COST_GROWTH, level) / (D.BUILDINGS[k].start ? D.COST_GROWTH : 1) / 10) * 10;
+export const upgradeCost = (k, level, s) => Math.round(D.BUILDINGS[k].base * Math.pow(D.COST_GROWTH, level) / (D.BUILDINGS[k].start ? D.COST_GROWTH : 1) * (s ? 1 + perk(s, 'builder') : 1) / 10) * 10;
 /** Running costs per match. Small at first, a real bill for a big ground. */
 export const upkeep = s => Math.round(Object.keys(D.BUILDINGS).reduce((t, k) => t + (s.buildings[k] ? D.BUILDINGS[k].base * 0.004 * D.MATCH_MONEY * Math.pow(2.1, s.buildings[k]) : 0), 0) + Ground.partUpkeep(s) * D.MATCH_MONEY);
-export const hourly = (s, k) => D.BUILDINGS[k].hourly[s.buildings[k]] * (k === 'clubhouse' ? 1 + perk(s, 'brewery') : 1);
-export const tillCap = (s, k) => hourly(s, k) * D.INCOME_CAP_HOURS;
-export const recoveryPerHour = s => 100 / D.FULL_RECOVERY_HOURS * (1 + 0.06 * s.buildings.training + perk(s, 'gym'));
+/** What the bar or the shop takes for every match played. */
+export const takings = (s, k) => D.PASSIVE_MONEY * D.BUILDINGS[k].pays[s.buildings[k]] * (k === 'clubhouse' ? 1 + perk(s, 'brewery') : 1);
+export const tillCap = (s, k) => takings(s, k) * D.TILL_MATCHES;
+export const recovery = s => Cond.recovery(s, perk(s, 'gym'));
 
 /** Why an upgrade can't start, or null if it can. */
 export function upgradeBlock(s, k) {
@@ -164,23 +176,24 @@ export function upgradeBlock(s, k) {
   if (level >= D.MAX_LEVEL) return 'Fully upgraded';
   if (k !== 'clubhouse' && level >= s.buildings.clubhouse + 1) return `Needs Clubhouse level ${level}`;
   if (s.building.length >= s.crews) return s.crews > 1 ? 'Both building crews are busy' : 'Your building crew is busy';
-  if (s.cash < upgradeCost(k, level)) return `You need £${(upgradeCost(k, level) - Math.floor(s.cash)).toLocaleString('en-GB')} more`;
+  if (s.cash < upgradeCost(k, level, s)) return `You need £${(upgradeCost(k, level, s) - Math.floor(s.cash)).toLocaleString('en-GB')} more`;
   return null;
 }
-export function startUpgrade(s, k, now) {
+export function startUpgrade(s, k) {
   if (upgradeBlock(s, k)) return false;
-  const level = s.buildings[k], dur = buildTime(k, level, s);
-  s.cash -= upgradeCost(k, level);
-  s.building.push({ k, start: now, end: now + dur }); s.stats.works++;
+  const level = s.buildings[k], left = buildMatches(k, level);
+  s.cash -= upgradeCost(k, level, s);
+  s.building.push({ k, left, of: left }); s.stats.works++;
   return true;
 }
-export const buildTime = (k, level, s) => D.BUILD_TIME[level + (D.BUILDINGS[k].start ? 0 : 1)] * (s ? 1 + perk(s, 'builder') : 1);
-/** Pay the crew out of your own pocket to finish in half the time that is left. Once per job. */
-export const overtimeCost = (s, k) => Math.round(upgradeCost(k, s.buildings[k]) * 0.35 / 10) * 10;
-export function overtime(s, k, now) {
+/** Matches until an upgrade is ready. */
+export const buildMatches = (k, level) => D.BUILD_MATCHES[level + (D.BUILDINGS[k].start ? 0 : 1)];
+/** Pay the crew out of your own pocket to finish the job on the spot. It gets cheaper as the work goes on. */
+export const overtimeCost = (s, k) => { const b = s.building.find(x => x.k === k); return b ? Math.max(10, Math.round(upgradeCost(k, s.buildings[k], s) * 0.35 * b.left / b.of / 10) * 10) : 0; };
+export function overtime(s, k) {
   const b = s.building.find(x => x.k === k);
-  if (!b || b.rushed || s.wallet < overtimeCost(s, k)) return false;
-  s.wallet -= overtimeCost(s, k); b.end = now + (b.end - now) / 2; b.rushed = true; return true;
+  if (!b || s.wallet < overtimeCost(s, k)) return false;
+  s.wallet -= overtimeCost(s, k); b.left = 0; finishBuilding(s, b); return true;
 }
 export function hireCrew(s) {
   if (s.crews > 1 || s.cash < D.SECOND_CREW_COST) return false;
@@ -188,38 +201,29 @@ export function hireCrew(s) {
 }
 export function collect(s, k) { const v = Math.floor(s.till[k]); s.till[k] -= v; s.cash += v; s.stats.collects++; return v; }
 
-/** Bring the club up to date with the clock. Safe to call every second or after a week away. */
-export function tick(s, now) {
-  const finished = [];
-  if (now < s.t) { const back = s.t - now; if (s.trip) { s.trip.start -= back; s.trip.end -= back; } [...s.building, ...(s.works ? [s.works] : [])].forEach(b => { b.start -= back; b.end -= back; }); s.t = now; } // phone clock moved back
-  const earn = until => {
-    const h = (until - s.t) / HOUR;
-    if (h <= 0) return;
-    for (const k of ['clubhouse', 'shop']) s.till[k] = Math.max(s.till[k], Math.min(tillCap(s, k), s.till[k] + hourly(s, k) * h));
-    for (const k of Object.keys(D.BUSINESSES)) {
-      if (!s.biz[k]) continue;
-      const made = bizHourly(s, k) * h;
-      if (s.staff[k]) s.wallet += made;
-      else s.bizTill[k] = Math.max(s.bizTill[k], Math.min(bizHourly(s, k) * D.INCOME_CAP_HOURS, s.bizTill[k] + made));
-    }
-    // Anyone who hasn't played in the match going on keeps recovering through it.
-    const busy = new Set(s.live ? [...s.live.xi, ...(s.live.off || [])].map(x => x.id) : []);
-    s.squad.forEach(p => { if (!busy.has(p.id)) p.fitness = Math.min(100, p.fitness + recoveryPerHour(s) * h); });
-    s.t = until;
-  };
-  for (const b of [...s.building].sort((a, b) => a.end - b.end)) {
-    if (b.end > now) break;
-    earn(b.end);
-    s.buildings[b.k]++;
-    s.building = s.building.filter(x => x !== b);
-    finished.push(b.k);
+function finishBuilding(s, b) { s.buildings[b.k]++; s.building = s.building.filter(x => x !== b); return b.k; }
+/** What a match played moves along: takings come in, and building work and scouting trips get a match nearer. Returns what was finished and what was earned. */
+function moveAlong(s) {
+  const made = { club: 0, own: 0 }, done = [], fill = (till, k, by, cap) => { const was = till[k]; till[k] = Math.max(was, Math.min(cap, was + by)); return till[k] - was; };
+  for (const k of ['clubhouse', 'shop']) made.club += fill(s.till, k, takings(s, k), tillCap(s, k));
+  for (const k of Object.keys(D.BUSINESSES)) {
+    const by = bizPays(s, k); if (!by) continue;
+    if (s.staff[k]) { s.wallet += by; made.own += by; } else made.own += fill(s.bizTill, k, by, by * D.TILL_MATCHES);
   }
-  earn(now);
-  const works = Ground.finishWorks(s, now); if (works) finished.push(works);
-  scoutTick(s, now);
-  if (s.trip && s.trip.end <= now) { finished.push('trip'); s.news = finishTrip(s); }
-  return finished;
+  for (const b of [...s.building]) if (--b.left <= 0) done.push(finishBuilding(s, b));
+  const works = Ground.workOn(s); if (works) done.push(works);
+  if (s.trip && --s.trip.left <= 0) { done.push('trip'); s.news = finishTrip(s); }
+  return { done, made };
 }
+
+/* ---------- looking after the players ---------- */
+
+export const sessionCost = (s, k) => Cond.sessionCost(s, k, wageBill(s));
+export const sessionBlock = (s, k) => Cond.sessionBlock(s, k, wageBill(s));
+export const session = (s, k) => Cond.runSession(s, k, wageBill(s));
+export const treatCost = p => Math.max(10, Math.round(wage(p) * 2.5 / 10) * 10);
+export const treatBlock = (s, p) => Cond.treatBlock(s, p, treatCost(p));
+export const treat = (s, p) => Cond.treatPlayer(s, p, treatCost(p));
 
 /* ---------- team selection ---------- */
 
@@ -242,7 +246,7 @@ export function pickXI(s) {
 export function ratings(s, xi = pickXI(s)) {
   const line = pos => { const a = xi.filter(x => x.pos === pos).map(x => effective(x.p, x.pos)); return a.length ? avg(a) : 5; };
   const f = D.FORMATIONS[s.formation], gk = line('GK'), def = line('DEF'), mid = line('MID'), fwd = line('FWD');
-  const short = (11 - xi.length) * 4 - (s.morale - 50) / 25 - Math.min(1.6, xi.filter(x => x.p.trait === 'leader').length * 0.8) - (xi.some(x => x.p.id === s.captain) ? D.CAPTAIN : 0);
+  const short = (11 - xi.length) * 4 - Math.min(1.6, xi.filter(x => x.p.trait === 'leader').length * 0.8) - (xi.some(x => x.p.id === s.captain) ? D.CAPTAIN : 0);
   return { att: 0.6 * fwd + 0.4 * mid + f.att - short, def: 0.25 * gk + 0.45 * def + 0.3 * mid + f.def - short, all: avg([gk, def, mid, fwd]) - short };
 }
 
@@ -288,26 +292,25 @@ function odds(s, f, neutral) {
   }
   return out;
 }
-/** What the chairman needs to know before a match: the team's legs, the odds now, and the odds if they wait. */
+/** What the chairman needs to know before a match: the team's legs, the odds now, the odds with everyone fresh, and what the match will take out of them. */
 export function outlook(s) {
   const f = nextFixture(s); if (!f) return null;
   const xi = pickXI(s), fit = teamFitness(s, xi), rested = { ...s, squad: s.squad.map(p => ({ ...p, fitness: 100 })) };
-  const lowest = Math.min(...xi.map(x => x.p.fitness)), now = odds(s, f), fresh = odds(rested, f);
-  return { fit, now, fresh, lost: Math.max(0, fresh[0] - now[0]), wait: (100 - lowest) / recoveryPerHour(s) * HOUR,
-    cost: matchTire(s, f.home) * D.APPROACHES[s.approach].tire };
+  const now = odds(s, f), fresh = odds(rested, f), cost = matchTire(s, f.home) * D.APPROACHES[s.approach].tire;
+  return { fit, now, fresh, lost: Math.max(0, fresh[0] - now[0]), cost, after: clamp(fit - cost + recovery(s), D.FIT_LEAST, 100) };
 }
 /** What is behind the win chance: how much each thing moves it, found by taking that thing away and forecasting again. */
 export function factors(s) {
   const f = nextFixture(s); if (!f) return [];
   const now = odds(s, f)[0], without = (o, g = f, n) => now - odds({ ...s, ...o }, g, n)[0];
-  const rested = s.squad.map(p => ({ ...p, fitness: 100 })), yours = ratings({ ...s, squad: rested, morale: 50 }).all;
+  const all = o => ({ squad: s.squad.map(p => ({ ...p, ...o })) }), yours = ratings({ ...s, ...all({ form: 0, morale: 50, fitness: D.FIT_NORMAL }) }).all;
   return [
-    { id: 'players', by: without({}, { ...f, opp: { ...f.opp, str: yours } }), yours, theirs: f.opp.str }, { id: 'fitness', by: without({ squad: rested }), fit: teamFitness(s) },
-    { id: 'venue', by: without({}, f, true), home: f.home }, { id: 'spirit', by: without({ morale: 50 }) },
+    { id: 'players', by: without({}, { ...f, opp: { ...f.opp, str: yours } }), yours, theirs: f.opp.str }, { id: 'form', by: without(all({ form: 0 })) }, { id: 'morale', by: without(all({ morale: 50 })) }, { id: 'fitness', by: without(all({ fitness: D.FIT_NORMAL })), fit: teamFitness(s) },
+    { id: 'venue', by: without({}, f, true), home: f.home },
     { id: 'plan', by: without({ approach: 'balanced', formation: '4-4-2', noPlan: true }) }, { id: 'bonus', by: s.winBonus ? without({ winBonus: false }) : 0 },
   ];
 }
-const matchTire = (s, home) => D.MATCH_TIRE - D.BUILDINGS.pitch.home[s.buildings.pitch] * (home ? 1 : 0);
+const matchTire = (s, home) => D.MATCH_TIRE - 0.4 * D.BUILDINGS.pitch.home[s.buildings.pitch] * (home ? 1 : 0);
 
 export function kickOff(s) {
   const f = nextFixture(s);
@@ -383,7 +386,7 @@ const halfScore = m => m.gf === m.ga ? `${m.gf}–${m.ga}` : m.gf > m.ga ? `${m.
 /* ---------- substitutions ---------- */
 
 /** Fitness of someone on the pitch right now: what they started with, less what the match has taken so far. */
-export const fitNow = (s, x) => { const p = s.squad.find(q => q.id === x.id); return Math.max(5, p.fitness - matchTire(s, s.live.home) * (s.live.min - (x.on || 0)) / 90 * (legs(p))); };
+export const fitNow = (s, x) => { const p = s.squad.find(q => q.id === x.id); return Math.max(D.FIT_LEAST, p.fitness - matchTire(s, s.live.home) * (s.live.min - (x.on || 0)) / 90 * (legs(p))); };
 export const bench = s => available(s).filter(p => !s.live.xi.some(x => x.id === p.id) && !(s.live.off || []).some(x => x.id === p.id));
 /** What a change is worth in ability points, counting legs and playing out of position. */
 export function subGain(s, offId, onId) {
@@ -415,8 +418,8 @@ function manage(s) {
   if (!SUB_TIMES.includes(m.min) || m.subs < 1) return out;
   const gap = m.gf - m.ga, lean = gap > 0 ? { DEF: 0.8, FWD: -0.8 } : gap < 0 ? { FWD: 0.8, DEF: -0.8 } : {};
   const best = m.xi.filter(x => x.pos !== 'GK').map(x => ({ x, fit: fitNow(s, x), on: pickOn(x, lean) })).filter(o => o.on).sort((a, b) => b.on.by - a.on.by)[0];
-  if (!best || best.on.by < 0.6) return out;
-  out.push(substitute(s, best.x.id, best.on.p.id, best.fit < 60 ? 'tired' : gap > 0 ? 'hold' : gap < 0 ? 'chase' : 'fresh'));
+  if (!best || best.on.by < (gap > 1 || gap < -2 ? -1.5 : 0.3)) return out; // once a match is settled, legs matter more than quality
+  out.push(substitute(s, best.x.id, best.on.p.id, best.fit < 68 ? 'tired' : gap > 0 ? 'hold' : gap < 0 ? 'chase' : 'fresh'));
   return out;
 }
 export function momentText(s) {
@@ -430,7 +433,7 @@ export function resolveMoment(s, choice) {
   const m = s.live, q = m?.moment; if (!q) return null;
   if (q.talk !== undefined) {
     const T = TALKS[q.talk], right = choice === T.best, lift = choice === null ? 0 : right ? 1.8 : -1.8;
-    m.moment = null; m.att += lift; m.def += lift; s.morale = clamp(s.morale + lift, 0, 100);
+    m.moment = null; m.att += lift; m.def += lift; Cond.cheer(s, lift);
     return { talk: true, good: right, text: right ? T.yes : T.no };
   }
   const M = MOMENTS[q.i], p = s.squad.find(x => x.id === q.who), good = choice === M.best;
@@ -482,27 +485,33 @@ export function finishMatch(s) {
   // At home the ticket price moves the fan base too. Cheap seats stop winning people over once the division has no more to give.
   const dear = m.gate ? Ground.priceMood(Ground.priceRatio(s)) : 0, mood = dear > 0 ? dear * room : dear;
   if (m.gate && s.newness > 0) s.newness--;
-  s.morale = clamp(s.morale + (res === 'W' ? 5 : res === 'D' ? 0 : -5) * (m.derby ? 2 : 1) + (52 - s.morale) * 0.06, 0, 100);
   s.fans = Math.max(80, Math.round(s.fans * (1 + swing * D.FAN_PACE + mood) + (room ? { W: 4, D: 1, L: 0 }[res] : 0)));
   // Players
   const marks = [], improved = [], hurt = [], share = new Map([...(m.off || []), ...m.xi.map(x => ({ id: x.id, min: 90 - (x.on || 0) }))].map(x => [x.id, x.min / 90]));
   const best = manOfTheMatch(s, m), around = m.cup ? [] : played.sort((a, b) => b.say - a.say).slice(0, 3);
   s.squad.forEach(p => { if (p.injured) p.injured--; });
+  const feel = { W: 5, D: 0, L: -5 }[res] * (m.derby ? 1.6 : 1), first = [...s.squad].sort((a, b) => b.ability - a.ability).slice(0, 13);
   for (const p of s.squad) {
     const on = share.has(p.id), old = Math.floor(p.ability);
     const ageF = p.age <= 18 ? 1.8 : p.age <= 21 ? 1.5 : p.age <= 24 ? 1.1 : p.age <= 28 ? 0.6 : 0.15, hard = (p.trait === 'prodigy' ? 1.5 : 1) * (p.age <= 21 && World.twistOn(s, 'kids') ? 1.3 : 1);
-    if (p.ability < p.potential) p.ability = Math.min(p.potential, p.ability + D.GROWTH * (1 + 0.3 * s.buildings.training) * ageF * hard * (p.id === s.focus ? 1.6 : 1) * (on ? 1 : p.away ? D.LOAN_GROWTH : 0.35) * between(0.6, 1.4));
+    if (p.ability < p.potential && !s.idle) p.ability = Math.min(p.potential, p.ability + D.GROWTH * (1 + 0.3 * s.buildings.training) * ageF * hard * (p.id === s.focus ? 1.6 : 1) * (on ? 1 : p.away ? D.LOAN_GROWTH : 0.35) * between(0.6, 1.4));
     if (Math.floor(p.ability) > old) improved.push(p.name);
     p.mins = on ? Math.round(share.get(p.id) * 90) : 0;
-    if (!on) continue;
+    // A result means most to those who played in it, and good players left out start to sulk.
+    p.morale = clamp(p.morale + feel * (on ? 1 : 0.5) - (!on && !p.injured && !p.away && !p.rest && first.includes(p) ? 1.5 : 0) + (52 - p.morale) * 0.06, 0, 100);
+    if (!on) { p.mark = null; Cond.newForm(p, null); continue; }
     p.apps++; p.total = (p.total || 0) + 1;
     const got = m.events.filter(e => e.goal && !e.side && e.who === p.name).length, before = p.scored ?? Math.max(0, p.goals - got); p.scored = before + got;
     if (D.MARKS.games.includes(p.total)) marks.push({ name: p.name, n: p.total, what: 'games' });
     const g = D.MARKS.goals.find(n => before < n && p.scored >= n); if (g) marks.push({ name: p.name, n: g, what: 'goals' });
-    p.fitness = Math.max(5, p.fitness - matchTire(s, m.home) * (m.tire / 90) * share.get(p.id) * legs(p) * between(0.85, 1.15));
+    p.mark = Cond.markOf({ res, goals: got, clean: m.ga === 0, best: best?.id === p.id, pos: p.pos, luck: normal(0, 0.55) }); Cond.newForm(p, p.mark);
+    p.morale = clamp(p.morale + Math.min(6, got * 3) + (best?.id === p.id ? 3 : 0), 0, 100);
+    p.fitness = Math.max(D.FIT_LEAST, p.fitness - matchTire(s, m.home) * (m.tire / 90) * share.get(p.id) * legs(p) * between(0.85, 1.15));
     if (m.hurt?.includes(p.id)) { p.injured = int(1, 5); hurt.push({ name: p.name, games: p.injured }); }
   }
-  s.morale = clamp(s.morale + marks.length * 4, 0, 100);
+  Cond.cheer(s, marks.length * 4);
+  Cond.restAll(s, recovery(s)); s.session = null; s.treated = 0; s.idle = false;
+  const { done, made } = moveAlong(s);
   // Academy and market
   let youth = null;
   if (s.buildings.academy && ++s.youthClock >= D.ACADEMY_EVERY - s.buildings.academy) {
@@ -526,7 +535,7 @@ export function finishMatch(s) {
   const moves = afterMatch(s, !m.cup), { press, names } = World.afterWorld(s, m, { res, cup, was, played, marks, edge });
   if (s.round >= s.fixtures.length) endSeason(s);
   else { s.later.forEach(x => x.in--); s.desk = dueEvent(s) || (rng() < D.DESK_CHANCE ? rollEvent(s, rng) : null); }
-  return { res, str: m.str, gf: m.gf, ga: m.ga, opp: m.opp, home: m.home, gate: m.gate, money, fans: s.fans - before, improved, hurt, youth: youth?.name, events: m.events, cup, derby: m.derby, best, around, was, marks, moves, press, names };
+  return { res, str: m.str, gf: m.gf, ga: m.ga, opp: m.opp, home: m.home, gate: m.gate, money, fans: s.fans - before, improved, hurt, youth: youth?.name, events: m.events, cup, derby: m.derby, best, around, was, marks, moves, press, names, done, made };
 }
 /** Goals count most, then a good day at the back when nothing got past. */
 function manOfTheMatch(s, m) {
@@ -615,9 +624,9 @@ export function perk(s, k) { return (s.biz?.[k] || 0) * D.BUSINESSES[k].perk / 1
 export const sponsorLift = s => 1 + 0.25 * (s.legacy || 0) + perk(s, 'hotel') + (s.extras.statue ? 0.1 : 0) + (s.extras.museum ? 0.15 : 0) + (s.home + s.car) * 0.02;
 /** Once you have won it all you can hand over the keys and start again at the bottom, richer for it. */
 export const canMoveOn = s => s.stats.titles[D.TIERS.length - 1] > (s.legacyFrom || 0) && !s.live;
-export function moveOn(s, club, now) {
+export function moveOn(s, club) {
   if (!canMoveOn(s)) return null;
-  const n = newGame(club, now), titles = n.stats.titles.map((_, i) => s.stats.titles[i]);
+  const n = newGame(club), titles = n.stats.titles.map((_, i) => s.stats.titles[i]);
   Object.assign(n, { legacy: s.legacy + 1, legacyFrom: titles[D.TIERS.length - 1], home: s.home, car: s.car, badges: s.badges, legends: s.legends, sound: s.sound, wallet: D.START_WALLET * 5 * (s.legacy + 1), clubs: [...(s.clubs || []), { name: s.name, seasons: s.season, won: s.stats.won }] });
   n.stats.titles = titles; n.stats.cups = s.stats.cups; n.stats.gems = s.stats.gems;
   return n;
@@ -625,10 +634,11 @@ export function moveOn(s, club, now) {
 /** What a normal sponsor pays per match in this division. */
 export const cheque = s => Math.round(D.TIERS[s.tier].sponsor * D.MATCH_MONEY * (World.twistOn(s, 'tv') ? 1.15 : 1));
 export const bonusCost = s => Math.round(wageBill(s) * 0.6 / 10) * 10;
-export const bizHourly = (s, k, L = s.biz[k]) => L ? D.BUSINESSES[k].hourly * Math.pow(D.BIZ_INCOME_GROWTH, L - 1) * (s.staff[k] ? 1.1 : 1) * (1 + 0.25 * (s.legacy || 0)) : 0;
+/** What a business pays you for every match played. */
+export const bizPays = (s, k, L = s.biz[k]) => L ? D.PASSIVE_MONEY * D.BUSINESSES[k].pays * Math.pow(D.BIZ_INCOME_GROWTH, L - 1) * (s.staff[k] ? 1.1 : 1) * (1 + 0.25 * (s.legacy || 0)) : 0;
 export const bizCost = (s, k) => { const v = D.BUSINESSES[k].buy * Math.pow(D.BIZ_COST_GROWTH, s.biz[k]); return Math.round(v / 10) * 10; };
 export const managerCost = k => D.BUSINESSES[k].buy * D.MANAGER_COST;
-export const perHour = s => Object.keys(D.BUSINESSES).reduce((t, k) => t + bizHourly(s, k), 0);
+export const townPays = s => Object.keys(D.BUSINESSES).reduce((t, k) => t + bizPays(s, k), 0);
 export function growBiz(s, k) {
   if (s.biz[k] >= D.BIZ_MAX || s.wallet < bizCost(s, k)) return false;
   s.wallet -= bizCost(s, k); s.biz[k]++; s.stats.grown++; return true;
@@ -676,33 +686,31 @@ export const currentGoal = s => D.GOALS.find(g => !s.goalsDone.includes(g.id)) |
 export const goalDone = s => { const g = currentGoal(s); return !!g && g.done(s, Ground); };
 export function claimGoal(s) { if (!goalDone(s)) return 0; const r = currentGoal(s).reward; s.cash += r; s.goalsDone.push(currentGoal(s).id); return r; }
 
-/* ---------- jobs for today ---------- */
+/* ---------- the to-do list ---------- */
 
-const dayKey = now => { const d = new Date(now); return d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate(); };
-/** Three small jobs, new each morning. Missing a day costs nothing. */
-export function today(s, now) {
-  const key = dayKey(now);
-  if (!s.day || key > s.day.key) {
-    const jobs = [...D.JOBS.keys()], picks = [];
-    for (let i = 0, h = key % 9973; i < 3; i++) { h = (h * 7919 + 13) % 104729; picks.push(jobs.splice(h % jobs.length, 1)[0]); }
-    s.day = { key, picks, from: picks.map(i => D.JOBS[i].count(s)), paid: false };
+/** Three small jobs. A new set comes as soon as you are paid for the last one. */
+export function today(s) {
+  if (!s.day) {
+    const jobs = [...D.JOBS.keys()].filter(i => !D.JOBS[i].can || D.JOBS[i].can(s)), picks = shuffle(jobs).slice(0, 3);
+    s.day = { picks, from: picks.map(i => D.JOBS[i].count(s)) };
   }
-  const jobs = s.day.picks.map((i, n) => ({ text: D.JOBS[i].text, of: D.JOBS[i].of, got: Math.min(D.JOBS[i].of, Math.max(0, D.JOBS[i].count(s) - s.day.from[n])) }));
-  return { jobs, paid: s.day.paid, done: jobs.every(j => j.got >= j.of), pay: Math.round((D.DAY_PAY[s.tier] + perHour(s) * 2) / 10) * 10 };
+  // A job that has become impossible, such as building when everything is built, counts as done.
+  const jobs = s.day.picks.map((i, n) => { const J = D.JOBS[i], got = Math.min(J.of, Math.max(0, J.count(s) - s.day.from[n])); return { text: J.text, of: J.of, got: J.can && !J.can(s) ? J.of : got }; });
+  return { jobs, done: jobs.every(j => j.got >= j.of), pay: Math.round((D.DAY_PAY[s.tier] + townPays(s) * 3) / 10) * 10 };
 }
-export function claimDay(s, now) { const d = today(s, now); if (!d.done || d.paid) return 0; s.day.paid = true; s.stats.days++; s.wallet += d.pay; return d.pay; }
+export function claimDay(s) { const d = today(s); if (!d.done) return 0; s.day = null; s.stats.days++; s.wallet += d.pay; return d.pay; }
 
 /* ---------- what you are close to ---------- */
 
 /** The three things nearest to happening, each as a fraction done. This is what gets read after a match. */
-export function closeTo(s, now) {
-  const out = [], g = currentGoal(s), d = today(s, now);
-  const cheap = Object.keys(D.BUILDINGS).filter(k => !upgradeBlock({ ...s, cash: Infinity }, k)).map(k => [k, upgradeCost(k, s.buildings[k])]).sort((a, b) => a[1] - b[1])[0];
+export function closeTo(s) {
+  const out = [], g = currentGoal(s), d = today(s);
+  const cheap = Object.keys(D.BUILDINGS).filter(k => !upgradeBlock({ ...s, cash: Infinity }, k)).map(k => [k, upgradeCost(k, s.buildings[k], s)]).sort((a, b) => a[1] - b[1])[0];
   if (cheap) out.push({ kind: 'build', k: cheap[0], level: s.buildings[cheap[0]] + 1, left: cheap[1] - s.cash, at: s.cash / cheap[1] });
   const biz = Object.keys(D.BUSINESSES).filter(k => s.biz[k] < D.BIZ_MAX).map(k => [k, bizCost(s, k)]).sort((a, b) => a[1] - b[1])[0];
   if (biz) out.push({ kind: 'biz', k: biz[0], level: s.biz[biz[0]] + 1, left: biz[1] - s.wallet, at: s.wallet / biz[1] });
   for (const b of D.BADGES) if (b.near && !s.badges[b.id]) out.push({ kind: 'badge', name: b.name, text: b.text, at: b.near(s) });
-  if (!d.paid) out.push({ kind: 'day', got: d.jobs.filter(j => j.got >= j.of).length, at: d.jobs.reduce((t, j) => t + j.got / j.of, 0) / 3 });
+  out.push({ kind: 'day', got: d.jobs.filter(j => j.got >= j.of).length, at: d.jobs.reduce((t, j) => t + j.got / j.of, 0) / 3 });
   if (g && goalDone(s)) out.push({ kind: 'goal', text: g.text, at: 1 });
   const want = s.market.filter(p => p.watch).sort((a, b) => a.price - b.price)[0];
   if (want) out.push({ kind: 'target', name: want.name, left: want.price - s.cash, at: s.cash / want.price });

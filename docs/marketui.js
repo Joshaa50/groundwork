@@ -10,7 +10,7 @@ const span = ([a, b]) => a === b ? `${a}` : `${a}–${b}`;
 const matches = n => `${n} ${n === 1 ? 'match' : 'matches'}`;
 
 export function marketUI(ui) {
-  const { esc, money, short, dur, sheet, close, kv, toast, party, refresh, coins, idCard } = ui;
+  const { esc, money, short, sheet, close, kv, toast, party, refresh, coins, idCard } = ui;
   let part = 'buy', only = 'ANY', sort = 'best', shown = 12, offer = null; const want = new Set(); // offer: what the slider says for the player being haggled over
 
   const tag = (t, c = '') => `<em class="tag ${c}">${t}</em>`;
@@ -41,8 +41,8 @@ export function marketUI(ui) {
     const l = E.look(p), why = E.scoutBlock(ui.S, p), busy = p.watch && !l.sure;
     return `<div class="scoutbox"><div class="cap"><b>${l.sure ? 'Full scout report' : l.know ? `Scout report, part ${l.know} of ${D.FULL_REPORT}` : 'Not scouted yet'}</b>${pips(p)}</div>
       ${l.sure ? (p.watch ? `<button class="btn wide plain" data-act="watch" data-v="${p.id}">Take off your shortlist</button>` : `<button class="btn wide plain" data-act="watch" data-v="${p.id}" ${why ? 'disabled' : ''}>Keep on your shortlist</button>`)
-      : busy ? `<p>${NEXT[l.know]}, in <span data-end="${p.next}">${dur(p.next - Date.now())}</span> or after your next match.</p><button class="btn wide plain" data-act="watch" data-v="${p.id}">Stop scouting</button>`
-      : `<button class="btn wide scoutgo" data-act="watch" data-v="${p.id}" ${why ? 'disabled' : ''}>Scout this player</button><p>${why ? `${why}.` : `Free. ${NEXT[l.know]}, in ${dur(E.reportTime(ui.S))}.`}</p>`}</div>`;
+      : busy ? `<p>${NEXT[l.know]}, after your next match.</p><button class="btn wide plain" data-act="watch" data-v="${p.id}">Stop scouting</button>`
+      : `<button class="btn wide scoutgo" data-act="watch" data-v="${p.id}" ${why ? 'disabled' : ''}>Scout this player</button><p>${why ? `${why}.` : `Free. ${NEXT[l.know]}, after your next match.`}</p>`}</div>`;
   }
 
   /* ---------- the page ---------- */
@@ -75,15 +75,15 @@ export function marketUI(ui) {
   function scoutPart() {
     const S = ui.S, t = E.team(S), next = D.SCOUTS[S.scouts + 1];
     const top = S.report ? `<div class="rows"><button class="row" data-act="report"><span class="mid"><div class="nm">${D.TRIPS[S.report.k].name}</div><div class="sm">${S.report.players.length} players to choose from</div></span><span class="price good">Read</span></button></div>`
-      : S.trip ? `<div class="rows"><div class="kv"><span>${D.TRIPS[S.trip.k].name}${S.trip.pos && S.trip.pos !== 'ANY' ? `, looking for a ${POSN[S.trip.pos].toLowerCase()}` : ''}</span><b>Back in <span data-end="${S.trip.end}">${dur(S.trip.end - Date.now())}</span></b></div></div>`
-      : `<p class="note" style="margin-bottom:6px">Who should they look for?</p>${filter(S.brief, 'brief')}<div class="rows" style="margin-top:10px">${Object.entries(D.TRIPS).map(([k, x]) => { const why = E.tripBlock(S, k); return `<button class="row" data-act="trip" data-v="${k}" ${why ? 'disabled' : ''}><span class="mid"><div class="nm">${x.name}</div><div class="sm wrap">${x.text} ${dur(E.tripTime(S, k))}.</div></span><span class="price ${why ? 'bad' : ''}">${short(E.tripCost(S, k))}</span></button>`; }).join('')}</div>`;
-    const facts = x => [['Players scouted at once', x.slots], ['Names in each report', x.finds], ['Players for sale already scouted', x.eye ? `${Math.round(x.eye * 100)}%` : 'None']];
+      : S.trip ? `<div class="rows"><div class="kv"><span>${D.TRIPS[S.trip.k].name}${S.trip.pos && S.trip.pos !== 'ANY' ? `, looking for a ${POSN[S.trip.pos].toLowerCase()}` : ''}</span><b>Back after ${matches(S.trip.left)}</b></div></div>`
+      : `<p class="note" style="margin-bottom:6px">Who should they look for?</p>${filter(S.brief, 'brief')}<div class="rows" style="margin-top:10px">${Object.entries(D.TRIPS).map(([k, x]) => { const why = E.tripBlock(S, k); return `<button class="row" data-act="trip" data-v="${k}" ${why ? 'disabled' : ''}><span class="mid"><div class="nm">${x.name}</div><div class="sm wrap">${x.text} Back after ${matches(x.matches)}.</div></span><span class="price ${why ? 'bad' : ''}">${short(E.tripCost(S, k))}</span></button>`; }).join('')}</div>`;
+    const facts = x => [['Players scouted at once', x.slots], ['Report parts after each match', x.parts], ['Names in each report', x.finds], ['Players for sale already scouted', x.eye ? `${Math.round(x.eye * 100)}%` : 'None']];
     return `<h2 class="sec" style="margin-top:18px">${S.report ? 'Your scout is back' : S.trip ? 'Your scout is away' : 'Send your scout out'}</h2>${top}
       <p class="note" style="margin-top:8px">You can sign one player from each report, with no fee.</p>
       <h2 class="sec">Being scouted, ${E.scouting(S).length} of ${t.slots}</h2><div class="rows">${E.scouting(S).map(p => row(p, { act: 'target', scout: true })).join('') || '<div class="row note"><span class="mid">Nobody yet. Pick someone under Buy and tap Scout.</span></div>'}</div>
       <h2 class="sec">Your scouting team</h2>${kv([['Now', t.name], ...facts(t).map(([a, v], i) => [a, next && facts(next)[i][1] !== v ? `${v} → ${facts(next)[i][1]}` : v]), ...(next ? [['Chance of a gem', `${Math.round(20 * S.scouts)}% extra → ${20 * (S.scouts + 1)}% extra`]] : [['Chance of a gem', `${20 * S.scouts}% extra`]])])}
       <div class="stack"><button class="btn wide" data-act="hirescouts" ${!next || S.cash < next.cost ? 'disabled' : ''}>${next ? `${next.name}, ${money(next.cost)}` : 'The best there is'}</button>${next?.cost > S.cash ? `<p class="note">You need ${money(next.cost - Math.floor(S.cash))} more.</p>` : ''}</div>
-      <h2 class="sec">How scouting works</h2><p class="note">Tap <b>Scout</b> beside any player for sale. The report comes in four parts, one every ${dur(E.reportTime(S))} or after each match, even while the game is closed. Each part narrows the numbers, until you know every skill exactly and the lowest price their club will take.</p>`;
+      <h2 class="sec">How scouting works</h2><p class="note">Tap <b>Scout</b> beside any player for sale. The report comes in four parts, ${t.parts > 1 ? `${t.parts} after each match` : 'one after each match'}. Each part narrows the numbers, until you know every skill exactly and the lowest price their club will take.</p>`;
   }
 
   function sellPart() {
@@ -123,13 +123,6 @@ export function marketUI(ui) {
   }
   /** Redraws the open sheet in place. */
   function again(id) { const p = target(id); if (p) return targetSheet(p, true); const y = ui.sheetTop(); reportSheet(); ui.hold(y); }
-  // New parts of a report arrive in real time, so redraw whatever is showing them.
-  let seen = '';
-  function pulse(sheetOpen) {
-    const now = E.scouting(ui.S).map(p => `${p.id}.${p.know}`).join() + ui.S.market.filter(p => p.know === D.FULL_REPORT).length; if (now === seen) return;
-    const first = !seen; seen = now; if (first) return;
-    if (ui.tab() === 'transfers') { ui.render(); if (sheetOpen === 'target' && offer && target(offer.id)) again(offer.id); else if (sheetOpen === 'report' && ui.S.report) again(ui.S.report.players[0].id); }
-  }
   /** For your own players: exact skills, nothing hidden. */
   const ownSkills = p => `<div class="report own">${E.look(p).skills.map(k => `<div class="skill"><span>${k.name}</span><i class="track"><i style="left:0;width:${k.range[0]}%"></i></i><b>${k.range[0]}</b></div>`).join('')}</div>`;
   function newsSheet(n) {
@@ -166,9 +159,9 @@ export function marketUI(ui) {
   const act = {
     mpart: v => { part = v; ui.render(); }, only: v => { only = v; shown = 12; ui.render(); },
     want: v => { want.has(v) ? want.delete(v) : want.add(v); shown = 12; ui.render(); }, sortby: v => { sort = v; shown = 12; ui.render(); }, more: () => { shown += 12; ui.render(); },
-    scout: v => { const p = anyone(v), why = E.scoutBlock(ui.S, p); if (E.watch(ui.S, +v, Date.now())) { refresh(); play.tap(); toast(`Scouting ${p.name}. First part in ${dur(E.reportTime(ui.S))}`); } else toast(why); },
+    scout: v => { const p = anyone(v), why = E.scoutBlock(ui.S, p); if (E.watch(ui.S, +v)) { refresh(); play.tap(); toast(`Scouting ${p.name}. First part after your next match`); } else toast(why); },
     brief: v => { ui.S.brief = v; refresh(); play.tap(); },
-    trip: v => { if (E.startTrip(ui.S, v, Date.now())) { refresh(); play.tap(); toast('Your scout is on the way'); } },
+    trip: v => { if (E.startTrip(ui.S, v)) { refresh(); play.tap(); toast('Your scout is on the way'); } },
     hirescouts: () => { const n = E.hireScouts(ui.S); if (n) { refresh(); play.win(); toast(`Your scouting team now has: ${n.name.toLowerCase()}`); } },
     report: reportSheet,
     takefind: v => {
@@ -180,7 +173,7 @@ export function marketUI(ui) {
     },
     dropreport: () => { E.dropReport(ui.S); refresh(); close(); },
     target: v => { const p = target(v); if (p) targetSheet(p); else if (anyone(v)) reportSheet(); },
-    watch: v => { if (E.watch(ui.S, +v, Date.now())) { refresh(); play.tap(); again(+v); } },
+    watch: v => { if (E.watch(ui.S, +v)) { refresh(); play.tap(); again(+v); } },
     bidextra: v => { offer.extra = !offer.extra; targetSheet(target(v), true); },
     bid: v => {
       const p = target(v), club = p?.club, r = p && E.bid(ui.S, p.id, offer.amount, offer.extra); if (!r) return;
@@ -193,11 +186,11 @@ export function marketUI(ui) {
     offer: offerSheet, deals: dealsSheet,
     acceptoffer: (v, b) => { coins(b); const p = E.acceptOffer(ui.S, +v); if (p) { refresh(); close(); play.coin(); ui.badges(); toast(`${p.name} sold`); } },
     pushoffer: v => { const o = ui.S.offers.find(x => x.id === +v), r = E.pushOffer(ui.S, +v); if (!r) return; refresh(); r === 'yes' ? play.coin() : play.groan(); if (r === 'gone') close(); else offerSheet(v); toast(r === 'yes' ? `${o.club} go up to ${money(o.fee)}` : r === 'no' ? `${o.club} will not go higher` : `${o.club} have walked away`); },
-    rejectoffer: v => { const sad = E.rejectOffer(ui.S, +v); refresh(); close(); toast(sad ? 'Turned down. The player is not happy, and team spirit drops.' : 'Offer turned down'); },
+    rejectoffer: v => { const sad = E.rejectOffer(ui.S, +v); refresh(); close(); toast(sad ? 'Turned down. The player is not happy, and their morale drops.' : 'Offer turned down'); },
     list: v => { if (E.listPlayer(ui.S, +v)) { refresh(); play.tap(); ui.playerSheet(mine(v)); } },
     lend: v => { const p = E.lend(ui.S, +v); if (p) { refresh(); close(); toast(`${p.name} joins ${p.away.club} on loan`); } },
     sell: (v, b) => { coins(b); const p = E.sell(ui.S, +v); if (p) { refresh(); close(); play.coin(); ui.badges(); toast(`${p.name} sold`); } },
   };
   document.addEventListener('input', e => { if (e.target.dataset?.slide !== 'bid') return; offer.amount = +e.target.value; document.querySelector('#bidv').textContent = money(offer.amount); });
-  return { page, act, pulse, ownSkills, newsSheet, sellButtons, open: v => { part = v; }, waiting: () => ui.S.youth.length + ui.S.offers.length + (ui.S.report ? 1 : 0) };
+  return { page, act, ownSkills, newsSheet, sellButtons, open: v => { part = v; }, waiting: () => ui.S.youth.length + ui.S.offers.length + (ui.S.report ? 1 : 0) };
 }

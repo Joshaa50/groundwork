@@ -1,13 +1,14 @@
 // Things that land on the chairman's desk between matches, and the big moments inside them.
 import * as D from './data.js';
+import { cheer, spirit } from './condition.js';
 
 const UNIT = [100, 350, 1200, 5000, 18000];
 const u = (s, n) => Math.round(UNIT[s.tier] * n / 10) * 10;
 const gbp = n => '£' + n.toLocaleString('en-GB');
-const mood = (s, n) => { s.morale = Math.max(0, Math.min(100, s.morale + n)); };
+const mood = (s, n) => cheer(s, n);
 const crowd = (s, pct) => { s.fans = Math.max(80, Math.round(s.fans * (1 + (pct > 0 ? pct * Math.max(0, 1 - s.fans / D.TIERS[s.tier].fanCap) : pct) / 100))); };
 /** Freshens the squad up. Only minutes on the pitch ever take fitness away. */
-const rest = (s, n) => s.squad.forEach(p => { p.fitness = Math.max(5, Math.min(100, p.fitness + n)); });
+const rest = (s, n) => s.squad.forEach(p => { p.fitness = Math.max(D.FIT_LEAST, Math.min(100, p.fitness + n)); });
 const star = s => [...s.squad].sort((a, b) => b.ability - a.ability)[0];
 const kid = s => [...s.squad].filter(p => p.age <= 22).sort((a, b) => b.potential - a.potential)[0];
 const old = s => s.squad.filter(p => p.age >= 31)[0];
@@ -25,7 +26,7 @@ export const EVENTS = [
     { label: () => 'Fix the fence', go: s => { mood(s, -2); return 'The fence is fixed. Everyone is a bit sad about it.'; } }] },
   { id: 'star', when: s => !!star(s), ask: s => `${star(s).name} says a bigger club has been in touch and wants to feel valued.`, who: s => star(s).id, opts: [
     { label: s => `Pay a loyalty bonus, ${gbp(u(s, 2.5))}`, cost: s => u(s, 2.5), go: s => { mood(s, 7); return 'Handshakes all round. The rest of the squad noticed too.'; } },
-    { label: () => 'Tell them to focus', go: s => { mood(s, Math.random() < 0.4 ? 3 : -8); return s.morale > 50 ? 'They took it on the chin.' : 'Training has been quiet since.'; } }] },
+    { label: () => 'Tell them to focus', go: s => { mood(s, Math.random() < 0.4 ? 3 : -8); return spirit(s) > 50 ? 'They took it on the chin.' : 'Training has been quiet since.'; } }] },
   { id: 'kid', when: s => !!kid(s), ask: s => `${kid(s).name} has been asking for extra coaching after training.`, who: s => kid(s).id, opts: [
     { label: s => `Pay for it, ${gbp(u(s, 1.2))}`, cost: s => u(s, 1.2), go: (s, p) => { if (p) { p.ability = Math.min(95, p.ability + 1.5); p.potential = Math.max(p.potential, p.ability + 1); } return `${p?.name || 'The kid'} is already sharper.`; } },
     { label: () => 'They can wait their turn', go: s => { mood(s, -3); return 'The keenness wears off a little.'; } }] },
@@ -152,7 +153,7 @@ export const EVENTS = [
     { label: () => 'It has been a brass band since 1922', go: s => { crowd(s, 2.5); return 'The tuba player weeps with relief.'; } }] },
   { id: 'slump', when: s => s.form.slice(-3).length === 3 && s.form.slice(-3).every(x => x === 'L'), ask: () => 'Three defeats in a row, and the captain wants a meeting without you.', opts: [
     { label: () => 'Let them have it out', go: s => { mood(s, 14); return 'There is shouting, then laughing. They come out looking like a team.'; } },
-    { label: () => 'Go in and tell them straight', go: s => { mood(s, Math.random() < 0.5 ? 16 : -4); return s.morale > 45 ? 'You could hear a pin drop. Then someone claps.' : 'You could hear a pin drop. You still can.'; } }] },
+    { label: () => 'Go in and tell them straight', go: s => { mood(s, Math.random() < 0.5 ? 16 : -4); return spirit(s) > 45 ? 'You could hear a pin drop. Then someone claps.' : 'You could hear a pin drop. You still can.'; } }] },
   { id: 'mayor', when: s => s.fans > 1500, ask: () => 'The mayor wants to be seen at the next home match, in the best seat.', opts: [
     { label: () => 'Give up your own seat', go: s => { s.cash += u(s, 2); return 'You stand behind the goal and have the best afternoon in years. The council grant comes through too.'; } },
     { label: () => 'There is room on the terrace', go: s => { crowd(s, 3); return 'He is given a pie and a song about his hat. The fans love it.'; } }] },

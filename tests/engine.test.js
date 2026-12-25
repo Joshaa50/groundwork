@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import * as E from '../docs/engine.js'; import * as D from '../docs/data.js'; import { toCode, fromCode } from '../docs/save.js';
 import fs from 'node:fs'; import { EVENTS, MOMENTS, TALKS, decide, optionBlock } from '../docs/events.js';
-const club = () => E.newGame({ name: 'Zoë’s XI', colour: 'red', ground: 'x' }, 0);
+const club = () => E.newGame({ name: 'Zoë’s XI', colour: 'red', ground: 'x' });
 const play = s => { E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, null); } const r = E.finishMatch(s); s.desk = null; return r; };
 
 test('every pair meets once at each ground', () => {
@@ -23,14 +23,20 @@ test('ten seasons keep the tables and divisions sound', () => {
     }
   }
 });
-test('time away finishes work, fills the till to its cap and restores fitness', () => {
-  const s = club(); s.squad[0].fitness = 10; E.startUpgrade(s, 'clubhouse', 0);
-  assert.deepEqual(E.tick(s, 7 * 864e5), ['clubhouse']);
-  assert.equal(s.till.clubhouse, E.tillCap(s, 'clubhouse')); assert.equal(s.squad[0].fitness, 100);
+test('matches finish the work, fill the tills up to their cap and give everyone some fitness back', () => {
+  const s = club(); s.squad.forEach(p => { p.fitness = 50; }); assert.ok(E.startUpgrade(s, 'clubhouse')); const n = s.building[0].left;
+  for (let i = 1; i <= n; i++) assert.deepEqual(play(s).done.includes('clubhouse'), i === n);
+  assert.equal(s.buildings.clubhouse, 2); assert.ok(s.till.clubhouse > 0); for (let i = 0; i < 9; i++) play(s);
+  assert.equal(s.till.clubhouse, E.tillCap(s, 'clubhouse')); assert.ok(s.squad.every(p => p.fitness >= D.FIT_LEAST));
 });
-test('moving the phone clock back does not strand building work', () => {
-  const s = club(); E.tick(s, 1e9); E.startUpgrade(s, 'terrace', 1e9); E.tick(s, 5e8);
-  assert.deepEqual(E.tick(s, 5e8 + 61e3), ['terrace']);
+test('nothing in the rules reads the clock', () => {
+  for (const f of ['engine', 'market', 'stadium', 'world', 'condition', 'events', 'data']) assert.ok(!/Date|HOUR|setTimeout/.test(fs.readFileSync(new URL(`../docs/${f}.js`, import.meta.url), 'utf8')), f);
+});
+test('a club from when the game ran on real time loses nothing it had under way', () => {
+  const s = club(); s.t = 1e12; s.morale = 80; s.squad.forEach(p => { delete p.form; delete p.morale; p.fitness = 9; }); s.day = { key: 20261225, picks: [0, 1, 2], from: [0, 0, 0], paid: true };
+  s.building = [{ k: 'terrace', start: 1e12, end: 1e12 + 9e6, rushed: true }]; s.works = { part: 'food', start: 1e12, end: 1e12 + 9e6 }; s.trip = { k: 'coast', pos: 'ANY', start: 1e12, end: 1e12 + 9e6 };
+  E.upgradeSave(s); assert.equal(s.t, undefined); assert.ok(s.squad.every(p => p.fitness === 100 && p.morale === 80 && p.form === 0)); assert.equal(E.today(s).jobs.length, 3);
+  const { done } = play(s); for (const k of ['terrace', 'part:food', 'trip']) assert.ok(done.includes(k), k); assert.equal(s.parts.food, 1); assert.equal(s.trip, null);
 });
 test('backup codes restore the same club, and broken ones are refused', () => {
   const s = club(); assert.deepEqual(fromCode(toCode(s)), JSON.parse(JSON.stringify(s))); assert.equal(fromCode(toCode(s).slice(0, 900)), null); assert.equal(fromCode('hi'), null);
@@ -51,7 +57,7 @@ test('every desk decision works in every division and never breaks the numbers',
     if (e.id === 'slump') s.form = ['L', 'L', 'L']; if (e.when) assert.ok(e.when(s) || tier === 0, e.id);
     s.desk = { id: e.id, who: e.who?.(s) }; assert.ok(e.ask(s) && e.opts[i].label(s)); assert.equal(optionBlock(s, e.opts[i]), null);
     assert.ok(decide(s, i).length > 5); assert.equal(s.desk, null);
-    assert.ok([s.cash, s.wallet, s.fans, s.morale].every(Number.isFinite) && s.morale >= 0 && s.morale <= 100);
+    assert.ok([s.cash, s.wallet, s.fans, E.spirit(s)].every(Number.isFinite) && s.squad.every(p => p.morale >= 0 && p.morale <= 100));
   }
 });
 test('reading the clue in a big moment beats guessing', () => {
@@ -63,22 +69,22 @@ test('the cup knocks you out or takes you to the final, and can be won', () => {
   for (let n = 0; n < 60; n++) { const s = club(); s.squad.forEach(p => { p.ability = p.potential = n % 2 ? 80 : 26; }); while (!s.seasonEnd) { play(s); s.squad.forEach(p => { p.fitness = 100; }); } won += s.stats.cups; out += s.cup.out; assert.equal(s.stats.cups + s.cup.out, 1); assert.ok(s.table.every(t => t.p === 22)); }
   assert.ok(won > 1 && out > 5, `${won} won`); // about one in four strong sides wins it since the draw opened to every club
 });
-test('businesses earn while away, managers lift the cap, and money moves only within the league limit', () => {
+test('businesses pay after every match, managers lift the cap, and money moves only within the league limit', () => {
   const s = club(); s.wallet = 1e6; E.growBiz(s, 'van'); E.growBiz(s, 'taxi'); E.hireManager(s, 'taxi'); const w = s.wallet;
-  E.tick(s, 48 * 36e5);
-  assert.ok(Math.abs(s.bizTill.van - D.INCOME_CAP_HOURS * E.bizHourly(s, 'van')) < 1); assert.ok(Math.abs(s.wallet - w - 48 * E.bizHourly(s, 'taxi')) < 1);
+  for (let i = 0; i < 9; i++) play(s);
+  assert.ok(Math.abs(s.bizTill.van - D.TILL_MATCHES * E.bizPays(s, 'van')) < 1); assert.ok(Math.abs(s.wallet - w - 9 * E.bizPays(s, 'taxi')) < 1);
   assert.equal(E.invest(s, 1e9), D.INVEST_LIMIT[0]); assert.equal(E.invest(s, 1), 0); s.cash = 1e6; assert.equal(E.takeDividend(s, 1e9), D.INVEST_LIMIT[0]);
 });
-test('a scouting trip comes home while the app is closed', () => {
-  let found = 0; for (let i = 0; i < 60; i++) { const s = club(); s.cash = 1e5; E.startTrip(s, 'abroad', 0); assert.ok(!E.startTrip(s, 'park', 0)); assert.ok(E.tick(s, 13 * 36e5).includes('trip')); assert.equal(s.trip, null); found += s.report ? 1 : 0; } assert.ok(found > 40);
+test('a scouting trip comes home after the matches it said', () => {
+  let found = 0; for (let i = 0; i < 40; i++) { const s = club(); s.cash = 1e5; E.startTrip(s, 'abroad'); assert.ok(!E.startTrip(s, 'park')); for (let n = 1; n <= D.TRIPS.abroad.matches; n++) assert.equal(play(s).done.includes('trip'), n === D.TRIPS.abroad.matches); assert.equal(s.trip, null); found += s.report ? 1 : 0; } assert.ok(found > 25);
 });
 
-test('three jobs a day, paid once, with new ones the next morning', () => {
-  const s = club(), d0 = new Date(2026, 5, 1, 9).getTime(), d = E.today(s, d0);
-  assert.equal(d.jobs.length, 3); assert.equal(E.claimDay(s, d0), 0);
+test('three jobs at a time, paid once, with a new set straight away, and never an impossible one', () => {
+  const s = club(), d = E.today(s); assert.equal(d.jobs.length, 3); assert.equal(E.claimDay(s), 0);
   for (const k of ['played', 'won', 'collects', 'works', 'trips', 'grown']) s.stats[k] += 9;
-  const had = s.wallet; assert.ok(E.claimDay(s, d0) > 0); assert.ok(s.wallet > had); assert.equal(E.claimDay(s, d0), 0);
-  assert.ok(!E.today(s, d0 + 864e5).done);
+  const had = s.wallet; assert.ok(E.claimDay(s) > 0); assert.ok(s.wallet > had); assert.equal(E.claimDay(s), 0); assert.ok(!E.today(s).done);
+  for (const k in s.buildings) s.buildings[k] = D.MAX_LEVEL; for (const k in s.biz) s.biz[k] = D.BIZ_MAX;
+  for (let i = 0; i < 30; i++) { s.day = null; assert.ok(E.today(s).jobs.every(j => !/building|business/.test(j.text))); }
 });
 test('the half-time talk comes once, and reading the room helps', () => {
   const s = club(); E.kickOff(s); let talks = 0;
@@ -86,19 +92,19 @@ test('the half-time talk comes once, and reading the room helps', () => {
   assert.equal(talks, 1);
 });
 test('a chairman who has won it all can take on a new club and keep what is theirs', () => {
-  const s = club(); assert.equal(E.moveOn(s, { name: 'New', colour: 'claret', ground: 'G' }, 5), null);
-  s.stats.titles[4] = 1; s.home = 4; const n = E.moveOn(s, { name: 'New', colour: 'claret', ground: 'G' }, 5);
-  assert.equal(n.home, 4); assert.equal(n.legacy, 1); assert.equal(n.tier, 0); assert.ok(!E.canMoveOn(n)); n.biz.van = 1; assert.equal(E.bizHourly(n, 'van'), D.BUSINESSES.van.hourly * 1.25);
+  const s = club(); assert.equal(E.moveOn(s, { name: 'New', colour: 'claret', ground: 'G' }), null);
+  s.stats.titles[4] = 1; s.home = 4; const n = E.moveOn(s, { name: 'New', colour: 'claret', ground: 'G' });
+  assert.equal(n.home, 4); assert.equal(n.legacy, 1); assert.equal(n.tier, 0); assert.ok(!E.canMoveOn(n)); n.biz.van = 1; assert.equal(E.bizPays(n, 'van'), D.PASSIVE_MONEY * D.BUSINESSES.van.pays * 1.25);
 });
 
 test('a tired team can always play, wins less the more tired it is, and the forecast matches what happens', () => {
   for (const [tier, ability] of [[0, 31], [4, 90]]) {
     const s = club(); s.tier = tier; s.squad.forEach(p => { p.ability = ability; p.trait = null; }); s.cup.round = 9;
     s.table.forEach((t, i) => { if (i) t.str = ability - 1; });
-    const tire = f => s.squad.forEach(p => { p.fitness = f; p.injured = 0; }), win = [100, 75, 50, 25, 5].map(f => { tire(f); return E.outlook(s).now[0]; });
-    win.slice(1).forEach((w, i) => assert.ok(w < win[i] - 0.03, `${win}`));
+    const tire = f => s.squad.forEach(p => { p.fitness = f; p.injured = 0; }), win = [100, 80, 55, 25].map(f => { tire(f); return E.outlook(s).now[0]; });
+    win.slice(1).forEach((w, i) => assert.ok(w < win[i] - 0.025, `${win}`));
     let won = 0; const N = 1500;
-    for (let i = 0; i < N; i++) { tire(50); s.live = null; assert.ok(E.kickOff(s)); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, null); } won += s.live.gf > s.live.ga; }
+    for (let i = 0; i < N; i++) { tire(55); s.live = null; assert.ok(E.kickOff(s)); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, null); } won += s.live.gf > s.live.ga; }
     assert.ok(Math.abs(won / N - win[2]) < 0.07, `${won / N} against ${win[2]}`);
   }
 });
@@ -106,26 +112,26 @@ test('a tired team can always play, wins less the more tired it is, and the fore
 test('the manager makes the changes alone, up to the limit, and a substitute only runs for the time they play', () => {
   const s = club(), seen = { tired: 0, hurt: 0 };
   for (let i = 0; i < 60; i++) {
-    s.squad.forEach(p => { p.fitness = 45; p.injured = 0; p.trait = null; }); const xi = new Set(E.pickXI(s).map(x => x.p.id)); s.squad.forEach(p => { if (!xi.has(p.id)) p.fitness = 100; });
+    s.squad.forEach(p => { p.fitness = 50; p.injured = 0; p.trait = null; }); const xi = new Set(E.pickXI(s).map(x => x.p.id)); s.squad.forEach(p => { if (!xi.has(p.id)) p.fitness = 100; });
     if (s.seasonEnd) E.newSeason(s); if (!E.kickOff(s)) continue; const start = s.live.xi.map(x => x.id), m = s.live;
     while (m.min < 90) { E.playMinute(s); if (m.moment) E.resolveMoment(s, null); }
     const subs = m.events.filter(e => e.sub); assert.ok(subs.length <= D.SUBS); assert.equal(m.xi.length, 11); assert.equal(new Set(m.xi.map(x => x.id)).size, 11); assert.equal(m.xi.filter(x => x.pos === 'GK').length, 1);
     subs.forEach(e => { seen[e.why] = (seen[e.why] || 0) + 1; }); const late = m.xi.filter(x => !start.includes(x.id) && x.on > 50).map(x => { const p = s.squad.find(p => p.id === x.id); return [p, 90 - x.on, p.fitness]; });
-    const r = E.finishMatch(s); s.desk = null; late.forEach(([p, min, was]) => { assert.equal(p.mins, min); assert.ok(was - p.fitness < 13); }); assert.ok(r.hurt.every(h => m.hurt.includes(s.squad.find(p => p.name === h.name && p.injured).id)));
+    const r = E.finishMatch(s); s.desk = null; late.forEach(([p, min, was]) => { assert.equal(p.mins, min); assert.ok(was - p.fitness < 7); }); assert.ok(r.hurt.every(h => m.hurt.includes(s.squad.find(p => p.name === h.name && p.injured).id)));
   }
-  assert.ok(seen.tired > 40 && seen.hurt > 0, JSON.stringify(seen));
+  assert.ok(seen.tired > 25 && seen.hurt > 0, JSON.stringify(seen));
 });
-test('every sponsor deal pays, overtime halves a job once, and there is always something close', () => {
-  for (const deal of Object.keys(D.DEALS)) { const s = club(); s.deal = deal; E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, null); } const m = E.finishMatch(s).money; assert.ok(Number.isFinite(m.total) && m.sponsor > 0); assert.ok(E.closeTo(s, 0).length); }
-  const s = club(); s.cash = 1e5; s.wallet = 1e5; E.startUpgrade(s, 'terrace', 0); const end = s.building[0].end; assert.ok(E.overtime(s, 'terrace', 0)); assert.equal(s.building[0].end, end / 2); assert.ok(!E.overtime(s, 'terrace', 0));
+test('every sponsor deal pays, overtime finishes a job on the spot, and there is always something close', () => {
+  for (const deal of Object.keys(D.DEALS)) { const s = club(); s.deal = deal; E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, null); } const m = E.finishMatch(s).money; assert.ok(Number.isFinite(m.total) && m.sponsor > 0); assert.ok(E.closeTo(s).length); }
+  const s = club(); s.cash = 1e5; s.wallet = 1e5; s.buildings.terrace = 1; E.startUpgrade(s, 'terrace'); const w = s.wallet, c = E.overtimeCost(s, 'terrace'); assert.ok(c > 0 && E.overtime(s, 'terrace')); assert.equal(s.buildings.terrace, 2); assert.equal(s.wallet, w - c); assert.equal(s.building.length, 0); assert.ok(!E.overtime(s, 'terrace'));
 });
 
 test('fitness moves the win chance on a smooth slope, with no steps, alongside everything else', () => {
   const s = club(); s.squad.forEach(p => { p.trait = null; }); s.cup.round = 9; let last = null, most = 0;
-  for (let f = 100; f >= 5; f -= 1) { s.squad.forEach(p => { p.fitness = f; }); const w = E.outlook(s).now[0]; if (last !== null) { assert.ok(w < last, `no change at ${f}%`); most = Math.max(most, last - w); } last = w; }
+  for (let f = 100; f >= D.FIT_LEAST; f -= 1) { s.squad.forEach(p => { p.fitness = f; }); const w = E.outlook(s).now[0]; if (last !== null) { assert.ok(w < last, `no change at ${f}%`); most = Math.max(most, last - w); } last = w; }
   assert.ok(most < 0.01, `biggest single step ${most}`);
-  const by = () => Object.fromEntries(E.factors(s).map(x => [x.id, x.by])), a = by(); assert.ok(a.fitness < 0 && a.venue > 0);
-  s.squad.forEach(p => { p.ability += 10; }); assert.ok(by().players > a.players); s.morale = 90; assert.ok(by().spirit > 0);
+  const by = () => Object.fromEntries(E.factors(s).map(x => [x.id, x.by])), a = by(); assert.ok(a.fitness < 0 && a.venue > 0); s.squad.forEach(p => { p.fitness = 100; }); assert.ok(by().fitness > 0);
+  s.squad.forEach(p => { p.ability += 10; }); assert.ok(by().players > a.players); s.squad.forEach(p => { p.morale = 90; p.form = -2; }); assert.ok(by().morale > 0 && by().form < 0);
 });
 
 test('the armband helps, milestones are noticed, and the big projects pay off', () => {
@@ -145,7 +151,7 @@ test('big moments keep their order, all work, and rarely repeat', () => {
 });
 
 test('ticket price moves the crowd and the fan base smoothly', () => {
-  const s = E.newGame({ name: 'A', ground: 'B', colour: 'red' }, 0); s.fans = 100;
+  const s = E.newGame({ name: 'A', ground: 'B', colour: 'red' }); s.fans = 100;
   let last = Infinity;
   for (let p = E.priceRange(s)[0]; p <= E.priceRange(s)[1]; p += 0.1) { const c = E.turnout(p / E.fairPrice(s)); assert.ok(c < last && (last === Infinity || last - c < 0.08)); last = c; }
   assert.ok(E.forecastGate(s, 3).crowd > E.forecastGate(s, 8).crowd);
@@ -153,18 +159,18 @@ test('ticket price moves the crowd and the fan base smoothly', () => {
   assert.equal(E.setPrice(s, 9999), E.priceRange(s)[1]); assert.equal(E.setPrice(s, NaN), E.priceRange(s)[0]);
 });
 test('parts are built one at a time, up to what the ground allows', () => {
-  const s = E.newGame({ name: 'A', ground: 'B', colour: 'red' }, 0); s.cash = 1e9;
+  const s = E.newGame({ name: 'A', ground: 'B', colour: 'red' }); s.cash = 1e9;
   const before = E.capacity(s);
-  assert.ok(E.startPart(s, 'away', 0)); assert.ok(!E.startPart(s, 'roof', 0));
-  assert.deepEqual(E.tick(s, 1e9).filter(k => k === 'part:away'), ['part:away']); assert.ok(E.capacity(s) > before);
+  assert.ok(E.startPart(s, 'away')); assert.ok(!E.startPart(s, 'roof'));
+  while (s.works) play(s); assert.equal(s.parts.away, 1); assert.ok(E.capacity(s) > before);
   s.parts.away = D.SITES[0].parts; assert.match(E.partBlock(s, 'away'), /no room/);
 });
 test('moving keeps everything, makes room and keeps the price in step', () => {
-  const s = E.newGame({ name: 'A', ground: 'B', colour: 'red' }, 0); s.cash = 1e6; s.parts.food = 2;
+  const s = E.newGame({ name: 'A', ground: 'B', colour: 'red' }); s.cash = 1e6; s.parts.food = 2;
   assert.match(E.moveBlock(s), /Reach/); s.stats.topTier = 1;
   E.setPrice(s, E.fairPrice(s) * 1.2); const cap = E.capacity(s), r = E.priceRatio(s);
-  assert.ok(E.startMove(s, { style: 'bowl', name: ' New Place ' }, 0)); assert.equal(s.site, 0);
-  assert.ok(E.tick(s, D.SITES[1].time).includes('site'));
+  assert.ok(E.startMove(s, { style: 'bowl', name: ' New Place ' })); assert.equal(s.site, 0);
+  for (let i = 1; i <= D.SITES[1].matches; i++) assert.equal(play(s).done.includes('site'), i === D.SITES[1].matches);
   assert.equal(s.ground, 'New Place'); assert.equal(s.parts.food, 2); assert.ok(E.capacity(s) > cap); assert.ok(Math.abs(E.priceRatio(s) - r) < 0.03);
 });
 test('a new club starts against beatable sides, and the league is still whole', () => {
@@ -195,15 +201,28 @@ test('the money forecast is close to what a defeat pays', () => {
   assert.ok(!n || gap / n < 45, `${gap / n}`);
 });
 
-test('only time on the pitch costs fitness', () => {
-  const s = club(); s.squad.forEach(p => { p.fitness = 80; p.trait = null; p.injured = 0; }); s.t = 0; E.kickOff(s);
+test('only time on the pitch costs fitness, and one match hardly touches the next', () => {
+  const s = club(); s.squad.forEach(p => { p.fitness = 80; p.trait = null; p.injured = 0; }); const odds = E.outlook(s); E.kickOff(s);
   while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, 0); if (s.live.min === 50) E.bench(s).forEach(p => { if (p.pos !== 'GK') p.ability = 60; }); }
   const m = s.live, sub = m.xi.find(x => x.on), on = sub.id, gone = m.off[0], off = gone.id, full = m.xi.find(x => !x.on).id;
   const of = id => s.squad.find(p => p.id === id), unused = E.bench(s).map(p => p.id);
-  E.tick(s, 60e3); assert.equal(of(full).fitness, 80); assert.ok(unused.every(id => of(id).fitness > 80), 'the bench recovers during a match');
-  E.finishMatch(s); assert.ok(unused.length && unused.every(id => of(id).fitness > 80 && of(id).mins === 0));
+  E.finishMatch(s); assert.ok(unused.length && unused.every(id => of(id).fitness >= 80 + D.REST_BENCH && of(id).mins === 0));
   assert.deepEqual([of(on).mins, of(off).mins, of(full).mins], [90 - sub.on, gone.min, 90]);
-  assert.ok(of(on).fitness > of(full).fitness && (gone.min > 80 || of(off).fitness > of(full).fitness));
+  assert.ok(of(on).fitness > of(full).fitness && of(full).fitness > 65);
+  const t = club(); t.cup.round = 9; const before = E.outlook(t).now[0]; t.squad.forEach(p => { p.fitness -= odds.cost - E.recovery(t); }); assert.ok(before - E.outlook(t).now[0] < 0.05, `${before} then ${E.outlook(t).now[0]}`);
+});
+test('form, morale and fitness each move a rating by up to three points, and the screen adds up', () => {
+  const s = club(), p = { ...s.squad[5], ability: 50.6, form: 0, morale: 50, fitness: D.FIT_NORMAL }; assert.equal(E.effective(p), 50.6);
+  for (const [k, lo, hi] of [['form', -3, 3], ['morale', 0, 100], ['fitness', D.FIT_LEAST, 100]]) { assert.ok(Math.abs(E.effective({ ...p, [k]: lo }) - 47.6) < 1e-9, k); assert.ok(Math.abs(E.effective({ ...p, [k]: hi }) - 53.6) < 1e-9, k); }
+  for (let i = 0; i < 200; i++) { if (s.seasonEnd) E.newSeason(s); play(s); for (const q of s.squad) { const x = E.shown(q); assert.ok([x.form, x.morale, x.fitness].every(v => Number.isInteger(v) && Math.abs(v) <= 3)); assert.equal(x.rating, x.ability + x.form + x.morale + x.fitness); assert.ok(Math.abs(x.rating - E.effective(q)) < 2.6); } }
+});
+test('every way to recover works once before a match, costs what it says and never goes past fully fit', () => {
+  for (const k of Object.keys(D.SESSIONS)) {
+    const s = club(); s.cash = 1e5; s.squad.forEach(p => { p.fitness = 60; }); s.squad[0].fitness = 95; const m = E.spirit(s), c = E.sessionCost(s, k), grew = s.squad.map(p => p.ability);
+    assert.ok(E.session(s, k)); assert.equal(s.cash, 1e5 - c); assert.equal(s.squad[1].fitness, 60 + E.sessionGain(s, k)); assert.equal(s.squad[0].fitness, Math.min(100, 95 + E.sessionGain(s, k))); assert.equal(E.spirit(s) > m, !!D.SESSIONS[k].mood);
+    assert.ok(!E.session(s, k)); play(s); if (D.SESSIONS[k].idle) assert.deepEqual(s.squad.map(p => p.ability), grew); assert.ok(E.session(s, k));
+  }
+  const s = club(); s.cash = 1e5; const [a, b] = s.squad; a.fitness = 40; b.injured = 2; assert.ok(E.treat(s, a)); assert.equal(a.fitness, 40 + E.physioGain(s)); assert.ok(!E.treat(s, b)); s.buildings.training = 3; assert.ok(E.treat(s, b)); assert.equal(b.injured, 1);
 });
 test('nothing on the desk takes fitness away', () => {
   for (const e of EVENTS) for (let i = 0; i < e.opts.length; i++) { const s = club(); s.cash = s.wallet = 1e7; s.squad.forEach(p => { p.fitness = 60; }); s.squad[0].age = 33; e.opts[i].go(s, s.squad[0]); assert.ok(s.squad.every(p => p.fitness >= 60), e.id); }

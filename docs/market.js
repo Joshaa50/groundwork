@@ -54,18 +54,17 @@ export function look(p) {
 export const reckon = p => { const [a, b] = look(p).ab; return (a + b) / 2; };
 /** The player they would push out of your eleven, and whether they would: 'yes', 'maybe' or null. */
 export function compare(s, p) {
-  const xi = E.pickXI({ ...s, squad: s.squad.map(q => ({ ...q, fitness: 100, rest: false })) }).filter(x => x.pos === p.pos).map(x => x.p);
+  const xi = E.pickXI({ ...s, squad: s.squad.map(q => ({ ...q, form: 0, morale: 50, fitness: 100, rest: false })) }).filter(x => x.pos === p.pos).map(x => x.p);
   const them = xi.sort((a, b) => a.ability - b.ability)[0], [lo, hi] = look(p).ab;
   return { them, better: !them || lo > them.ability ? 'yes' : (lo + hi) / 2 > them.ability ? 'maybe' : null };
 }
 const fog = (p, know) => Object.assign(p, { know, off: E.between(-0.85, 0.85) });
 /** Once they are yours there is nothing left to guess, and nothing left to haggle over. */
-function settle(p) { for (const k of ['price', 'min', 'patience', 'firm', 'club', 'know', 'off', 'wanted', 'watch', 'loan', 'said', 'free', 'next']) delete p[k]; return p; }
+function settle(p) { for (const k of ['price', 'min', 'patience', 'firm', 'club', 'know', 'off', 'wanted', 'watch', 'loan', 'said', 'free']) delete p[k]; return p; }
 
 export const team = s => D.SCOUTS[s.scouts];
 const known = s => [...s.market, ...(s.report?.players || [])];
 export const scouting = s => known(s).filter(p => p.watch && p.know < D.FULL_REPORT);
-export const reportTime = s => D.REPORT_TIME * (1 - 0.08 * s.scouts);
 /** Why a player can't be scouted, or null. */
 export function scoutBlock(s, p) {
   if (p.watch) return null;
@@ -73,18 +72,10 @@ export function scoutBlock(s, p) {
   return s.market.filter(x => x.watch).length >= D.SHORTLIST ? `You can only keep ${D.SHORTLIST} players on your shortlist` : null;
 }
 /** Starts a report and keeps the player on your shortlist, or stops both. */
-export function watch(s, id, now = s.t) {
+export function watch(s, id) {
   const p = known(s).find(x => x.id === id);
   if (!p || scoutBlock(s, p)) return false;
-  p.watch = !p.watch; p.next = p.watch && p.know < D.FULL_REPORT ? now + reportTime(s) : null; return true;
-}
-/** Reports carry on while the game is closed. */
-export function scoutTick(s, now) {
-  const step = reportTime(s);
-  for (const p of scouting(s)) {
-    if (!p.next || p.next - now > D.REPORT_TIME) p.next = now + step; // new, or the phone clock moved back
-    while (p.know < D.FULL_REPORT && p.next <= now) { p.know++; p.next += step; }
-  }
+  p.watch = !p.watch; return true;
 }
 export function hireScouts(s) {
   const n = D.SCOUTS[s.scouts + 1];
@@ -224,7 +215,7 @@ export function rejectOffer(s, id) {
   const x = offerOf(s, id); if (!x) return false;
   s.offers = s.offers.filter(o => o !== x.o);
   if (x.o.asked || E.between(0, 1) > 0.35) return false;
-  s.morale = Math.max(0, s.morale - 4); return true;
+  x.p.morale = Math.max(0, x.p.morale - 25); return true;
 }
 
 /* ---------- loaning youngsters out ---------- */
@@ -247,8 +238,7 @@ export function lend(s, id) {
 /** Runs after every match. Returns lines of plain text for the full-time screen. */
 export function afterMatch(s, league) {
   const say = [], chance = v => E.between(0, 1) < v;
-  const step = reportTime(s);
-  for (const p of scouting(s)) { p.know++; p.next = s.t + step; if (p.know === D.FULL_REPORT) say.push(`Your scout has a full report on ${p.name}.`); }
+  for (const p of scouting(s)) { p.know = Math.min(D.FULL_REPORT, p.know + team(s).parts); if (p.know === D.FULL_REPORT) say.push(`Your scout has a full report on ${p.name}.`); }
   for (const p of s.market.filter(p => p.wanted && chance(0.13))) {
     s.market = s.market.filter(x => x !== p);
     const row = s.table.find(t => t.name === p.wanted); if (row) row.str = Math.min(95, row.str + 0.1);
@@ -283,16 +273,15 @@ export function endLoans(s) {
 
 /* ---------- scouting trips ---------- */
 
-export const tripCost = (s, k) => Math.max(30, tens(40 * Math.pow(1.125, D.TIERS[s.tier].market) * D.TRIPS[k].cost * (s.tier ? 0.6 : 0.36)));
-export const tripTime = (s, k) => D.TRIPS[k].time * (1 - 0.07 * s.car);
+export const tripCost = (s, k) => Math.max(30, tens(40 * Math.pow(1.125, D.TIERS[s.tier].market) * D.TRIPS[k].cost * (s.tier ? 0.6 : 0.36) * (1 - 0.07 * s.car)));
 export function tripBlock(s, k) {
   if (s.trip) return 'Your scout is already away';
   if (s.report) return 'Read the last report first';
   return s.cash < tripCost(s, k) ? `You need ${gbp(tripCost(s, k) - Math.floor(s.cash))} more` : null;
 }
-export function startTrip(s, k, now) {
+export function startTrip(s, k) {
   if (tripBlock(s, k)) return false;
-  s.cash -= tripCost(s, k); s.trip = { k, pos: s.brief, start: now, end: now + tripTime(s, k) }; s.stats.trips++;
+  s.cash -= tripCost(s, k); s.trip = { k, pos: s.brief, left: D.TRIPS[k].matches, of: D.TRIPS[k].matches }; s.stats.trips++;
   return true;
 }
 /** The scout comes back with a few names and you can take one. A gem is not pointed out: the numbers are the clue. */
