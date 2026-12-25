@@ -24,7 +24,7 @@ export function marketUI(ui) {
   const pips = p => `<span class="pips" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i class="${p.know >= i ? 'on' : p.watch && p.know === i - 1 ? 'now' : ''}"></i>`).join('')}</span>`;
   const LENS = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg>';
   function row(p, { act, right = '', tags = '', sub, scout }) {
-    const l = E.look(p), main = `<button class="row" data-act="${act}" data-v="${p.id}"><span class="who2">${face(p, ui.kit())}<span class="pos">${p.pos}</span></span><span class="mid"><div class="nm">${esc(p.name)}</div><div class="sm">${sub ?? `Age ${p.age}${l.pot ? `, could reach ${span(l.pot)}` : ''}`}</div>${tags ? `<div class="tags">${tags}</div>` : ''}</span>${right}<span class="ab num ${l.sure ? '' : 'est'}">${span(l.ab)}</span></button>`;
+    const l = E.look(p), main = `<button class="row" data-act="${act}" data-v="${p.id}"><span class="who2">${face(p, ui.kit())}<span class="pos">${p.pos}</span></span><span class="mid"><div class="nm">${esc(p.name)}</div><div class="sm">${sub ?? `Age ${p.age}${l.pot ? `, peak ${span(l.pot)}` : ''}`}</div>${tags ? `<div class="tags">${tags}</div>` : ''}</span>${scout ? `<span class="duo"><span class="ab num ${l.sure ? '' : 'est'}">${span(l.ab)}</span>${right}</span>` : `${right}<span class="ab num ${l.sure ? '' : 'est'}">${span(l.ab)}</span>`}</button>`;
     if (!scout) return main;
     const busy = p.watch && !l.sure;
     return `<div class="scoutrow">${main}<button class="scoutbtn ${busy ? 'busy' : ''} ${l.sure ? 'full' : ''}" data-act="${l.sure || busy ? 'target' : 'scout'}" data-v="${p.id}" aria-label="${l.sure ? 'Full report on' : busy ? 'Scouting' : 'Scout'} ${esc(p.name)}">${LENS}<span>${l.sure ? 'Report' : busy ? 'Scouting' : 'Scout'}</span>${pips(p)}</button></div>`;
@@ -32,7 +32,7 @@ export function marketUI(ui) {
   /** The scout report: what is known so far, drawn so that you can see it sharpen. The mark is the player they would replace. */
   function report(p) {
     const l = E.look(p), { them } = E.compare(ui.S, p), theirs = them && E.look(them);
-    const bar = (name, range, mine, main) => `<div class="skill ${main ? 'main' : ''}"><span>${name}</span><i class="track ${range ? '' : 'none'}">${range ? `<i style="left:${range[0]}%;width:${Math.max(2.5, range[1] - range[0])}%"></i>` : ''}${mine ? `<u style="left:${mine}%"></u>` : ''}</i><b>${range ? span(range) : '?'}</b></div>`;
+    const bar = (name, range, mine, main) => `<div class="skill ${main ? 'main' : ''}"><span>${name}</span><i class="track ${range ? '' : 'none'}">${range ? `<i style="left:${range[0] === range[1] ? 0 : range[0]}%;width:${range[0] === range[1] ? range[0] : range[1] - range[0]}%"></i>` : ''}${mine ? `<u style="left:${mine}%"></u>` : ''}</i><b>${range ? span(range) : '?'}</b></div>`;
     return `<div class="report">${bar('Ability', l.ab, them && Math.floor(them.ability), true)}${l.skills.map(k => bar(k.name, k.range, theirs?.skills.find(x => x.name === k.name)?.range[0])).join('')}
       <p class="note">${them ? `<u></u> ${esc(them.name)}, who they would replace` : 'You have nobody in this position.'}</p></div>`;
   }

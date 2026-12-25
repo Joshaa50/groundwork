@@ -1,0 +1,96 @@
+// The League page and everything about the world outside: other clubs, board aims, the papers, awards and celebrations.
+// `ui` holds the helpers from ui.js, and `ui.S` is always the current club.
+import * as D from './data.js';
+import * as E from './engine.js';
+import { face } from './face.js';
+import { icon, badge, dots, trophy } from './look.js';
+
+export function worldUI(ui) {
+  const { esc, money, short, plural, ord, sheet, kv, kit, bdg, crest, zoneOf } = ui;
+  let part = 'table';
+  const S = () => ui.S, topTier = D.TIERS.length - 1;
+  const crestOf = (name, c = '') => name === S().name ? crest(c) : bdg(name, c);
+
+  /* ---------- the League page ---------- */
+
+  function page() {
+    return `<div class="pad"><div class="seg" role="group" aria-label="League">${[['table', 'Table'], ['season', 'This season'], ['past', 'History']].map(([k, t]) => `<button data-act="lpart" data-v="${k}" aria-pressed="${part === k}">${t}</button>`).join('')}</div>${{ table: tablePart, season: seasonPart, past: pastPart }[part]()}</div>`;
+  }
+  /** The five leagues as a flight of steps, lowest on the left, with yours lit. */
+  const steps = () => `<div class="steps5">${D.TIERS.map((T, i) => `<button data-act="division" data-v="${i}" class="${i === S().tier ? 'here' : i < S().tier ? 'below' : ''}" ${i === S().tier ? 'aria-current="true"' : ''} aria-label="${T.name}${i === S().tier ? ', you are here' : ''}"><i style="height:${26 + i * 13}px">${i === S().tier ? crest() : topTier - i + 1}</i><span>${T.short}</span></button>`).join('')}</div>`;
+
+  function tablePart() {
+    const s = S(), T = E.standings(s), top = s.tier < topTier, drop = s.tier > 0, up = D.TIERS[s.tier + 1]?.name, down = D.TIERS[s.tier - 1]?.name;
+    const bar = (c, i, t) => `<tr class="zone ${c}"><td colspan="6">${i ? icon(i) : ''}${t}</td></tr>`;
+    const head = i => i === 0 ? (top ? bar('up', 'up', `Go up to the ${up}`) : bar('win', 'cup', 'Champions')) : i === (top ? 2 : 1) ? bar('', '', 'Stay in this league') : i === 10 && drop ? bar('down', 'up', `Go down to the ${down}`) : '';
+    return `${steps()}<p class="note mid-note">${top ? 'Finish in the top two to go up a step.' : 'You are at the top. Finish first to be champions.'}${drop ? ' The bottom two go down.' : ' Nobody goes down from here.'}</p>${stakesLine()}
+      <h2 class="sec">${D.TIERS[s.tier].name}</h2><div class="tablewrap"><table><thead><tr><th></th><th>Club</th><th>Form</th><th>P</th><th>GD</th><th>Pts</th></tr></thead><tbody>
+      ${T.map((t, i) => `${head(i)}<tr class="z-${zoneOf(s.tier, i + 1)} ${t.me ? 'me' : ''}" ${t.me ? '' : `data-act="rivalclub" data-v="${esc(t.name)}"`}><td>${i + 1}</td><td><span class="cl">${crestOf(t.name)}<span>${esc(t.name)}</span>${t.name === s.rival ? `<em class="riv" role="img" aria-label="Your rivals">${icon('bolt')}</em>` : ''}</span></td><td>${dots(t.form)}</td><td>${t.p}</td><td>${t.gf - t.ga > 0 ? '+' : ''}${t.gf - t.ga}</td><td>${t.pts}</td></tr>`).join('')}</tbody></table></div>
+      <p class="note mid-note">${icon('bolt')} marks your rivals. Tap any club to see how they play.</p>`;
+  }
+  function stakesLine() { const k = E.stakes(S()); return k ? `<p class="stakes ${k.big ? 'big' : k.good ? 'good' : k.bad ? 'bad' : ''}">${icon(k.good ? 'tick' : k.big ? 'bolt' : 'target')}<span>${k.text}</span></p>` : ''; }
+
+  const aimRows = () => E.aimsNow(S()).map(a => `<div class="aim ${a.done ? 'done' : ''}">${icon(a.done ? 'tick' : 'target')}<span>${esc(a.text)}${a.ends ? `<small>${a.done ? 'On course' : `${ord(E.position(S()))} now`}, settled on the last day</small>` : `<div class="prog"><i style="width:${a.got / a.of * 100}%"></i></div>`}</span><b>${a.ends ? '' : `${a.got}/${a.of}`}</b></div>`).join('');
+  function seasonPart() {
+    const s = S(), boot = E.goldenBoot(s);
+    return `<h2 class="sec">What the board wants</h2><p class="note lead">The papers tip you to finish ${ord(s.tipped)}. Each aim pays ${money(E.aimPay(s))} at the end of the season, with a bonus in your own pocket for all three.</p><div class="rows">${aimRows()}</div>
+      <h2 class="sec">The cup</h2><div class="cupline">${D.CUP_ROUNDS.map((r, i) => `<div class="${s.cup.out && i === s.cup.round - 1 ? 'lost' : i < s.cup.round ? 'won' : i === s.cup.round && !s.cup.out ? 'now' : ''}">${icon(s.cup.out && i === s.cup.round - 1 ? 'cross' : i < s.cup.round ? 'tick' : 'cup')}<b>${short(D.TIERS[s.tier].prize * D.CUP_PRIZE[i])}</b>${r}</div>`).join('')}</div><p class="note lead2">${s.cup.out ? 'You are out. There is always next season.' : s.cup.round >= 5 ? 'Your cup run is over for this season.' : `Next cup match after league match ${D.CUP_AFTER[s.cup.round]}. You can draw any club from any league. Bigger clubs bring more fans and more money, win or lose.`}</p>
+      <h2 class="sec">Golden boot</h2>${boot.some(b => b.goals) ? `<div class="rows">${boot.map((b, i) => `<div class="boot ${b.me ? 'me' : ''}"><i>${i + 1}</i>${crestOf(b.club)}<span>${esc(b.name)}<small>${esc(b.club)}</small></span><b>${b.goals}</b></div>`).join('')}</div>` : '<p class="note">The race starts with the first goal of the season.</p>'}
+      ${s.lastRound.length ? `<h2 class="sec">Latest results</h2><div class="rows">${s.lastRound.map(result).join('')}</div>` : ''}`;
+  }
+  const result = g => `<div class="res ${g.me ? 'me' : ''}"><span>${esc(g.h)}</span>${crestOf(g.h)}<b>${g.hg}–${g.ag}</b>${crestOf(g.a)}<span>${esc(g.a)}</span></div>`;
+  function pastPart() {
+    const s = S(), h = s.history.slice(-14), place = x => x.tier * 12 + (12 - x.pos);
+    const X = i => 16 + (h.length > 1 ? i / (h.length - 1) : 0.5) * 308, Y = v => 122 - v / 59 * 112;
+    const chart = h.length > 1 ? `<div class="climb"><svg viewBox="0 0 340 130" role="img" aria-label="Where you finished in each season">${D.TIERS.map((T, i) => `<path d="M0 ${Y(i * 12 - 0.5)}H340" stroke="#d8ded5"/><text x="336" y="${Y(i * 12 + 7.5)}" text-anchor="end" font-size="11" fill="#56645b">${T.short}</text>`).join('')}<path d="${h.map((x, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(place(x)).toFixed(1)}`).join('')}" fill="none" stroke="#1c7a3f" stroke-width="3" stroke-linejoin="round"/>${h.map((x, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(place(x)).toFixed(1)}" r="${x.pos === 1 ? 6 : 4}" fill="${x.pos === 1 ? '#f0bd3a' : '#1c7a3f'}" stroke="#fff" stroke-width="1.500"/>`).join('')}</svg></div>` : '';
+    return `<button class="btn wide" data-act="trophies" style="margin-top:14px">${icon('cup')}Trophy room and badges</button>
+      ${h.length ? `<h2 class="sec">The climb so far</h2>${chart}<div class="rows">${[...s.history].reverse().slice(0, 20).map(x => `<div class="kv"><span>Season ${x.season}, ${D.TIERS[x.tier].name}</span><b>${ord(x.pos)}, ${x.pts} pts</b></div>`).join('')}</div>` : '<p class="note" style="margin-top:14px">Your first season is still being written.</p>'}
+      ${s.scrapbook.length ? `<h2 class="sec">Scrapbook</h2><div class="clips">${s.scrapbook.map(c => `<div class="clip"><b>${esc(c.text)}</b><span>${esc(c.sub)}, season ${c.season}</span></div>`).join('')}</div>` : ''}`;
+  }
+
+  /* ---------- another club ---------- */
+
+  const tick = v => v > 0 ? `<b class="good">+${v}</b>` : v < 0 ? `<b class="bad">−${-v}</b>` : '<b>0</b>';
+  function clubSheet(name) {
+    const s = S(), row = s.table.find(t => t.name === name), tier = row ? s.tier : s.pools.findIndex(p => p.some(t => t.name === name)), str = row?.str ?? s.pools[tier]?.find(t => t.name === name)?.str ?? s.cup.tie?.str, p = D.PLAYS[E.playOf(name)], met = s.met[name], st = s.stars[name];
+    const us = E.ratings(s).all, f = E.nextFixture(s);
+    sheet(`<div class="card">${bdg(name, 'xl')}<div><h2>${esc(name)}</h2><p>${row ? `${ord(E.standings(s).indexOf(row) + 1)} in the ${D.TIERS[tier].name}` : D.TIERS[tier]?.name || ''}${name === s.rival ? ', your rivals' : ''}</p>${row ? dots(row.form) : ''}</div></div>
+      <div class="facts"><div><b>${str.toFixed(0)}</b>Their strength</div><div><b>${us.toFixed(0)}</b>Your strength</div><div><b>${row ? row.gf : '–'}</b>Goals scored</div></div>
+      <h3 class="mini-h">How they play: ${p.name.toLowerCase()}</h3><p class="note">${p.text}</p><div class="rows">${Object.entries(D.APPROACHES).map(([k, a]) => `<div class="kv"><span>${a.name}</span>${tick(p.approach[k])}</div>`).join('')}${Object.keys(D.FORMATIONS).map(k => `<div class="kv"><span>${k}</span>${tick(p.formation[k])}</div>`).join('')}</div><p class="note">Points added to or taken from your team's strength.</p>
+      ${kv([['Main threat', `${esc(st?.name || E.strikerOf(name, s.season))}${st?.goals ? `, ${st.goals}` : ''}`], ['Your record against them', met ? `Won ${met.w}, drawn ${met.d}, lost ${met.l}` : 'Never met'], ...(met?.last ? [['Last time', met.last]] : [])])}
+      ${f?.opp.name === name && !s.seasonEnd ? '<div class="stack"><button class="btn wide" data-act="prematch">Go to the match</button></div>' : ''}`);
+  }
+
+  /* ---------- the papers, awards, farewells and big days ---------- */
+
+  const paper = p => `<div class="paper"><div class="mast"><span>The ${esc(S().ground.replace(/^the /i, ''))} Echo</span><span>Season ${S().season}</span></div><b>${esc(p.text)}</b><p>“${esc(p.fan)}” <em>${esc(p.by)}</em></p></div>`;
+  /** The big picture for a trophy or a promotion: your best players in front of the lights. */
+  function stage(title, sub, cup) {
+    const best = [...S().squad].filter(p => !p.away).sort((a, b) => (b.apps + b.goals * 2) - (a.apps + a.goals * 2)).slice(0, 5), order = [3, 1, 0, 2, 4].map(i => best[i]).filter(Boolean);
+    return `<div class="stage"><div class="rays"></div>${cup ? trophy(cup, 'lift') : `<div class="upsign">${icon('up')}</div>`}<h2>${title}</h2><p>${sub}</p><div class="heads">${order.map(p => face(p, kit())).join('')}</div></div>`;
+  }
+  const moves = (list, up) => list.length ? `<p class="movers">${icon('up', up ? 'good' : 'bad down')}${list.map(n => `<span>${bdg(n)}${esc(n)}</span>`).join('')}</p>` : '';
+  function review() {
+    const s = S(), e = s.seasonEnd, T = D.TIERS[e.tier].name, big = e.pos === 1 || e.move > 0;
+    const head = e.pos === 1 ? 'Champions!' : e.move > 0 ? 'Promoted!' : e.move < 0 ? 'Relegated' : `Finished ${ord(e.pos)}`;
+    const body = e.move > 0 ? `Up to the ${D.TIERS[e.tier + 1].name}. Bigger crowds, better players, bigger bills.` : e.move < 0 ? `You drop to the ${D.TIERS[e.tier - 1].name}. The ground you built is still yours.` : e.pos === 1 ? `Kings of the ${T}. Now defend it.` : e.tier === topTier ? 'Another go at the title next season.' : `Two places go up. You were ${e.pos - 2} short.`;
+    const beat = e.tipped ? e.tipped - e.pos : 0, who = id => s.squad.find(p => p.id === id);
+    sheet(`${big ? stage(head, body, e.pos === 1 ? '#f0bd3a' : null) : `<h2>${head}</h2><p>${body}</p>`}
+      ${e.tipped ? `<p class="stakes ${beat > 0 ? 'good' : beat < 0 ? 'bad' : ''}">${icon(beat > 0 ? 'up' : 'target')}<span>The papers tipped you for ${ord(e.tipped)}. ${beat > 0 ? `You finished ${plural(beat, 'place')} higher.` : beat < 0 ? `You finished ${plural(-beat, 'place')} lower.` : 'They were spot on.'}</span></p>` : ''}
+      ${kv([['Final position', `${ord(e.pos)} in the ${T}`, 'txt'], ['Prize money', money(e.prize), 'good'], ...(e.aimPay ? [['From the board', money(e.aimPay), 'good']] : []), ...(e.own + (e.perfect || 0) ? [['For you', money(e.own + (e.perfect || 0)), 'good']] : []), ...(e.bet ? [[e.bet > 0 ? 'Won your bet' : 'Lost your bet', money(e.bet), e.bet > 0 ? 'good' : 'bad']] : [])])}
+      ${e.aims ? `<h3 class="mini-h">What the board wanted</h3><div class="rows">${e.aims.map(a => `<div class="aim ${a.done ? 'done' : 'miss'}">${icon(a.done ? 'tick' : 'cross')}<span>${esc(a.text)}</span></div>`).join('')}</div>` : ''}
+      ${e.awards?.length ? `<h3 class="mini-h">Awards night</h3>${e.awards.map(a => `<div class="ace">${who(a.id) ? face(who(a.id), kit()) : ''}<div><small>${a.what}</small><b>${esc(a.name)}</b><span>${a.why}</span></div></div>`).join('')}` : ''}
+      ${e.boot ? `<p class="note">${icon('star')} ${esc(e.boot.name)} of ${e.boot.me ? 'your own club' : esc(e.boot.club)} won the golden boot with ${plural(e.boot.goals, 'goal')}.</p>` : ''}
+      ${e.up?.length || e.down?.length ? `<h3 class="mini-h">${e.pos <= 2 || e.pos >= 11 ? 'Who else moves' : 'Who moves'}</h3>${moves(e.up || [], true)}${moves(e.down || [], false)}` : ''}
+      <p class="note" style="margin-top:10px">Everyone gets a year older. Young players keep growing, and the over-30s start to fade.</p><div class="stack stick"><button class="btn wide" data-act="newseason">Start season ${s.season + 1}</button></div>`);
+    return big;
+  }
+  function farewell(list) {
+    sheet(`<h2>Hanging up their boots</h2><p>${list.length === 1 ? 'One of your players has retired.' : `${list.length} of your players have retired.`}</p>${list.map(p => `<div class="ace">${face(p, kit())}<div><small>${plural(p.total || 0, 'game')}, ${plural(p.scored || 0, 'goal')}${p.nick ? `, “${esc(p.nick)}”` : ''}</small><b>${esc(p.name)}</b><span>${(p.total || 0) >= D.LEGEND_GAMES ? 'A club legend. The name goes on the wall.' : 'Thanks for everything.'}</span></div></div>${storyOf(p, 3)}`).join('')}<div class="stack"><button class="btn wide" data-act="deals0">Shake hands and move on</button></div>`, 'forced');
+  }
+  const storyOf = (p, n = 9) => p.story?.length ? `<ul class="story">${p.story.slice(-n).reverse().map(([y, t]) => `<li><i>S${y}</i><span>${esc(t)}</span></li>`).join('')}</ul>` : '';
+  function aimsSheet() { const s = S(); sheet(`<h2>What the board wants</h2><p>The papers tip you to finish ${ord(s.tipped)} this season. Each aim pays ${money(E.aimPay(s))} at the end of it.</p><div class="rows">${aimRows()}</div>`); }
+
+  return { page, clubSheet, paper, stage, review, farewell, storyOf, aimsSheet, stakesLine, result, setPart: v => { part = v; },
+    act: { rivalclub: clubSheet, aims: aimsSheet } };
+}
