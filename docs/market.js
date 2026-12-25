@@ -8,21 +8,48 @@ const clubName = (s, up = 0) => { const t = E.clamp(s.tier + up, 0, D.TIERS.leng
 
 /** Fills in whatever a save from before this part of the game doesn't have. */
 export function upgradeMarket(s) {
+  let fill = false;
   s.scouts ??= 0; s.brief ??= 'ANY'; s.report ??= null; s.offers ??= []; s.deals ??= []; s.deadline ??= false;
   s.stats.spent ??= 0; s.stats.sold ??= 0; s.stats.flips ??= 0;
+  if (!s.reports) { s.reports = 1; for (const p of [...s.market, ...(s.report?.players || [])]) if (p.know !== undefined) p.know *= 2; if (s.pools && s.table) fill = true; } // reports used to have two parts, not four
   // Players already on the list were fully visible, so they stay that way.
-  for (const p of s.market) if (p.min === undefined) Object.assign(p, { know: 2, off: 0, club: clubName(s), min: tens(p.price * 0.88), patience: p.firm ? 1 : D.PATIENCE });
+  for (const p of s.market) if (p.min === undefined) Object.assign(p, { know: D.FULL_REPORT, off: 0, club: clubName(s), min: tens(p.price * 0.88), patience: p.firm ? 1 : D.PATIENCE });
+  if (fill) fillMarket(s);
 }
+
+/* ---------- skills ---------- */
+
+const made = new Map();
+/** How far each skill sits from the player's ability. Worked out from who they are, so it never changes and needs no saving. */
+function shape(p) {
+  const key = p.id + p.name + p.pos; if (made.has(key)) return made.get(key);
+  let h = 2166136261; for (const c of key) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const roll = () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+  const W = D.SKILLS[p.pos], names = Object.keys(W), sum = names.reduce((t, k) => t + W[k], 0), out = {};
+  for (const k of names) out[k] = (roll() + roll() - 1) * 14 - (W[k] < 1 ? 9 : 0);
+  const mean = names.reduce((t, k) => t + out[k] * W[k], 0) / sum; // the weighted average of the skills is the ability
+  for (const k of names) out[k] -= mean;
+  if (made.size > 400) made.clear();
+  made.set(key, out); return out;
+}
+/** A skill from 1 to 99. Skills that don't belong to the position come out low. */
+export const skill = (p, k) => E.clamp(p.ability + (shape(p)[k] ?? -12), 1, 99);
+/** How much of a match's tiredness this player feels. */
+export const legs = p => (p.trait === 'engine' ? 0.6 : 1) * E.clamp(1 - (shape(p).Stamina ?? 0) / 100, 0.85, 1.15);
 
 /* ---------- what you know about a player ---------- */
 
-/** Ability and potential as ranges. The true ability is always inside; watching a player narrows it. */
+const around = (v, off, w) => { const lo = Math.max(1, Math.floor(v + off * w - w)); return [lo, Math.max(lo, Math.min(99, Math.floor(v + off * w + w)))]; };
+/** Everything a scout can tell you, as ranges. The truth is always inside, and each part of the report narrows it. */
 export function look(p) {
-  if (p.know === undefined) { const a = Math.floor(p.ability); return { ab: [a, a], pot: E.scouted(p), trait: true, sure: true }; }
-  const w = D.FOG[p.know], lo = Math.max(1, Math.floor(p.ability + p.off * w - w)), hi = Math.max(lo, Math.floor(p.ability + p.off * w + w)), half = [6, 4, 3][p.know];
-  const mid = Math.max(p.ability + 1, p.potential + p.guess);
-  const pot = p.age >= 27 ? null : [Math.round(Math.max(lo, mid - half)), Math.round(Math.max(hi, mid + half))];
-  return { ab: [lo, hi], pot, trait: p.know > 0, sure: p.know > 1 };
+  const know = p.know ?? D.FULL_REPORT, off = p.off ?? 0, ab = around(p.ability, off, D.FOG[know]), names = Object.keys(D.SKILLS[p.pos]);
+  // The first part covers the three skills that matter most in the position.
+  const skills = names.map((k, i) => { const w = D.SKILL_FOG[know]; return { name: k, range: w === null || (know === 1 && i > 2) ? null : around(skill(p, k), i % 2 ? -off : off, w) }; });
+  let pot = null;
+  if (p.know === undefined) pot = E.scouted(p);
+  else if (p.age < 27) { const mid = Math.max(p.ability + 1, p.potential + p.guess * (1 - know * 0.2)), w = D.POT_FOG[know]; pot = [Math.round(Math.max(ab[0], mid - w)), Math.round(Math.max(ab[1], mid + w))]; }
+  const cost = p.min && !p.loan && !p.free && know >= 3 ? know > 3 ? [p.min, p.min] : [tens(p.min * 0.93), tens(p.min * 1.07)] : null;
+  return { ab, pot, skills, cost, trait: know > 1, sure: know >= D.FULL_REPORT, know };
 }
 export const reckon = p => { const [a, b] = look(p).ab; return (a + b) / 2; };
 /** The player they would push out of your eleven, and whether they would: 'yes', 'maybe' or null. */
@@ -33,14 +60,31 @@ export function compare(s, p) {
 }
 const fog = (p, know) => Object.assign(p, { know, off: E.between(-0.85, 0.85) });
 /** Once they are yours there is nothing left to guess, and nothing left to haggle over. */
-function settle(p) { for (const k of ['price', 'min', 'patience', 'firm', 'club', 'know', 'off', 'wanted', 'watch', 'loan', 'said', 'free']) delete p[k]; return p; }
+function settle(p) { for (const k of ['price', 'min', 'patience', 'firm', 'club', 'know', 'off', 'wanted', 'watch', 'loan', 'said', 'free', 'next']) delete p[k]; return p; }
 
 export const team = s => D.SCOUTS[s.scouts];
-export const watching = s => s.market.filter(p => p.watch).length;
-export function watch(s, id) {
-  const p = s.market.find(x => x.id === id);
-  if (!p || (!p.watch && watching(s) >= team(s).watch)) return false;
-  p.watch = !p.watch; return true;
+const known = s => [...s.market, ...(s.report?.players || [])];
+export const scouting = s => known(s).filter(p => p.watch && p.know < D.FULL_REPORT);
+export const reportTime = s => D.REPORT_TIME * (1 - 0.08 * s.scouts);
+/** Why a player can't be scouted, or null. */
+export function scoutBlock(s, p) {
+  if (p.watch) return null;
+  if (p.know < D.FULL_REPORT && scouting(s).length >= team(s).slots) return `Your scouts can only follow ${team(s).slots} players at once`;
+  return s.market.filter(x => x.watch).length >= D.SHORTLIST ? `You can only keep ${D.SHORTLIST} players on your shortlist` : null;
+}
+/** Starts a report and keeps the player on your shortlist, or stops both. */
+export function watch(s, id, now = s.t) {
+  const p = known(s).find(x => x.id === id);
+  if (!p || scoutBlock(s, p)) return false;
+  p.watch = !p.watch; p.next = p.watch && p.know < D.FULL_REPORT ? now + reportTime(s) : null; return true;
+}
+/** Reports carry on while the game is closed. */
+export function scoutTick(s, now) {
+  const step = reportTime(s);
+  for (const p of scouting(s)) {
+    if (!p.next || p.next - now > D.REPORT_TIME) p.next = now + step; // new, or the phone clock moved back
+    while (p.know < D.FULL_REPORT && p.next <= now) { p.know++; p.next += step; }
+  }
 }
 export function hireScouts(s) {
   const n = D.SCOUTS[s.scouts + 1];
@@ -50,32 +94,40 @@ export function hireScouts(s) {
 
 /* ---------- the market ---------- */
 
+const ANYONE = ['GK', 'DEF', 'DEF', 'MID', 'MID', 'FWD', 'FWD'];
 export function refreshMarket(s, deadline = false) {
   s.sinceMarket = 0; s.deadline = deadline;
-  const base = D.TIERS[s.tier].market, list = ['GK', 'DEF', 'DEF', 'MID', 'MID', 'FWD', 'FWD', ...(deadline ? ['DEF', 'MID', 'FWD'] : [])];
-  const seen = () => E.between(0, 1) < team(s).eye ? 1 : 0;
-  const kept = s.market.filter(p => p.watch);
-  kept.forEach(p => { if (!p.wanted && E.between(0, 1) < 0.3) p.wanted = clubName(s); });
-  const sale = E.shuffle(list).map(pos => {
-    const p = E.makePlayer(s, pos, E.clamp(E.normal(base, 6), base - 12, base + 10), E.int(18, 33));
+  const base = D.TIERS[s.tier].market;
+  s.market = s.market.filter(p => p.watch || (!deadline && !p.wanted && Math.abs(E.reckon(p) - base) < 16 && E.between(0, 1) < 0.5));
+  s.market.forEach(p => { if (p.watch && !p.wanted && !p.loan && !p.free && E.between(0, 1) < 0.25) p.wanted = clubName(s); });
+  fillMarket(s, deadline);
+}
+/** Tops the list up to its full length. */
+function fillMarket(s, deadline = false) {
+  const base = D.TIERS[s.tier].market, count = (list, f) => list.filter(f).length;
+  const kind = p => !p.loan && !p.free, eye = () => E.between(0, 1) < team(s).eye ? 1 + (E.between(0, 1) < team(s).eye / 2 ? 1 : 0) : 0;
+  const add = p => s.market.push(p), pool = [...s.market];
+  for (const pos of ['GK', 'DEF', 'MID', 'FWD']) for (let i = count(pool, p => kind(p) && p.pos === pos && !p.watch); i < D.MARKET[pos] + (deadline ? 2 : 0); i++) {
+    // Mostly your level, with a few stars to save up for and a few to take a chance on.
+    const r = E.between(0, 1), level = r < 0.12 ? E.between(6, 13) : r < 0.4 ? E.between(-13, -5) : E.clamp(E.normal(-1, 5), -11, 8);
+    const p = E.makePlayer(s, pos, base + level, E.int(17, 33));
     p.price = tens(E.value(p) * E.between(0.95, 1.45) * (deadline ? D.DEADLINE_CUT : 1));
-    p.min = tens(p.price * E.between(0.78, 0.96) * (1 - 0.01 * s.home)); p.patience = D.PATIENCE; p.club = clubName(s, E.int(-1, 1));
-    if (E.between(0, 1) < 0.3) { p.wanted = clubName(s); if (p.wanted === p.club) delete p.wanted; }
-    return fog(p, seen());
-  });
-  const left = Math.max(0.3, 1 - s.round / 22);
-  const loans = [0, 1].map(() => {
-    const p = E.makePlayer(s, E.pick(['GK', 'DEF', 'DEF', 'MID', 'MID', 'FWD', 'FWD']), base + E.between(3, 10), E.int(18, 23));
-    p.loan = true; p.club = clubName(s, 1); p.price = p.min = Math.max(20, tens(E.value(p) * D.LOAN_FEE * left)); p.patience = 0;
-    return fog(p, 1);
-  });
+    p.min = tens(p.price * E.between(0.78, 0.96) * (1 - 0.01 * s.home)); p.patience = D.PATIENCE; p.club = clubName(s, level > 5 ? 1 : level < -5 ? -1 : E.int(-1, 1));
+    if (E.between(0, 1) < 0.2) { p.wanted = clubName(s); if (p.wanted === p.club) delete p.wanted; }
+    add(fog(p, eye()));
+  }
   // Out of contract: cheap, but nobody has a good word or a bad one about them.
-  const free = [0, 1].map(() => {
-    const p = E.makePlayer(s, E.pick(['GK', 'DEF', 'DEF', 'MID', 'MID', 'FWD', 'FWD']), base + E.between(-6, 6), E.int(24, 33));
+  for (let i = count(pool, p => p.free && !p.watch); i < D.MARKET.free; i++) {
+    const p = E.makePlayer(s, E.pick(ANYONE), base + E.between(-10, 3), E.int(22, 34));
     p.free = true; p.club = null; p.price = p.min = Math.max(20, tens(E.value(p) * D.FREE_FEE)); p.patience = 0;
-    return fog(p, 0);
-  });
-  s.market = [...kept, ...sale, ...free, ...loans];
+    add(fog(p, 0));
+  }
+  const left = Math.max(0.3, 1 - s.round / 22);
+  for (let i = count(pool, p => p.loan && !p.watch); i < D.MARKET.loans; i++) {
+    const p = E.makePlayer(s, E.pick(ANYONE), base + E.between(1, 9), E.int(18, 23));
+    p.loan = true; p.club = clubName(s, 1); p.price = p.min = Math.max(20, tens(E.value(p) * D.LOAN_FEE * left)); p.patience = 0;
+    add(fog(p, 1));
+  }
 }
 export const borrowed = s => s.squad.filter(p => p.borrowed).length;
 export function buyBlock(s, p) {
@@ -195,10 +247,11 @@ export function lend(s, id) {
 /** Runs after every match. Returns lines of plain text for the full-time screen. */
 export function afterMatch(s, league) {
   const say = [], chance = v => E.between(0, 1) < v;
-  for (const p of s.market) if (p.watch && p.know < 2 && ++p.know === 2) say.push(`Your scout has a full report on ${p.name}.`);
+  const step = reportTime(s);
+  for (const p of scouting(s)) { p.know++; p.next = s.t + step; if (p.know === D.FULL_REPORT) say.push(`Your scout has a full report on ${p.name}.`); }
   for (const p of s.market.filter(p => p.wanted && chance(0.13))) {
     s.market = s.market.filter(x => x !== p);
-    const row = s.table.find(t => t.name === p.wanted); if (row) row.str = Math.min(95, row.str + 0.4);
+    const row = s.table.find(t => t.name === p.wanted); if (row) row.str = Math.min(95, row.str + 0.1);
     if (p.watch) say.push(`${p.name}, who you were watching, has signed for ${p.wanted}.`);
   }
   s.offers.forEach(o => o.left--);
@@ -253,7 +306,7 @@ export function finishTrip(s) {
       : k === 'abroad' ? E.makePlayer(s, pos, E.normal(base - 6, 4), E.int(17, 21), base + E.between(2, 12))
       : E.makePlayer(s, pos, E.normal(base + (k === 'coast' ? 0 : -6), 4), E.int(18, 29));
     p.found = true; if (i === gemAt) { p.gem = true; p.trait ??= 'prodigy'; }
-    return fog(p, s.scouts >= 3 ? 2 : 1);
+    return fog(p, s.scouts >= 3 ? 3 : 2);
   });
   s.report = { k, players };
   return { k, report: true };

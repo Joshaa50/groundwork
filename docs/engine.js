@@ -1,7 +1,7 @@
 // Game rules only: no DOM, no storage. Every function takes the state and, where time matters, `now`.
 import * as D from './data.js';
 import { MOMENTS, TALKS, rollEvent } from './events.js';
-import { upgradeMarket, refreshMarket, afterMatch, endLoans, finishTrip } from './market.js';
+import { upgradeMarket, refreshMarket, afterMatch, endLoans, finishTrip, scoutTick, skill, legs } from './market.js';
 export * from './market.js';
 import * as Ground from './stadium.js';
 export * from './stadium.js';
@@ -212,6 +212,7 @@ export function tick(s, now) {
   }
   earn(now);
   const works = Ground.finishWorks(s, now); if (works) finished.push(works);
+  scoutTick(s, now);
   if (s.trip && s.trip.end <= now) { finished.push('trip'); s.news = finishTrip(s); }
   return finished;
 }
@@ -331,8 +332,8 @@ export function forecastGate(s, price = s.price) {
 const scorerWeight = { GK: 0.02, DEF: 0.6, MID: 1.6, FWD: 4 };
 function chooseScorer(s) {
   const opts = s.live.xi.map(x => ({ p: s.squad.find(p => p.id === x.id), w: scorerWeight[x.pos] })).filter(o => o.p).map(o => ({ ...o, w: o.w * (o.p.trait === 'clinical' ? 1.6 : 1) }));
-  let r = rng() * opts.reduce((t, o) => t + o.w * o.p.ability, 0);
-  for (const o of opts) if ((r -= o.w * o.p.ability) <= 0) return o.p;
+  let r = rng() * opts.reduce((t, o) => t + o.w * skill(o.p, 'Shooting'), 0);
+  for (const o of opts) if ((r -= o.w * skill(o.p, 'Shooting')) <= 0) return o.p;
   return opts[0].p;
 }
 /** Play one minute; returns whatever happened in it. */
@@ -374,7 +375,7 @@ const halfScore = m => m.gf === m.ga ? `${m.gf}–${m.ga}` : m.gf > m.ga ? `${m.
 /* ---------- substitutions ---------- */
 
 /** Fitness of someone on the pitch right now: what they started with, less what the match has taken so far. */
-export const fitNow = (s, x) => { const p = s.squad.find(q => q.id === x.id); return Math.max(5, p.fitness - matchTire(s, s.live.home) * (s.live.min - (x.on || 0)) / 90 * (p.trait === 'engine' ? 0.6 : 1)); };
+export const fitNow = (s, x) => { const p = s.squad.find(q => q.id === x.id); return Math.max(5, p.fitness - matchTire(s, s.live.home) * (s.live.min - (x.on || 0)) / 90 * (legs(p))); };
 export const bench = s => available(s).filter(p => !s.live.xi.some(x => x.id === p.id) && !(s.live.off || []).some(x => x.id === p.id));
 /** What a change is worth in ability points, counting legs and playing out of position. */
 export function subGain(s, offId, onId) {
@@ -472,7 +473,7 @@ export function finishMatch(s) {
     if (D.MARKS.games.includes(p.total)) marks.push({ name: p.name, n: p.total, what: 'games' });
     const g = D.MARKS.goals.find(n => before < n && p.scored >= n); if (g) marks.push({ name: p.name, n: g, what: 'goals' });
     const tired = Math.pow(1 - p.fitness / 100, 2); // climbs smoothly, like every other effect of fitness
-    p.fitness = Math.max(5, p.fitness - matchTire(s, m.home) * (m.tire / 90) * share.get(p.id) * (p.trait === 'engine' ? 0.6 : 1) * between(0.85, 1.15));
+    p.fitness = Math.max(5, p.fitness - matchTire(s, m.home) * (m.tire / 90) * share.get(p.id) * (legs(p)) * between(0.85, 1.15));
     if (rng() < (0.008 + 0.04 * tired) * (p.trait === 'glass' ? 2 : 1)) { p.injured = int(1, 5); hurt.push({ name: p.name, games: p.injured }); }
   }
   s.morale = clamp(s.morale + marks.length * 4, 0, 100);

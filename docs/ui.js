@@ -269,6 +269,7 @@ function playerSheet(p) {
   const pot = E.scouted(p);
   sheet(`${idCard(p, `${POSN[p.pos]}, age ${p.age}`)}
     ${kv([['Ability', Math.floor(p.ability)], ['Could reach', pot ? `${pot[0]}–${pot[1]}` : 'At or past their peak'], ...traitRow(p), ['Fitness', Math.round(p.fitness) + '%'], ['Wage', money(E.wage(p)) + ' a match'], ['This season', `${plural(p.goals, 'goal')} in ${plural(p.apps, 'game')}`], ['For the club', `${plural(p.total || 0, 'game')}, ${plural(p.scored ?? p.goals, 'goal')}${p.stars ? `, player of the match ${p.stars === 1 ? 'once' : `${p.stars} times`}` : ''}`]])}
+    <h3 class="mini-h">Skills</h3>${market.ownSkills(p)}
     <div class="stack">${pot ? `<button class="btn wide plain" data-act="focus" data-v="${p.id}">${S.focus === p.id ? 'Stop extra coaching' : 'Give extra coaching'}</button><p class="note">One player at a time improves much faster.${S.focus && S.focus !== p.id && find(S.squad, S.focus) ? ` That is ${esc(find(S.squad, S.focus).name)} now.` : ''}</p>` : ''}<button class="btn wide plain" data-act="captain" data-v="${p.id}">${S.captain === p.id ? 'Take the armband back' : 'Make captain'}</button>${S.captain ? '' : '<p class="note">The team is a little stronger whenever its captain plays.</p>'}<button class="btn wide plain" data-act="rest" data-v="${p.id}">${p.rest ? 'Make available again' : 'Rest this player'}</button>
     ${market.sellButtons(p)}</div>`);
 }
@@ -502,7 +503,7 @@ function renderStart() {
 
 /* ---------- transfers ---------- */
 
-const market = marketUI({ get S() { return S; }, kit, esc, money, short, dur, sheet, close, kv, toast, party, coins, idCard, badges, render, playerSheet, refresh: () => refresh(),
+const market = marketUI({ get S() { return S; }, kit, esc, money, short, dur, sheet, close, kv, toast, party, coins, idCard, badges, render, playerSheet, tab: () => tab, refresh: () => refresh(),
   sheetTop: () => $('.sheet').scrollTop, hold: y => { $('.veil').classList.add('still'); $('.sheet').scrollTop = y; } });
 
 /* ---------- actions ---------- */
@@ -595,6 +596,7 @@ function beat() {
     if (openSheet === 'stadium' || openSheet === 'move') stad.stadium(); else if (openSheet?.startsWith('part:') && done.includes(openSheet)) stad.part(openSheet.slice(5));
     if (openSheet?.startsWith('building:') && done.includes(openSheet.slice(9))) buildingSheet(openSheet.slice(9));
   }
+  market.pulse(openSheet);
   document.querySelectorAll('[data-end]').forEach(el => { el.textContent = dur(+el.dataset.end - Date.now()); });
   // Recovery is quick enough to watch, so the figures move while you look at them.
   if (openSheet === 'prematch' && Date.now() - lastOdds > 8e3) again();

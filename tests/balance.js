@@ -42,6 +42,8 @@ function chores(s, now) {
   const reserve = E.wageBill(s) * 1.5;
   if (s.report) { const best = [...s.report.players].sort((a, b) => E.reckon(b) - E.reckon(a))[0]; if (E.takeFind(s, best.id)) { if (s.squad.length > 20) E.sell(s, [...s.squad].filter(p => p.pos === best.pos).sort((a, b) => a.ability - b.ability)[0].id); } else E.dropReport(s); }
   if (s.cash > reserve * 3) E.startTrip(s, 'coast', now);
+  for (const p of [...s.market].filter(p => !p.loan && p.price < s.cash && p.know < 4).sort((a, b) => E.reckon(b) - E.reckon(a))) if (!p.watch && !E.watch(s, p.id, now)) break;
+  for (const p of s.market) if (p.watch && p.know === 4) p.watch = false;
   for (const o of [...s.offers]) if (s.squad.length > 17) E.acceptOffer(s, o.id);
   if (s.cash > (D.SCOUTS[s.scouts + 1]?.cost ?? Infinity) * 3) E.hireScouts(s);
   for (const p of [...s.market].filter(p => !p.loan).sort((a, b) => E.reckon(b) - E.reckon(a))) {
