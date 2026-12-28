@@ -3,6 +3,7 @@ import * as E from '../docs/engine.js';
 import * as D from '../docs/data.js';
 import { decide, MOMENTS, TALKS } from '../docs/events.js';
 
+const TOP = D.TIERS.length - 1;
 /** `skill` is how often the bot reads a big moment right. `care` is whether it looks after the players between matches. */
 export function career({ seasons = 40, skill = 0.7, care = true, leave = true, on = false } = {}) {
   const s = E.newGame({ name: 'Bot', colour: 'red', ground: 'x' }), log = [], pay = [], fit = [];  s.leave = leave;
@@ -10,7 +11,7 @@ export function career({ seasons = 40, skill = 0.7, care = true, leave = true, o
     chores(s, care);
     if (s.seasonEnd) {
       log.push({ matches: s.stats.played, ...s.seasonEnd, cash: Math.round(s.cash), fans: s.fans, cap: E.capacity(s), team: +E.ratings(s).all.toFixed(1), b: Object.values(s.buildings).join('.'), biz: Object.values(s.biz).join('.'), site: `${s.site}/${Object.values(s.parts).join('.')} £${s.price}`, wallet: Math.round(s.wallet) });
-      if (s.stats.titles[4] && !on) break;
+      if (s.stats.titles[TOP] && !on) break;
       E.renewAll(s); if (s.boss?.years === 1 && E.bossWorth(s) > -0.8) { const a = E.openTalks(s, s.boss); E.offerTerms(s, s.boss, a.wage, a.years); }
       E.newSeason(s); s.deal = 'steady'; E.sellPasses(s, 1); continue;
     }
@@ -83,9 +84,9 @@ if (process.argv[1].endsWith('balance.js')) {
     console.log(log.map(l => `match ${String(l.matches).padStart(4)} S${l.season} tier${l.tier + 1} pos ${String(l.pos).padStart(2)} move ${l.move} cash ${l.cash} wallet ${l.wallet} fans ${l.fans}/${l.cap} team ${l.team} lvls ${l.b} biz ${l.biz} site ${l.site}`).join('\n'), '\n', s.home, s.car, Object.keys(s.extras).join(), 'cups', s.stats.cups, 'badges', Object.keys(s.badges).length, 'goals', s.goalsDone.length, 'average fitness', mean(fit).toFixed(0));
   } else {
     // climb: a careful chairman. lazy: never looks after the players and guesses every big moment. own: never lets the manager pick the plan, and never changes it.
-    const N = +process.argv[3] || 10, first = [[], [], [], [], []], pay = [[], [], [], [], []], fit = [];
-    for (let i = 0; i < N; i++) { const c = career(mode === 'lazy' ? { skill: 0.33, care: false } : mode === 'own' ? { leave: false } : {}); fit.push(...c.fit); c.pay.forEach((p, t) => pay[t].push(...p)); first.forEach((a, t) => { const x = c.log.find(l => l.tier === t && (t === 4 ? l.pos === 1 : l.move === 1)); if (x) a.push([x.matches, x.season]); }); }
+    const N = +process.argv[3] || 10, first = D.TIERS.map(() => []), pay = D.TIERS.map(() => []), fit = [];
+    for (let i = 0; i < N; i++) { const c = career(mode === 'lazy' ? { skill: 0.33, care: false } : mode === 'own' ? { leave: false } : {}); fit.push(...c.fit); c.pay.forEach((p, t) => pay[t].push(...p)); first.forEach((a, t) => { const x = c.log.find(l => l.tier === t && (t === TOP ? l.pos === 1 : l.move === 1)); if (x) a.push([x.matches, x.season]); }); }
     console.log(`${mode}, average fitness ${mean(fit).toFixed(0)}`);
-    first.forEach((a, t) => { a.sort((x, y) => x[0] - y[0]); const m = a[a.length >> 1]; console.log(`  ${t === 4 ? 'top title' : `promotion from ${D.TIERS[t].name}`}: match ${m?.[0]}, season ${m?.[1]}, range ${a[0]?.[0]}-${a.at(-1)?.[0]}, reached by ${a.length}/${N}. A match pays ${pay[t].length ? [0, 1, 2].map(i => Math.round(mean(pay[t].map(x => x[i])))).join(', then bar and shop ') : '-'}`); });
+    first.forEach((a, t) => { a.sort((x, y) => x[0] - y[0]); const m = a[a.length >> 1]; console.log(`  ${t === TOP ? 'top title' : `promotion from ${D.TIERS[t].name}`}: match ${m?.[0]}, season ${m?.[1]}, range ${a[0]?.[0]}-${a.at(-1)?.[0]}, reached by ${a.length}/${N}. A match pays ${pay[t].length ? [0, 1, 2].map(i => Math.round(mean(pay[t].map(x => x[i])))).join(', then bar and shop ') : '-'}`); });
   }
 }

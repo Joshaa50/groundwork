@@ -111,7 +111,7 @@ function todaySheet() {
     <div class="stack"><button class="btn wide" data-act="claimday" ${d.done ? '' : 'disabled'}>Collect ${money(d.pay)}</button></div>`, 'today');
 }
 // Tapping an unfinished target takes you to where it gets done.
-const LEADS = { drill: 'tosquad:training', backroom: 'tosquad:manager', boss: 'tosquad:manager', renew: 'tosquad:contracts', play: 'prematch', win: 'prematch', win10: 'prematch', van: 'biz:van', taxi: 'biz:taxi', terrace2: 'building:terrace', training: 'building:training', club2: 'building:clubhouse', club4: 'building:clubhouse', stand: 'building:stand', academy: 'building:academy', shop: 'building:shop', price: 'stadium', part1: 'stadium', site1: 'stadium', site2: 'stadium', site3: 'stadium', cap1500: 'building:stand', trip: 'tab:transfers', sign: 'tab:transfers', cup: 'tab:league', cupwin: 'tab:league', half: 'tab:league', up1: 'tab:league', up2: 'tab:league', title3: 'tab:league', up4: 'tab:league', elite: 'tab:league', fans300: 'prematch', home1: 'living', biz4: 'tab:town', biz6: 'tab:town' };
+const LEADS = { drill: 'tosquad:training', backroom: 'tosquad:manager', boss: 'tosquad:manager', renew: 'tosquad:contracts', play: 'prematch', win: 'prematch', win10: 'prematch', van: 'biz:van', taxi: 'biz:taxi', terrace2: 'building:terrace', training: 'building:training', club2: 'building:clubhouse', club4: 'building:clubhouse', stand: 'building:stand', academy: 'building:academy', shop: 'building:shop', price: 'stadium', part1: 'stadium', site1: 'stadium', site2: 'stadium', site3: 'stadium', cap1500: 'building:stand', trip: 'tab:transfers', sign: 'tab:transfers', cup: 'tab:league', cupwin: 'tab:league', half: 'tab:league', up1: 'tab:league', upalliance: 'tab:league', up2: 'tab:league', upfirst: 'tab:league', title3: 'tab:league', up4: 'tab:league', elite: 'tab:league', fans300: 'prematch', home1: 'living', biz4: 'tab:town', biz6: 'tab:town' };
 
 /* ---------- town ---------- */
 
@@ -168,6 +168,7 @@ const POSN = { GK: 'Goalkeeper', DEF: 'Defender', MID: 'Midfielder', FWD: 'Forwa
 const traitRow = p => p.trait ? [[D.TRAITS[p.trait].name, D.TRAITS[p.trait].text, p.trait === 'glass' ? 'bad txt' : 'txt']] : [];
 const tag = p => p.trait ? `<em class="tag ${p.trait === 'glass' ? 'no' : ''}">${D.TRAITS[p.trait].name}</em>` : '';
 function newsSheet() {
+  if (S.leagueNews) { delete S.leagueNews; persist(); return world.leaguesSheet(); }
   const n = S.news; S.news = null; if (!n) return;
   market.newsSheet(n);
 }
@@ -398,7 +399,7 @@ function showMatch() {
     <canvas class="play" id="play" aria-hidden="true"></canvas>
     ${stats.liveTabs()}<div class="feed" id="feed">${[...m.events].reverse().map(e => evRow(e, m)).join('')}</div><div class="feed statfeed" id="livestats" hidden></div>
     <div class="ctl" id="ctl">${ctl()}</div></div>`;
-  view = new MatchView($('#play'), { mine: kit(), theirs: awayKit(m.opp, kit()), home: m.home, formation: S.formation, live: m, sky: m.sky || 'clear', night: isNight(), crowd: m.gate?.crowd ?? AWAY_CROWD[m.eu ? 4 : m.cup ? S.cup.tie.tier : S.tier] });
+  view = new MatchView($('#play'), { mine: kit(), theirs: awayKit(m.opp, kit()), home: m.home, formation: S.formation, live: m, sky: m.sky || 'clear', night: isNight(), crowd: m.gate?.crowd ?? AWAY_CROWD[m.eu ? D.TIERS.length - 1 : m.cup ? S.cup.tie.tier : S.tier] });
   hush?.(); hush = ambience(m.gate ? Math.min(1, .25 + m.gate.crowd / 6000) : .35); lastLine = m.min;
   openSheet = 'match'; board(); if (m.moment) return ask(); clearTimeout(matchTimer); matchTimer = setTimeout(step, 500);
 }
@@ -415,7 +416,7 @@ const COLOUR = {
   up: ['Your fans are singing.', 'The stewards are dancing.', 'Somebody has started the olés.', 'You are managing this well.', 'They look out of ideas.'], down: ['A few heads are dropping.', 'Your bench has gone very still.', 'Somebody shouts for a substitution.', 'They are happy to slow it down now.', 'You need something here.'],
   late: ['Shirts are out, socks are down.', 'Nobody is leaving early.', 'Fans are checking their watches.'], tired: ['Your lot are blowing hard.', 'Your midfield has stopped running back.'], rain: ['The rain is coming sideways.', 'Umbrellas up all round the ground.', 'A sliding tackle that goes on for ten yards.'], snow: ['They have switched to the orange ball.', 'Someone has built a snowman by the corner flag.', 'You can see everyone\'s breath.'],
 };
-const AWAY_CROWD = [220, 1200, 4000, 9000, 16000];
+const AWAY_CROWD = [220, 1200, 2400, 4000, 6500, 9000, 16000];
 let hush = null, lastLine = 0, told = [];
 function chatter(m) {
   if (fast || (m.min !== 1 && m.min - lastLine < 9)) return;
@@ -582,7 +583,7 @@ const ACT = {
   tosquad: v => { tab = 'squad'; squadPart = v; render(); $('main').scrollTop = 0; },
   spart: v => { squadPart = v; render(); $('main').scrollTop = 0; },
   tab: v => { tab = v; render(); }, club: clubSheet, review, trophies: trophySheet, desk: deskSheet, living: livingSheet, extras: extrasSheet, invest: investSheet,
-  close: () => { close(); if (S?.news && !S.live) newsSheet(); },
+  close: () => { close(); if ((S?.news || S?.leagueNews) && !S.live) newsSheet(); },
   division: v => divisionSheet(+v),
   lpart: v => { world.setPart(v); render(); $('main').scrollTop = 0; },
   squadview: () => { squadView = squadView === 'pitch' ? 'list' : 'pitch'; render(); },
@@ -682,7 +683,7 @@ function start() {
   if (S) persist();
   render();
   if (S?.live) S.live.min >= 90 ? fullTime() : showMatch();
-  else if (S?.news && !openSheet) newsSheet();
+  else if ((S?.news || S?.leagueNews) && !openSheet) newsSheet();
 }
 try { if (broken) throw broken; start(); } catch (e) { rescue(e); }
 

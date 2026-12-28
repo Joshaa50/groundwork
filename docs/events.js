@@ -4,7 +4,7 @@ import { cheer, spirit } from './condition.js';
 import { loseBoss, compensation } from './office.js';
 import { ASKS, askStands } from './people.js';
 
-const UNIT = [100, 350, 1200, 5000, 18000];
+const UNIT = [100, 350, 650, 1200, 2450, 5000, 18000];
 const u = (s, n) => Math.round(UNIT[s.tier] * n / 10) * 10;
 const gbp = n => '£' + n.toLocaleString('en-GB');
 const mood = (s, n) => cheer(s, n);

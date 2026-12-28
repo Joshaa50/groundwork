@@ -46,7 +46,7 @@ test('every visit to the office makes sense whatever you answer, and nobody nags
 test('a visit from someone who has since been sold just goes away', () => { const s = club(), p = s.squad[4]; s.desk = { id: 'wantgames', who: p.id }; assert.ok(eventOf(s)); s.squad = s.squad.filter(q => q !== p); assert.equal(eventOf(s), null); });
 
 test('three different clubs offer a loan, the better the club the less they play, and the names hold', () => {
-  for (let i = 0; i < 40; i++) { const s = club(); s.tier = i % 5; const p = s.squad[4]; p.age = 18; p.ability = D.TIERS[s.tier].market - 4; const l = E.loanClubs(s, p); assert.equal(new Set(l.map(x => x.club)).size, 3); assert.ok(l[0].str >= l[1].str && l[1].str >= l[2].str); assert.ok(l[0].start <= l[1].start && l[1].start <= l[2].start && l[2].start > 0.7); assert.ok(!l.some(x => s.table.some(t => t.name === x.club))); assert.equal(E.loanClubs(s, p), l); }
+  for (let i = 0; i < 40; i++) { const s = club(); s.tier = i % D.TIERS.length; s.table = [s.table[0], ...s.pools[s.tier].slice(0, 11)]; const p = s.squad[4]; p.age = 18; p.ability = D.TIERS[s.tier].market - 4; const l = E.loanClubs(s, p); assert.equal(new Set(l.map(x => x.club)).size, 3); assert.ok(l[0].str >= l[1].str && l[1].str >= l[2].str); assert.ok(l[0].start <= l[1].start && l[1].start <= l[2].start && l[2].start > 0.7); assert.ok(!l.some(x => s.table.some(t => t.name === x.club))); assert.equal(E.loanClubs(s, p), l); }
 });
 test('a good loan beats the bench by a long way, and playing here still counts for a lot', () => {
   let away = 0, bench = 0, here = 0; const N = 60;

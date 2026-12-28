@@ -58,7 +58,7 @@ export function newWorldSeason(s, late = false) {
   const pos = predicted(s), good = (12 - pos) / 11, n = (lo, hi) => Math.round(lo + (hi - lo) * good);
   s.tipped = pos; s.tally = { clean: 0, home: 0, away: 0, derby: 0, run: 0 }; s.lastRound = [];
   s.stars = Object.fromEntries(s.table.filter(t => !t.me).map(t => [t.name, { name: strikerOf(t.name, s.season), goals: 0 }]));
-  const all = { goals: n(24, 48), cup: Math.min(3, 1 + Math.floor(s.tier / 2)), clean: n(3, 8), home: n(3, 9), away: n(2, 7), derby: 1, run: n(2, 5) };
+  const all = { goals: n(24, 48), cup: Math.min(3, 1 + Math.floor(s.tier / 3)), clean: n(3, 8), home: n(3, 9), away: n(2, 7), derby: 1, run: n(2, 5) };
   const pool = E.shuffle(Object.keys(all).filter(k => !late || AIMS[k].late)).slice(0, 2);
   s.aims = ['finish', ...pool].map(id => ({ id, n: id === 'finish' ? Math.max(1, Math.min(10, pos - 1)) : all[id], ...(id === 'derby' ? { rival: s.rival } : {}) }));
   s.squad.forEach(p => { p.seasonStars = 0; p.from = p.ability; });
