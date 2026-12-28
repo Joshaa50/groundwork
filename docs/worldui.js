@@ -6,7 +6,7 @@ import { face } from './face.js';
 import { icon, badge, dots, trophy } from './look.js';
 
 export function worldUI(ui) {
-  const { esc, money, short, plural, ord, sheet, kv, kit, bdg, crest, zoneOf } = ui;
+  const { esc, money, short, plural, ord, sheet, kv, kit, bdg, crest, zoneOf, aboutClub } = ui;
   let part = 'table';
   const S = () => ui.S, topTier = D.TIERS.length - 1;
   const crestOf = (name, c = '') => name === S().name ? crest(c) : bdg(name, c);
@@ -51,8 +51,8 @@ export function worldUI(ui) {
     const s = S(), h = s.history.slice(-14), place = x => x.tier * 12 + (12 - x.pos);
     const X = i => 92 + (h.length > 1 ? i / (h.length - 1) : 0.5) * 236, Y = v => 122 - v / 59 * 112;
     const chart = h.length > 1 ? `<div class="climb"><svg viewBox="0 0 340 130" role="img" aria-label="Where you finished in each season">${D.TIERS.map((T, i) => `<path d="M0 ${Y(i * 12 - 0.5)}H340" stroke="#d8ded5"/><text x="2" y="${Y(i * 12 + 4)}" font-size="12" fill="#56645b">${T.short}</text>`).join('')}<path d="${h.map((x, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(place(x)).toFixed(1)}`).join('')}" fill="none" stroke="#1c7a3f" stroke-width="3" stroke-linejoin="round"/>${h.map((x, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(place(x)).toFixed(1)}" r="${x.pos === 1 ? 6 : 4}" fill="${x.pos === 1 ? '#f0bd3a' : '#1c7a3f'}" stroke="#fff" stroke-width="1.500"/>`).join('')}</svg></div>` : '';
-    return `<button class="btn wide" data-act="trophies" style="margin-top:14px">${icon('cup')}Trophy room and badges</button>
-      ${h.length ? `<h2 class="sec">The climb so far</h2>${chart}<div class="rows">${[...s.history].reverse().slice(0, 20).map(x => `<div class="kv"><span>Season ${x.season}, ${D.TIERS[x.tier].name}</span><b>${ord(x.pos)}, ${x.pts} pts</b></div>`).join('')}</div>` : '<p class="note" style="margin-top:14px">Your first season is still being written.</p>'}
+    return `<button class="btn wide" data-act="trophies" style="margin-top:14px">${icon('cup')}Trophy room and badges</button><button class="btn wide plain" data-act="forsale" style="margin-top:10px">${icon('swap')}Clubs for sale</button>
+      ${h.length ? `<h2 class="sec">The climb so far</h2>${chart}<div class="rows">${[...s.history].reverse().slice(0, 20).map(x => `<div class="kv"><span>Season ${x.season}, ${D.TIERS[x.tier].name}${x.club && x.club !== s.name ? `<small class="withclub">${esc(x.club)}</small>` : ''}</span><b>${ord(x.pos)}, ${x.pts} pts</b></div>`).join('')}</div>` : '<p class="note" style="margin-top:14px">Your first season is still being written.</p>'}
       ${s.scrapbook.length ? `<h2 class="sec">Scrapbook</h2><div class="clips">${s.scrapbook.map(c => `<div class="clip"><b>${esc(c.text)}</b><span>${esc(c.sub)}, season ${c.season}</span></div>`).join('')}</div>` : ''}`;
   }
 
@@ -68,6 +68,7 @@ export function worldUI(ui) {
       <div class="facts"><div><b>${str.toFixed(0)}</b>Their strength</div><div><b>${us.toFixed(0)}</b>Your strength</div><div><b>${row ? row.gf : '–'}</b>Goals scored</div></div>
       <h3 class="mini-h">How they play: ${p.name.toLowerCase()}</h3><p class="note">${p.text}</p><div class="suits">${Object.entries(D.APPROACHES).map(([k, a]) => `<div>${a.name}${tick(p.approach[k])}</div>`).join('')}${Object.keys(D.FORMATIONS).map(k => `<div>${k}${tick(p.formation[k])}</div>`).join('')}</div><p class="note" style="margin-bottom:12px">What each plan adds to or takes from your team's strength.</p>
       ${kv([['Main threat', `${esc(st?.name || E.strikerOf(name, s.season))}${st?.goals ? `, ${st.goals}` : ''}`], ['Your record against them', met ? `Won ${met.w}, drawn ${met.d}, lost ${met.l}` : 'Never met'], ...(met?.last ? [['Last time', met.last]] : [])])}
+      ${aboutClub(name)}
       ${f?.opp.name === name && !s.seasonEnd ? '<div class="stack"><button class="btn wide" data-act="prematch">Go to the match</button></div>' : ''}`);
   }
 

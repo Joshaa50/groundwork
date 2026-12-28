@@ -4,10 +4,10 @@ import * as D from '../docs/data.js';
 import { decide, MOMENTS, TALKS } from '../docs/events.js';
 
 /** `skill` is how often the bot reads a big moment right. `care` is whether it looks after the players between matches. */
-export function career({ seasons = 40, skill = 0.7, care = true, leave = true, on = false } = {}) {
-  const s = E.newGame({ name: 'Bot', colour: 'red', ground: 'x' }), log = [], pay = [], fit = [];  s.leave = leave;
+export function career({ seasons = 40, skill = 0.7, care = true, leave = true, on = false, hop = null } = {}) {
+  let s = E.newGame({ name: 'Bot', colour: 'red', ground: 'x' }), log = [], pay = [], fit = [];  s.leave = leave;
   while (log.length < seasons) {
-    chores(s, care);
+    chores(s, care); if (hop && s.round % 11 === 0 && !E.takeoverBlock(s)) s = HOPS[hop](s) || s;
     if (s.seasonEnd) {
       log.push({ matches: s.stats.played, ...s.seasonEnd, cash: Math.round(s.cash), fans: s.fans, cap: E.capacity(s), team: +E.ratings(s).all.toFixed(1), b: Object.values(s.buildings).join('.'), biz: Object.values(s.biz).join('.'), site: `${s.site}/${Object.values(s.parts).join('.')} £${s.price}`, wallet: Math.round(s.wallet) });
       if (s.stats.titles[4] && !on) break;
@@ -21,6 +21,13 @@ export function career({ seasons = 40, skill = 0.7, care = true, leave = true, o
   }
   return { s, log, pay, fit };
 }
+/** Ways of changing clubs. up: buys into a higher league as soon as it can. cash: sells for whatever leaves the most in its pocket. best: the strongest club in its league or above that it can afford. */
+const HOPS = {
+  up: s => deals(s).filter(d => d.offer.tier > s.tier).sort((a, b) => b.price - a.price).slice(0, 1).map(d => E.takeOver(s, d.offer.name))[0],
+  cash: s => s.boughtIn ? null : deals(s).sort((a, b) => b.left - a.left).slice(0, 1).map(d => E.takeOver(s, d.offer.name))[0],
+  best: s => deals(s).filter(d => d.offer.tier >= s.tier && E.ratings(d.club).all > E.ratings(s).all + 4).sort((a, b) => E.ratings(b.club).all - E.ratings(a.club).all).slice(0, 1).map(d => E.takeOver(s, d.offer.name))[0],
+};
+const deals = s => E.clubsForSale(s).map(o => E.dealFor(s, o)).filter(d => !d.block);
 /** Says yes to players who come to see you, as long as you can keep your word. Anything else gets the second answer. */
 function answer(s) {
   const p = s.squad.find(p => p.id === s.desk.who), ask = E.ASKS.some(a => a.id === s.desk.id);
@@ -82,9 +89,9 @@ if (process.argv[1].endsWith('balance.js')) {
     const { log, s, fit } = career();
     console.log(log.map(l => `match ${String(l.matches).padStart(4)} S${l.season} tier${l.tier + 1} pos ${String(l.pos).padStart(2)} move ${l.move} cash ${l.cash} wallet ${l.wallet} fans ${l.fans}/${l.cap} team ${l.team} lvls ${l.b} biz ${l.biz} site ${l.site}`).join('\n'), '\n', s.home, s.car, Object.keys(s.extras).join(), 'cups', s.stats.cups, 'badges', Object.keys(s.badges).length, 'goals', s.goalsDone.length, 'average fitness', mean(fit).toFixed(0));
   } else {
-    // climb: a careful chairman. lazy: never looks after the players and guesses every big moment. own: never lets the manager pick the plan, and never changes it.
+    // climb: a careful chairman. lazy: never looks after the players and guesses every big moment. own: never lets the manager pick the plan, and never changes it. up, cash, best: buys other clubs, see HOPS.
     const N = +process.argv[3] || 10, first = [[], [], [], [], []], pay = [[], [], [], [], []], fit = [];
-    for (let i = 0; i < N; i++) { const c = career(mode === 'lazy' ? { skill: 0.33, care: false } : mode === 'own' ? { leave: false } : {}); fit.push(...c.fit); c.pay.forEach((p, t) => pay[t].push(...p)); first.forEach((a, t) => { const x = c.log.find(l => l.tier === t && (t === 4 ? l.pos === 1 : l.move === 1)); if (x) a.push([x.matches, x.season]); }); }
+    for (let i = 0; i < N; i++) { const c = career(mode === 'lazy' ? { skill: 0.33, care: false } : mode === 'own' ? { leave: false } : HOPS[mode] ? { hop: mode } : {}); fit.push(...c.fit); c.pay.forEach((p, t) => pay[t].push(...p)); first.forEach((a, t) => { const x = c.log.find(l => l.tier === t && (t === 4 ? l.pos === 1 : l.move === 1)); if (x) a.push([x.matches, x.season]); }); }
     console.log(`${mode}, average fitness ${mean(fit).toFixed(0)}`);
     first.forEach((a, t) => { a.sort((x, y) => x[0] - y[0]); const m = a[a.length >> 1]; console.log(`  ${t === 4 ? 'top title' : `promotion from ${D.TIERS[t].name}`}: match ${m?.[0]}, season ${m?.[1]}, range ${a[0]?.[0]}-${a.at(-1)?.[0]}, reached by ${a.length}/${N}. A match pays ${pay[t].length ? [0, 1, 2].map(i => Math.round(mean(pay[t].map(x => x[i])))).join(', then bar and shop ') : '-'}`); });
   }
