@@ -31,12 +31,7 @@ export const cheer = (s, by, who = s.squad) => who.forEach(p => { p.morale = cla
 
 /* ---------- after a match ---------- */
 
-/** A mark out of ten. 6.5 is an ordinary afternoon. */
-export function markOf({ res, goals, clean, best, pos, luck }) {
-  const back = pos === 'GK' || pos === 'DEF';
-  return Math.round(clamp(6.5 + { W: 0.5, D: 0, L: -0.6 }[res] + goals * 0.9 + (clean && back ? 0.6 : 0) + (best ? 0.6 : 0) + luck, 3, 10) * 10) / 10;
-}
-/** Form is mostly the last few marks. A player left out drifts back to normal. */
+/** Form is mostly the last few marks out of ten, which come from stats.js. A player left out drifts back to normal. */
 export function newForm(p, mark) { p.form = mark === null ? p.form * 0.85 : clamp(p.form * 0.7 + (mark - 6.6) * 0.75, -D.MOD, D.MOD); }
 
 /* ---------- fitness ---------- */
