@@ -1,5 +1,6 @@
 // Draws the ground as an isometric SVG from building levels. Pure: state in, markup out.
 import { capacity } from './engine.js';
+import { TIERS } from './data.js';
 import { groundLand, lamps } from './land.js';
 
 const U = 17.5, V = 13, OX = 212, OY = 6;                 // tile size and origin
@@ -224,7 +225,7 @@ const stalls = (L, kit) => Array.from({ length: Math.ceil(L / 3) }, (_, i) => { 
 export function drawGround(s, kit, dark = false) {
   seed = 7;
   const B = s.buildings, cap = capacity(s), fill = Math.min(0.95, 0.12 + 0.8 * Math.min(1, s.fans / cap));
-  const land = scenery('g', s.tier, Math.round(fill * 10));
+  const land = scenery('g', TIERS[s.tier].land, Math.round(fill * 10));
   const X = { away: 0, roof: 0, lights: 0, food: 0, boxes: 0, ...s.parts }, around = surrounds(s, kit, fill), lit = Math.max(B.pitch, X.lights ? X.lights + 2 : 0);
   const p = pitch(B.pitch, kit), [fb, ff] = floodlights(lit), busy = new Set(s.building.map(b => b.k));
   const sc = k => busy.has(k) ? scaffold(SPOTS[k][0], SPOTS[k][1] + .6, k === 'pitch' ? 26 : 38, 28) : '';

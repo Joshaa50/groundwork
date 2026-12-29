@@ -10,6 +10,7 @@ A football club builder for iPhone. Plain HTML, CSS and JavaScript with no build
 - `docs/stats.js`: possession, shots, expected goals and a mark out of ten for each player, all counted from what the match did. Its screens are in `docs/statsui.js`
 - `docs/people.js`: personalities, what players come and ask for, and promises. `docs/loans.js`: youngsters out on loan and the reports on them. Their screens are in `docs/peopleui.js`
 - `docs/takeover.js`: selling your club and buying another, what clubs are worth and buying an old one back. Its screens are in `docs/takeoverui.js`
+- There are seven leagues (`TIERS`). Saves from when there were five are moved across once, by `sevenLeagues` in `docs/engine.js`
 - `docs/europe.js`: the European Cup, from getting in to the final
 - `docs/scene.js`: draws the ground from the building levels
 - `docs/ui.js`: screens and taps. `docs/save.js`: saving and backup codes. `docs/sw.js`: the offline copy

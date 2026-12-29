@@ -16,8 +16,8 @@ export function worldUI(ui) {
   function page() {
     return `<div class="pad"><div class="seg" role="group" aria-label="League">${[['table', 'Table'], ['season', 'This season'], ['past', 'History']].map(([k, t]) => `<button data-act="lpart" data-v="${k}" aria-pressed="${part === k}">${t}</button>`).join('')}</div>${{ table: tablePart, season: seasonPart, past: pastPart }[part]()}</div>`;
   }
-  /** The five leagues as a flight of steps, lowest on the left, with yours lit. */
-  const steps = () => `<div class="steps5">${D.TIERS.map((T, i) => `<button data-act="division" data-v="${i}" class="${i === S().tier ? 'here' : i < S().tier ? 'below' : ''}" ${i === S().tier ? 'aria-current="true"' : ''} aria-label="${T.name}${i === S().tier ? ', you are here' : ''}"><i style="height:${26 + i * 13}px">${i === S().tier ? crest() : topTier - i + 1}</i><span>${T.short}</span></button>`).join('')}</div>`;
+  /** The leagues as a flight of steps, lowest on the left, with yours lit. */
+  const steps = () => `<div class="flight">${D.TIERS.map((T, i) => `<button data-act="division" data-v="${i}" class="${i === S().tier ? 'here' : i < S().tier ? 'below' : ''}" ${i === S().tier ? 'aria-current="true"' : ''} aria-label="${T.name}${i === S().tier ? ', you are here' : ''}"><i style="height:${26 + i * 9}px">${i === S().tier ? crest() : topTier - i + 1}</i><span>${T.tag}</span></button>`).join('')}</div>`;
 
   function tablePart() {
     const s = S(), T = E.standings(s), top = s.tier < topTier, drop = s.tier > 0, up = D.TIERS[s.tier + 1]?.name, down = D.TIERS[s.tier - 1]?.name;
@@ -49,8 +49,8 @@ export function worldUI(ui) {
   const result = g => `<div class="res ${g.me ? 'me' : ''}"><span>${esc(g.h)}</span>${crestOf(g.h)}<b>${g.hg}–${g.ag}</b>${crestOf(g.a)}<span>${esc(g.a)}</span></div>`;
   function pastPart() {
     const s = S(), h = s.history.slice(-14), place = x => x.tier * 12 + (12 - x.pos);
-    const X = i => 92 + (h.length > 1 ? i / (h.length - 1) : 0.5) * 236, Y = v => 122 - v / 59 * 112;
-    const chart = h.length > 1 ? `<div class="climb"><svg viewBox="0 0 340 130" role="img" aria-label="Where you finished in each season">${D.TIERS.map((T, i) => `<path d="M0 ${Y(i * 12 - 0.5)}H340" stroke="#d8ded5"/><text x="2" y="${Y(i * 12 + 4)}" font-size="12" fill="#56645b">${T.short}</text>`).join('')}<path d="${h.map((x, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(place(x)).toFixed(1)}`).join('')}" fill="none" stroke="#1c7a3f" stroke-width="3" stroke-linejoin="round"/>${h.map((x, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(place(x)).toFixed(1)}" r="${x.pos === 1 ? 6 : 4}" fill="${x.pos === 1 ? '#f0bd3a' : '#1c7a3f'}" stroke="#fff" stroke-width="1.500"/>`).join('')}</svg></div>` : '';
+    const X = i => 92 + (h.length > 1 ? i / (h.length - 1) : 0.5) * 236, H = 28 + D.TIERS.length * 20, Y = v => H - 8 - v / (D.TIERS.length * 12 - 1) * (H - 18);
+    const chart = h.length > 1 ? `<div class="climb"><svg viewBox="0 0 340 ${H}" role="img" aria-label="Where you finished in each season">${D.TIERS.map((T, i) => `<path d="M0 ${Y(i * 12 - 0.5)}H340" stroke="#d8ded5"/><text x="2" y="${Y(i * 12 + 4)}" font-size="12" fill="#56645b">${T.short}</text>`).join('')}<path d="${h.map((x, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(place(x)).toFixed(1)}`).join('')}" fill="none" stroke="#1c7a3f" stroke-width="3" stroke-linejoin="round"/>${h.map((x, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(place(x)).toFixed(1)}" r="${x.pos === 1 ? 6 : 4}" fill="${x.pos === 1 ? '#f0bd3a' : '#1c7a3f'}" stroke="#fff" stroke-width="1.500"/>`).join('')}</svg></div>` : '';
     return `<button class="btn wide" data-act="trophies" style="margin-top:14px">${icon('cup')}Trophy room and badges</button><button class="btn wide plain" data-act="forsale" style="margin-top:10px">${icon('swap')}Clubs for sale</button>
       ${h.length ? `<h2 class="sec">The climb so far</h2>${chart}<div class="rows">${[...s.history].reverse().slice(0, 20).map(x => `<div class="kv"><span>Season ${x.season}, ${D.TIERS[x.tier].name}${x.club && x.club !== s.name ? `<small class="withclub">${esc(x.club)}</small>` : ''}</span><b>${ord(x.pos)}, ${x.pts} pts</b></div>`).join('')}</div>` : '<p class="note" style="margin-top:14px">Your first season is still being written.</p>'}
       ${s.scrapbook.length ? `<h2 class="sec">Scrapbook</h2><div class="clips">${s.scrapbook.map(c => `<div class="clip"><b>${esc(c.text)}</b><span>${esc(c.sub)}, season ${c.season}</span></div>`).join('')}</div>` : ''}`;
@@ -84,7 +84,7 @@ export function worldUI(ui) {
   function review() {
     const s = S(), e = s.seasonEnd, T = D.TIERS[e.tier].name, big = e.pos === 1 || e.move > 0;
     const head = e.pos === 1 ? 'Champions!' : e.move > 0 ? e.playoff?.won ? 'Promoted in the final!' : 'Promoted!' : e.move < 0 ? 'Relegated' : `Finished ${ord(e.pos)}`;
-    const body = e.move > 0 ? `Up to the ${D.TIERS[e.tier + 1].name}. Bigger crowds, better players, bigger bills.` : e.move < 0 ? `You drop to the ${D.TIERS[e.tier - 1].name}. The ground you built is still yours.` : e.pos === 1 ? `Kings of the ${T}. Now defend it.` : e.tier === topTier ? 'Another go at the title next season.' : e.playoff && 'won' in e.playoff ? `Beaten in the play-off ${e.playoff.final ? 'final' : 'semi-final'}. ${esc(e.playoff.winner)} went up instead.` : `The play-offs start at 6th. You were ${plural(e.pos - 6, 'place')} short.`;
+    const body = e.move > 0 ? `Up to the ${D.TIERS[e.tier + e.move].name}. Bigger crowds, better players, bigger bills.` : e.move < 0 ? `You drop to the ${D.TIERS[e.tier + e.move].name}. The ground you built is still yours.` : e.pos === 1 ? `Kings of the ${T}. Now defend it.` : e.tier === topTier ? 'Another go at the title next season.' : e.playoff && 'won' in e.playoff ? `Beaten in the play-off ${e.playoff.final ? 'final' : 'semi-final'}. ${esc(e.playoff.winner)} went up instead.` : `The play-offs start at 6th. You were ${plural(e.pos - 6, 'place')} short.`;
     const beat = e.tipped ? e.tipped - e.pos : 0, who = id => s.squad.find(p => p.id === id);
     sheet(`${big ? stage(head, body, e.pos === 1 ? '#f0bd3a' : null) : `<h2>${head}</h2><p>${body}</p>`}
       ${e.tipped ? `<p class="stakes ${beat > 0 ? 'good' : beat < 0 ? 'bad' : ''}">${icon(beat > 0 ? 'up' : 'target')}<span>The papers tipped you for ${ord(e.tipped)}. ${beat > 0 ? `You finished ${plural(beat, 'place')} higher.` : beat < 0 ? `You finished ${plural(-beat, 'place')} lower.` : 'They were spot on.'}</span></p>` : ''}
@@ -103,6 +103,13 @@ export function worldUI(ui) {
   const storyOf = (p, n = 9) => p.story?.length ? `<ul class="story">${p.story.slice(-n).reverse().map(([y, t]) => `<li><i>S${y}</i><span>${esc(t)}</span></li>`).join('')}</ul>` : '';
   function aimsSheet() { const s = S(); sheet(`<h2>What the board wants</h2><p>The papers tip you to finish ${ord(s.tipped)} this season. Each aim pays ${money(E.aimPay(s))} at the end of it.</p><div class="rows">${aimRows()}</div>`); }
 
-  return { page, clubSheet, paper, stage, review, farewell, storyOf, aimsSheet, stakesLine, twistLine, result, setPart: v => { part = v; },
+  /** Shown once to clubs that were already playing when the two new leagues arrived. */
+  function leaguesSheet() {
+    const s = S(), left = topTier - s.tier;
+    sheet(`<h2>There are seven leagues now</h2><p>The ${D.TIERS[2].name} and the ${D.TIERS[4].name} are new. You are still in the ${D.TIERS[s.tier].name}, with the same table, players and money.</p>${steps()}
+      <p class="note" style="margin-top:14px">${left ? `${left === 1 ? 'One more promotion' : `${left} more promotions`} to reach the ${D.TIERS[topTier].name}.` : 'You are already at the top, so nothing changes for you.'}</p><div class="stack"><button class="btn wide" data-act="close">Carry on</button></div>`);
+  }
+
+  return { page, leaguesSheet, clubSheet, paper, stage, review, farewell, storyOf, aimsSheet, stakesLine, twistLine, result, setPart: v => { part = v; },
     act: { rivalclub: clubSheet, aims: aimsSheet } };
 }

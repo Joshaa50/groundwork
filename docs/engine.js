@@ -76,11 +76,11 @@ export const effective = (p, pos = p.pos) => Math.max(1, p.ability * Train.suits
 /* ---------- new game ---------- */
 
 export function newGame({ name, colour, ground }) {
-  const s = { v: 1, name, colour, ground, cash: 900, fans: 150, tier: 0, season: 1, round: 0, nextId: 1,
+  const s = { v: 1, leagues: D.TIERS.length, name, colour, ground, cash: 900, fans: 150, tier: 0, season: 1, round: 0, nextId: 1,
     buildings: Object.fromEntries(Object.entries(D.BUILDINGS).map(([k, b]) => [k, b.start])),
     building: [], crews: 1, till: { clubhouse: 0, shop: 0 }, formation: '4-4-2', approach: 'balanced',
     squad: [], market: [], youth: [], youthClock: 0, sinceMarket: 0, goal: 0, live: null, seasonEnd: null, form: [],
-    lastGate: null, history: [], stats: { played: 0, won: 0, drawn: 0, lost: 0, signed: 0, topTier: 0, titles: [0, 0, 0, 0, 0], bestFinish: [99, 99, 99, 99, 99] } };
+    lastGate: null, history: [], stats: { played: 0, won: 0, drawn: 0, lost: 0, signed: 0, topTier: 0, titles: D.TIERS.map(() => 0), bestFinish: D.TIERS.map(() => 99) } };
   upgradeSave(s);
   ['GK', 'GK', 'DEF', 'DEF', 'DEF', 'DEF', 'DEF', 'DEF', 'MID', 'MID', 'MID', 'MID', 'MID', 'FWD', 'FWD', 'FWD']
     .forEach((pos, i) => s.squad.push(Office.signOn(makePlayer(s, pos, normal(25, 3.5)), 1 + i % 3)));
@@ -107,9 +107,8 @@ export function upgradeSave(s) {
   s.trip ??= null; s.badges ??= {}; s.sound ??= true;
   s.records = { win: null, crowd: 0, scorer: null, streak: 0, ...s.records }; s.streak ??= 0;
   for (const k of ['trips', 'gems', 'cupWins', 'cups', 'europe', 'euros', 'giants', 'sellouts', 'collects', 'works', 'grown', 'days']) s.stats[k] ??= 0;
-  while (s.stats.titles.length < D.TIERS.length) { s.stats.titles.push(0); s.stats.bestFinish.push(99); }
-  if (s.pools) while (s.pools.length < D.TIERS.length) s.pools.push(makePool(s.pools.length));
   if (!s.goalsDone) s.goalsDone = D.OLD_GOALS.slice(0, s.goal || 0);
+  sevenLeagues(s);
   for (const p of [...s.squad, ...s.market, ...s.youth]) { if (p.trait === undefined) p.trait = rollTrait(); p.total ??= p.apps; }
   if (old && !s.rival) s.rival = s.table.filter(t => !t.me)[3].name;
   if (!s.cup) s.cup = { round: D.CUP_AFTER.filter(r => r < s.round).length, out: false, tie: null };
@@ -123,6 +122,26 @@ export function upgradeSave(s) {
   Office.upgradeOffice(s);
   Room.upgradeRoom(s); Train.upgradeTraining(s); People.upgradePeople(s); Loans.upgradeLoans(s); Stats.upgradeStats(s); Take.upgradeTakeover(s);
   return s;
+}
+
+/** Clubs from when there were five leagues or fewer. Everyone stays in the league they know, and the two new ones slot in between. The table being played for is left alone. */
+function sevenLeagues(s) {
+  if (s.leagues) return;
+  const at = t => t < 0 ? t : D.FROM_FIVE[t], spread = (list, empty) => { const out = D.TIERS.map(empty); list.forEach((x, i) => { out[at(i)] = x; }); return out; };
+  const { stats, seasonEnd: e } = s, from = s.tier; s.leagues = D.TIERS.length;
+  // A promotion or relegation already won still leads to the league it was won for, even if that is now two steps.
+  if (e) { const to = at(e.tier + e.move); e.tier = at(e.tier); e.move = to - e.tier; }
+  s.tier = at(from); stats.topTier = at(stats.topTier); stats.titles = spread(stats.titles, () => 0); stats.bestFinish = spread(stats.bestFinish, () => 99);
+  for (const h of s.history) h.tier = at(h.tier);
+  if (s.cup?.tie) s.cup.tie.tier = at(s.cup.tie.tier);
+  for (const p of s.squad) { if (p.away?.tier !== undefined) p.away.tier = at(p.away.tier); delete p.suitors; }
+  s.pools = spread(s.pools, (_, t) => makePool(t));
+  s.pools.forEach((pool, t) => { // the strengths of a league have changed a little, so its clubs keep their order within it
+    const lo = Math.min(...pool.map(x => x.str)), hi = Math.max(...pool.map(x => x.str)), [a, b] = D.TIERS[t].strength;
+    for (const x of pool) x.str = a + (b - a) * (x.str - lo) / (hi - lo || 1);
+  });
+  for (const [id, t] of [['upalliance', 2], ['upfirst', 4]]) if (stats.topTier >= t && !s.goalsDone.includes(id)) s.goalsDone.push(id);
+  s.leagueNews = true;
 }
 
 /** Clubs from when the game ran on real time: whatever was under way is ready after the next match, and everyone is rested. */
@@ -653,7 +672,7 @@ export function newSeason(s) {
     if (swap) { const [lo, hi] = D.TIERS[e.tier].strength; swap.str = clamp(swap.str, lo, hi); pool.push(swap); }
     Ground.keepPriceInStep(s, () => { s.tier += e.move; });
     s.stats.topTier = Math.max(s.stats.topTier, s.tier);
-    s.fans = Math.round(s.fans * (e.move > 0 ? 1.3 : 0.85));
+    s.fans = Math.round(s.fans * (e.move > 0 ? D.UP_FANS : 0.85));
   }
   s.pools.forEach((p, t) => { const [lo, hi] = D.TIERS[t].strength; p.forEach(x => { x.str = clamp(x.str + normal(0, 2), lo, hi); }); });
   endLoans(s); Office.endContracts(s);

@@ -46,13 +46,13 @@ test('a club saved in the first version carries on, mid-match, with its targets 
   const s = JSON.parse(fs.readFileSync(new URL('./save-v1.json', import.meta.url))), cash = s.cash, names = s.squad.map(p => p.name).join();
   E.upgradeSave(s);
   assert.equal(s.cash, cash); assert.equal(s.squad.map(p => p.name).join(), names); assert.equal(s.goalsDone.length, s.goal);
-  assert.equal(s.pools.length, 5); assert.ok(s.wallet > 0 && s.rival);
+  assert.equal(s.pools.length, D.TIERS.length); assert.ok(s.wallet > 0 && s.rival);
   while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, 0); }
   E.finishMatch(s); s.desk = null; while (!s.seasonEnd) play(s); E.newSeason(s); play(s);
   assert.deepEqual(E.upgradeSave(JSON.parse(JSON.stringify(s))), JSON.parse(JSON.stringify(s)));
 });
 test('every desk decision works in every division and never breaks the numbers', () => {
-  for (let tier = 0; tier < 5; tier++) for (const e of EVENTS) for (const i of e.opts.keys()) {
+  for (let tier = 0; tier < D.TIERS.length; tier++) for (const e of EVENTS) for (const i of e.opts.keys()) {
     const s = club(); s.tier = tier; s.cash = s.wallet = 1e7; for (const k in s.biz) s.biz[k] = 5; s.streak = 3; s.season = 3; s.fans = 2000; s.parts.lights = 1; Object.assign(s.boss, { games: 20, won: 14 }); s.squad[0].age = 33; s.squad[1].age = 18; s.form = ['L'];
     if (e.id === 'slump') s.form = ['L', 'L', 'L']; if (e.when) assert.ok(e.when(s) || tier === 0, e.id);
     s.desk = { id: e.id, who: e.who?.(s) }; assert.ok(e.ask(s) && e.opts[i].label(s)); assert.equal(optionBlock(s, e.opts[i]), null);
@@ -93,12 +93,12 @@ test('the half-time talk comes once, and reading the room helps', () => {
 });
 test('a chairman who has won it all can take on a new club and keep what is theirs', () => {
   const s = club(); assert.equal(E.moveOn(s, { name: 'New', colour: 'claret', ground: 'G' }), null);
-  s.stats.titles[4] = 1; s.home = 4; const n = E.moveOn(s, { name: 'New', colour: 'claret', ground: 'G' });
+  s.stats.titles[D.TIERS.length - 1] = 1; s.home = 4; const n = E.moveOn(s, { name: 'New', colour: 'claret', ground: 'G' });
   assert.equal(n.home, 4); assert.equal(n.legacy, 1); assert.equal(n.tier, 0); assert.ok(!E.canMoveOn(n)); n.biz.van = 1; assert.equal(E.bizPays(n, 'van'), D.PASSIVE_MONEY * D.BUSINESSES.van.pays * 1.25);
 });
 
 test('a tired team can always play, wins less the more tired it is, and the forecast matches what happens', () => {
-  for (const [tier, ability] of [[0, 31], [4, 90]]) {
+  for (const [tier, ability] of [[0, 31], [D.TIERS.length - 1, 90]]) {
     const s = club(); s.tier = tier; s.squad.forEach(p => { p.ability = ability; p.trait = null; }); s.cup.round = 9;  s.boss.skill = D.TIERS[tier].market;
     s.table.forEach((t, i) => { if (i) t.str = ability - 1; }); E.planAhead(s);
     const tire = f => s.squad.forEach(p => { p.fitness = f; p.injured = 0; }), win = [100, 80, 55, 25].map(f => { tire(f); return E.outlook(s).now[0]; });
@@ -137,7 +137,7 @@ test('fitness moves the win chance on a smooth slope, with no steps, alongside e
 test('the armband helps, milestones are noticed, and the big projects pay off', () => {
   const s = club(), xi = E.pickXI(s), before = E.ratings(s, xi).all; s.captain = xi[5].p.id; assert.ok(E.ratings(s, xi).all > before);
   const p = xi[5].p; p.total = 49; E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, null); } assert.ok(E.finishMatch(s).marks.some(k => k.name === p.name && k.n === 50));
-  s.wallet = 1e9; assert.ok(!E.buyExtra(s, 'lab')); s.stats.topTier = 4; const lift = E.outlook(s).now[0]; assert.ok(E.buyExtra(s, 'lab')); assert.ok(E.outlook(s).now[0] > lift);
+  s.wallet = 1e9; assert.ok(!E.buyExtra(s, 'lab')); s.stats.topTier = D.TIERS.length - 1; const lift = E.outlook(s).now[0]; assert.ok(E.buyExtra(s, 'lab')); assert.ok(E.outlook(s).now[0] > lift);
 });
 
 test('big moments keep their order, all work, and rarely repeat', () => {
@@ -192,7 +192,7 @@ test('a bigger cup opponent is worth more, at home and away', () => {
   for (const home of [true, false]) {
     const pay = D.TIERS.map((_, t) => { const s = club(); s.buildings.terrace = 6; cupTie(s, t, home); return E.purse(s); });
     pay.slice(1).forEach((p, i) => assert.ok(p > pay[i], pay.join()));
-    const s = club(); cupTie(s, 4, home); const r = play(s); assert.equal(r.money.share, E.cupShare({ tier: 4, home }));
+    const s = club(); cupTie(s, 6, home); const r = play(s); assert.equal(r.money.share, E.cupShare({ tier: 6, home }));
   }
 });
 test('the money forecast is close to what a defeat pays', () => {
@@ -267,4 +267,25 @@ test('some decisions come back later, and only when asked for', () => {
   const s = club(); s.desk = { id: 'trial' }; decide(s, 0); assert.equal(s.later.length, 1); let back = false;
   for (let i = 0; i < 6 && !back; i++) { E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if (s.live.moment) E.resolveMoment(s, null); } E.finishMatch(s); back = s.desk?.id === 'trial2'; if (!back) s.desk = null; }
   assert.ok(back); assert.equal(s.later.length, 0);
+});
+// A club saved when there were five leagues, on the day it won promotion from the Regional Premier to the National Division.
+const fiveLeagues = () => JSON.parse(fs.readFileSync(new URL('./save-five.json', import.meta.url)));
+test('a club from the five leagues stays in the league it knows, and a promotion already won still counts', () => {
+  const was = fiveLeagues(), s = E.upgradeSave(fiveLeagues()), names = was.pools.flat().map(t => t.name);
+  assert.equal(D.TIERS[s.tier].name, 'Regional Premier'); assert.equal(s.cash, was.cash); assert.deepEqual(s.table.map(t => t.pts), was.table.map(t => t.pts)); assert.ok(s.leagueNews);
+  assert.ok(names.every(n => s.pools.flat().some(t => t.name === n))); assert.equal(s.stats.titles.length, 7); assert.equal(s.stats.titles.reduce((a, b) => a + b), was.stats.titles.reduce((a, b) => a + b));
+  const again = JSON.stringify(s); E.upgradeSave(s); assert.equal(JSON.stringify(s), again);
+  E.newSeason(s); assert.equal(D.TIERS[s.tier].name, 'National Division'); assert.equal(s.table.length, 12); assert.ok(s.pools.every(p => p.length >= 11)); assert.equal(new Set(s.pools.flat().map(t => t.name)).size, s.pools.flat().length);
+  s.desk = null; while (!s.seasonEnd) { play(s); s.desk = null; }
+});
+test('old league numbers all move to the same league, wherever they are kept', () => {
+  ['County League', 'Regional Premier', 'National Division', 'Championship Division', 'Elite League'].forEach((name, t) => {
+    const s = fiveLeagues(); Object.assign(s, { tier: t, seasonEnd: null }); s.stats.topTier = t; s.stats.titles = [0, 0, 0, 0, 0]; s.stats.titles[t] = 2; s.history = [{ season: 1, tier: t, pos: 1, pts: 50 }]; s.cup.tie = { name: 'X', str: 50, tier: t, home: true }; s.squad[0].away = { club: 'X', tier: t, str: 40, start: 0.5, left: 3, reports: [] }; s.squad[1].away = { club: 'Y', tier: -1, str: 20, start: 0.5, left: 3, reports: [] };
+    E.upgradeSave(s); for (const n of [s.tier, s.stats.topTier, s.history[0].tier, s.cup.tie.tier, s.squad[0].away.tier]) assert.equal(D.TIERS[n].name, name);
+    assert.equal(s.squad[1].away.tier, -1); assert.equal(s.stats.titles[s.tier], 2); assert.ok(!D.GOALS.some(g => /upalliance|upfirst/.test(g.id) && g.done(s) && !s.goalsDone.includes(g.id)));
+  });
+});
+test('every per-league list has a figure for every league, and each league is a step up', () => {
+  for (const list of [D.TEAM_NAMES, D.INVEST_LIMIT, D.CUP_VISITORS, D.DAY_PAY, D.OVERDRAFT, D.LOAN_MOST]) assert.equal(list.length, D.TIERS.length);
+  D.TIERS.slice(1).forEach((T, i) => { const b = D.TIERS[i]; for (const k of ['sponsor', 'prize', 'fanCap', 'market']) assert.ok(T[k] > b[k], T.name + k); assert.ok(T.strength[0] > b.strength[0] && T.strength[1] > b.strength[1]); });
 });
