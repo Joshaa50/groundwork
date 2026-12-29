@@ -13,7 +13,7 @@ function house(x, y) {
     + gable(x - .08, y - .08, x + w + .08, y + d + .08, h, 8, pick(ROOFS), wall);
 }
 function block(x, y, floors) {
-  const h = floors * 9 + 4, c = pick(['#cfd6da', '#b9c2c8', '#d8cdb8']);
+  floors = Math.round(floors); const h = floors * 9 + 4, c = pick(['#cfd6da', '#b9c2c8', '#d8cdb8']);
   let o = shadow(x, y, x + 1.8, y + 1.8, .5) + box(x, y, x + 1.8, y + 1.8, 0, h, c);
   for (let i = 0; i < floors; i++) o += windowsL(x, x + 1.8, y + 1.8, 4 + i * 9, 5, 4) + windowsR(y, y + 1.8, x + 1.8, 4 + i * 9, 5, 4);
   return o;

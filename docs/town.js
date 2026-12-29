@@ -80,7 +80,7 @@ function ride(n) {
 }
 
 export function drawTown(s, dark, kit) {
-  if (kept.size !== s.tier) kept = { size: s.tier, ...townLand(s.tier) };
+  const { land } = D.TIERS[s.tier]; if (kept.size !== land) kept = { size: land, ...townLand(land) };
   const road = poly([[8, -16], [9.5, -16], [9.5, 40], [8, 40]], '#5d6468') + poly([[7.6, -16], [8, -16], [8, 40], [7.6, 40]], '#c9c4b6') + poly([[9.5, -16], [9.9, -16], [9.9, 40], [9.5, 40]], '#c9c4b6')
     + Array.from({ length: 36 }, (_, i) => poly([[8.7, -15 + i * 1.5], [8.8, -15 + i * 1.5], [8.8, -14.2 + i * 1.5], [8.7, -14.2 + i * 1.5]], '#fff')).join('');
   const biz = k => s.biz[k] ? DRAW[k](Math.min(10, s.biz[k])) : plot(...{ van: [4.8, 4.2, 7.3, 6.5], taxi: [10.2, 4.2, 12.8, 6.5], gym: [4.8, 8.2, 7.3, 10.5], brewery: [10.2, 8.2, 12.8, 10.5], builder: [4.8, 12.2, 7.3, 14.5], hotel: [10.2, 12.2, 12.8, 14.5] }[k]);

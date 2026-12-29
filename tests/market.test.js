@@ -5,7 +5,7 @@ const play = s => { E.kickOff(s); while (s.live.min < 90) { E.playMinute(s); if 
 const forSale = s => s.market.find(p => !p.loan && !p.free);
 
 test('the truth is always inside every range, and each part of a report narrows it until it is exact', () => {
-  for (let i = 0; i < 15; i++) { const s = club(); s.tier = i % 5; s.market = []; E.refreshMarket(s); for (const p of s.market) { let last = Infinity; for (let k = 0; k <= D.FULL_REPORT; k++) {
+  for (let i = 0; i < 15; i++) { const s = club(); s.tier = i % D.TIERS.length; s.market = []; E.refreshMarket(s); for (const p of s.market) { let last = Infinity; for (let k = 0; k <= D.FULL_REPORT; k++) {
     p.know = k; const l = E.look(p), [a, b] = l.ab; assert.ok(a <= p.ability && Math.floor(p.ability) <= b, `${a} ${p.ability} ${b}`); assert.ok(b - a <= last); last = b - a;
     for (const x of l.skills) if (x.range) assert.ok(x.range[0] <= E.skill(p, x.name) && Math.floor(E.skill(p, x.name)) <= x.range[1], `${x.name} ${x.range} ${E.skill(p, x.name)}`);
     assert.equal(l.skills.filter(x => x.range).length, [0, 3, l.skills.length][Math.min(2, k)]);

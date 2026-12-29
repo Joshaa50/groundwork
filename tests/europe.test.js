@@ -7,7 +7,7 @@ const next = s => { while (!E.nextFixture(s)?.eu && !s.seasonEnd) play(s, 1, 0);
 
 test('the ways into Europe: the cup from any league, the top four of the top league, or holding it', () => {
   const s = club(); assert.equal(E.euroPlace(s, 1), null); s.cup = { round: 5, out: false }; assert.equal(E.euroPlace(s, 9), 'cup'); s.cup.out = true; assert.equal(E.euroPlace(s, 9), null);
-  s.tier = 4; assert.equal(E.euroPlace(s, 1), 'champions'); assert.equal(E.euroPlace(s, 4), 'league'); assert.equal(E.euroPlace(s, 5), null); s.euro = { won: true }; assert.equal(E.euroPlace(s, 5), 'holders');
+  s.tier = D.TIERS.length - 1; assert.equal(E.euroPlace(s, 1), 'champions'); assert.equal(E.euroPlace(s, 4), 'league'); assert.equal(E.euroPlace(s, 5), null); s.euro = { won: true }; assert.equal(E.euroPlace(s, 5), 'holders');
 });
 test('winning the cup leads to Europe next season, and winning every match there wins it', () => {
   const s = club(); while (!s.seasonEnd) play(s, 2, 0); assert.equal(s.stats.cups, 1); assert.equal(s.seasonEnd.euro, 'cup'); E.newSeason(s); assert.equal(s.euro.group.length, 4); assert.equal(s.stats.europe, 1);
