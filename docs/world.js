@@ -42,7 +42,7 @@ export const aimPay = s => Math.round(D.TIERS[s.tier].prize * D.AIM_PAY / 10) * 
 export function predicted(s) {
   const us = E.ratings({ ...s, squad: s.squad.map(p => ({ ...E.neutral(p), fitness: 80 })) }).all;
   const rank = 1 + s.table.filter(t => !t.me && t.str > us).length, last = s.history.at(-1);
-  return last?.tier === s.tier && last.season === s.season - 1 ? Math.round((rank + last.pos) / 2) : rank;
+  return last?.tier === s.tier && (last.club ?? s.name) === s.name && last.season === s.season - 1 ? Math.round((rank + last.pos) / 2) : rank;
 }
 /** The change this season brings, if any. It has to come before the papers make up their minds. */
 function twist(s) {

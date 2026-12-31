@@ -14,6 +14,7 @@ import { officeUI } from './officeui.js';
 import { staffUI } from './staffui.js';
 import { statsUI, markChip } from './statsui.js';
 import { peopleUI } from './peopleui.js';
+import { takeoverUI } from './takeoverui.js';
 import { icon, badge, ring, dots } from './look.js';
 import { eventOf, optionBlock, decide } from './events.js';
 
@@ -44,8 +45,11 @@ let toastTimer;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.toggle('low', !!$('.sheet')); el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2800); }
 function paintKit() { const k = kit(), r = document.documentElement.style; r.setProperty('--kit', k.main); r.setProperty('--kit-ink', k.ink); r.setProperty('--kit-trim', k.trim); }
 
-const crest = (c = '') => { const k = kit(); return `<svg class="crest ${c}" viewBox="0 0 40 44" aria-hidden="true"><path d="M3 3h34v21c0 9-8 15-17 18C11 39 3 33 3 24z" fill="${k.main}" stroke="#fff" stroke-width="2.5"/><path d="M4 25h32c-1 8-8 13-16 16C12 38 5 33 4 25z" fill="${k.trim}" opacity=".9"/><circle cx="20" cy="15" r="6.5" fill="#fff"/><path d="M20 11.5l3.3 2.4-1.2 3.9h-4.2l-1.2-3.9z" fill="#1b1b1b"/></svg>`; };
-const bdg = (name, c = '') => badge(name, awayKit(name, kit()), c);
+const crestIn = (k, c = '') => `<svg class="crest ${c}" viewBox="0 0 40 44" aria-hidden="true"><path d="M3 3h34v21c0 9-8 15-17 18C11 39 3 33 3 24z" fill="${k.main}" stroke="#fff" stroke-width="2.5"/><path d="M4 25h32c-1 8-8 13-16 16C12 38 5 33 4 25z" fill="${k.trim}" opacity=".9"/><circle cx="20" cy="15" r="6.5" fill="#fff"/><path d="M20 11.5l3.3 2.4-1.2 3.9h-4.2l-1.2-3.9z" fill="#1b1b1b"/></svg>`;
+const crest = c => crestIn(kit(), c);
+/** Another club's colours. One you used to own keeps yours, unless that would match your shirts now. */
+const theirKit = name => { const c = S?.sold.find(x => x.name === name)?.colour; return c && c !== S.colour ? D.COLOURS.find(k => k.id === c) : awayKit(name, kit()); };
+const bdg = (name, c = '') => badge(name, theirKit(name), c);
 const ICON = {
   ground: '<path d="M3 19V9l9-5 9 5v10z"/><path d="M3 14h18M12 14v5"/>', squad: '<path d="M8 3l4 2 4-2 5 4-3 4-1-1v11H7V10l-1 1-3-4z"/>',
   league: '<path d="M4 20V12h5v8M9 20V5h6v15M15 20v-6h5v6"/>', town: '<path d="M3 20V10h7v10M10 20V4h8v16M18 20v-7h3v7M13 8h2M13 12h2M13 16h2"/>', transfers: '<path d="M4 8h15l-4-4M20 16H5l4 4"/>' };
@@ -364,7 +368,7 @@ function clubSheet() {
   sheet(`<h2>${esc(S.name)}</h2><p>Playing at ${esc(S.ground)}, which holds ${E.capacity(S).toLocaleString('en-GB')}.</p>
     ${kv([['Played', s.played], ['Won, drawn, lost', `${s.won}, ${s.drawn}, ${s.lost}`], ['Titles', s.titles.reduce((a, b) => a + b, 0)], ['Building crews', S.crews], ['Running costs a match', money(E.upkeep(S))], ['Works with no signal', offlineReady ? 'Yes' : 'Not yet', offlineReady ? 'good' : 'bad']])}
     ${S.crews === 1 ? `<div class="stack"><button class="btn wide plain" data-act="crew" ${S.cash < D.SECOND_CREW_COST ? 'disabled' : ''}>Hire a second crew for ${money(D.SECOND_CREW_COST)}</button></div>` : ''}
-    <div class="stack">${E.canMoveOn(S) ? '<button class="btn wide" data-act="moveon">Take on a new club</button>' : ''}<button class="btn wide plain" data-act="trophies">Trophy room and badges</button><button class="btn wide plain" data-act="sound">Sound is ${S.sound ? 'on' : 'off'}</button></div>
+    <div class="stack">${E.canMoveOn(S) ? '<button class="btn wide" data-act="moveon">Take on a new club</button>' : ''}<button class="btn wide plain" data-act="forsale">Buy another club</button><button class="btn wide plain" data-act="trophies">Trophy room and badges</button><button class="btn wide plain" data-act="sound">Sound is ${S.sound ? 'on' : 'off'}</button></div>
     <h3 style="font-size:20px;margin:20px 0 4px">Backup</h3><p class="note">The game saves by itself on this phone. Copy a backup code into Notes now and then in case you lose the phone or delete the app.</p>
     <div class="stack"><button class="btn wide plain" data-act="backup">Copy backup code</button><button class="btn wide plain" data-act="restore">Restore from a code</button><button class="btn wide plain bad" data-act="wipe">Start again</button></div>`);
 }
@@ -399,7 +403,7 @@ function showMatch() {
     <canvas class="play" id="play" aria-hidden="true"></canvas>
     ${stats.liveTabs()}<div class="feed" id="feed">${[...m.events].reverse().map(e => evRow(e, m)).join('')}</div><div class="feed statfeed" id="livestats" hidden></div>
     <div class="ctl" id="ctl">${ctl()}</div></div>`;
-  view = new MatchView($('#play'), { mine: kit(), theirs: awayKit(m.opp, kit()), home: m.home, formation: S.formation, live: m, sky: m.sky || 'clear', night: isNight(), crowd: m.gate?.crowd ?? AWAY_CROWD[m.eu ? D.TIERS.length - 1 : m.cup ? S.cup.tie.tier : S.tier] });
+  view = new MatchView($('#play'), { mine: kit(), theirs: theirKit(m.opp), home: m.home, formation: S.formation, live: m, sky: m.sky || 'clear', night: isNight(), crowd: m.gate?.crowd ?? AWAY_CROWD[m.eu ? D.TIERS.length - 1 : m.cup ? S.cup.tie.tier : S.tier] });
   hush?.(); hush = ambience(m.gate ? Math.min(1, .25 + m.gate.crowd / 6000) : .35); lastLine = m.min;
   openSheet = 'match'; board(); if (m.moment) return ask(); clearTimeout(matchTimer); matchTimer = setTimeout(step, 500);
 }
@@ -554,7 +558,7 @@ function renderStart() {
 
 /* ---------- transfers ---------- */
 
-const world = worldUI({ get S() { return S; }, esc, money, short, plural, ord, sheet, kv: rows => kv(rows), kit, bdg, crest, zoneOf });
+const world = worldUI({ get S() { return S; }, esc, money, short, plural, ord, sheet, kv: rows => kv(rows), kit, bdg, crest, zoneOf, aboutClub: n => deals.aboutClub(n) });
 const market = marketUI({ get S() { return S; }, kit, esc, money, short, sheet, close, kv, toast, party, coins, idCard, badges, render, playerSheet, tab: () => tab, loans: () => folk.loansPart(), refresh: () => refresh(),
   sheetTop: () => $('.sheet').scrollTop, hold: y => { $('.veil').classList.add('still'); $('.sheet').scrollTop = y; } });
 const office = officeUI({ get S() { return S; }, kit, esc, money, short, plural, games, sheet, close, kv, toast, party, badges, render, refresh: () => refresh(), moneySheet: () => investSheet(), backroom: () => back.backroomPart(),
@@ -566,6 +570,8 @@ const back = staffUI({ get S() { return S; }, kit, esc, money, plural, games, sh
 const folk = peopleUI({ get S() { return S; }, kit, bdg, esc, money, plural, games, sheet, close, kv, toast, badges, fitCol, spiritWord, playerSheet, refresh: () => refresh(), sheetTop: () => $('.sheet').scrollTop, hold: y => { $('.veil').classList.add('still'); $('.sheet').scrollTop = y; } });
 
 const stats = statsUI({ get S() { return S; }, kit, esc, plural, ord, sheet, kv, bdg, crest, oddsBar, sheetTop: () => $('.sheet').scrollTop, hold: y => { $('.veil').classList.add('still'); $('.sheet').scrollTop = y; } });
+
+const deals = takeoverUI({ get S() { return S; }, esc, money, short, plural, games, ord, sheet, close, kv, crestIn, party, badges, enter: n => { S = n; tab = 'ground'; squadPart = 'team'; refresh(); $('main').scrollTop = 0; } });
 
 /* ---------- actions ---------- */
 
@@ -580,6 +586,7 @@ const ACT = {
   ...back.act,
   ...stats.act,
   ...folk.act,
+  ...deals.act,
   tosquad: v => { tab = 'squad'; squadPart = v; render(); $('main').scrollTop = 0; },
   spart: v => { squadPart = v; render(); $('main').scrollTop = 0; },
   tab: v => { tab = v; render(); }, club: clubSheet, review, trophies: trophySheet, desk: deskSheet, living: livingSheet, extras: extrasSheet, invest: investSheet,

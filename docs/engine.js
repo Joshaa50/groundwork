@@ -21,11 +21,19 @@ import * as People from './people.js';
 export * from './people.js';
 import * as Loans from './loans.js';
 export * from './loans.js';
+import * as Take from './takeover.js';
+export * from './takeover.js';
 import * as Cond from './condition.js';
 export { shown, spirit, fitnessMod, moraleMod, sessionGain, physioSlots, physioGain, neutral } from './condition.js';
 
 let rng = Math.random;
 export const setRng = f => { rng = f; };
+/** Runs `f` with luck that comes out the same every time for the same seed, then puts ordinary luck back. */
+export function seeded(seed, f) {
+  const was = rng; let a = seed >>> 0;
+  rng = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  try { return f(); } finally { rng = was; }
+}
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const between = (a, b) => a + rng() * (b - a);
@@ -112,7 +120,7 @@ export function upgradeSave(s) {
   World.upgradeWorld(s);
   s.euro ??= null;
   Office.upgradeOffice(s);
-  Room.upgradeRoom(s); Train.upgradeTraining(s); People.upgradePeople(s); Loans.upgradeLoans(s); Stats.upgradeStats(s);
+  Room.upgradeRoom(s); Train.upgradeTraining(s); People.upgradePeople(s); Loans.upgradeLoans(s); Stats.upgradeStats(s); Take.upgradeTakeover(s);
   return s;
 }
 
@@ -311,7 +319,7 @@ export function ratings(s, xi = pickXI(s)) {
 
 /* ---------- match ---------- */
 
-const HOME_EDGE = 2.5;
+export const HOME_EDGE = 2.5;
 /** Goals follow a Poisson process whose rate depends on the gap between attack and defence. */
 export const goalRate = (att, def) => clamp(1.3 * Math.exp((att - def) / 21), 0.12, 6);
 const DAY_SD = 2.2;
@@ -704,7 +712,7 @@ export const canMoveOn = s => s.stats.titles[D.TIERS.length - 1] > (s.legacyFrom
 export function moveOn(s, club) {
   if (!canMoveOn(s)) return null;
   const n = newGame(club), titles = n.stats.titles.map((_, i) => s.stats.titles[i]);
-  Object.assign(n, { legacy: s.legacy + 1, legacyFrom: titles[D.TIERS.length - 1], home: s.home, car: s.car, badges: s.badges, legends: s.legends, bosses: s.bosses, sound: s.sound, wallet: D.START_WALLET * 5 * (s.legacy + 1), clubs: [...(s.clubs || []), { name: s.name, seasons: s.season, won: s.stats.won }] });
+  Object.assign(n, { legacy: s.legacy + 1, legacyFrom: titles[D.TIERS.length - 1], home: s.home, car: s.car, badges: s.badges, legends: s.legends, bosses: s.bosses, sound: s.sound, wallet: D.START_WALLET * 5 * (s.legacy + 1), clubs: [...(s.clubs || []), { name: s.name, ...Take.spell(s) }] });
   n.stats.titles = titles; n.stats.cups = s.stats.cups; n.stats.euros = s.stats.euros; n.stats.europe = s.stats.europe; n.stats.gems = s.stats.gems;
   return n;
 }

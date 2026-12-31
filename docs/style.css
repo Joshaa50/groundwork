@@ -391,3 +391,9 @@ tr.zone.po td { background: #cfe0f3; color: #1c3a5e; } tr.z-po:not(.me) td { bac
 .promise { display: flex; gap: 11px; align-items: center; background: #dfe9f5; color: #1d4470; border-radius: var(--r); padding: 11px 14px; margin: 12px 0; } .promise .ic { width: 26px; height: 26px; flex: none; } .promise small { display: block; font-size: 13px; } .promise b { font: 800 19px/1.15 var(--head); } .promise + .check { margin: -4px 0 12px; }
 .pipline { display: flex; gap: 5px; margin-top: 7px; } .pipline i { width: 34px; height: 7px; border-radius: 4px; background: #b4c8dd; } .pipline i.on { background: var(--good); }
 .drillpick .bdg { width: 30px; height: 33px; flex: none; } .drillpick .sm b { font-weight: 600; } .loancard .bdg { width: 52px; height: 57px; } .facts b small { display: inline; margin-left: 6px; }
+
+/* Buying and selling clubs */
+.salepic { margin: -18px -18px 14px; height: 210px; overflow: hidden; border-radius: 22px 22px 0 0; position: relative; } .salepic .scene { position: absolute; width: 100%; top: 50%; transform: translateY(-52%); }
+.crest.lg2 { width: 40px; height: 44px; } .row .price small { display: block; font: 600 12px/1.2 var(--body); margin-top: 3px; text-align: right; } .price.good { color: var(--good); }
+.heads4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; text-align: center; } .heads4 .face { width: 58px; height: 58px; margin: 0 auto 4px; display: block; } .heads4 b { display: block; font: 800 16px/1.1 var(--head); overflow: hidden; text-overflow: ellipsis; } .heads4 span { font-size: 13px; color: var(--soft); }
+.stage > .crest { width: 84px; height: 92px; position: relative; margin: 0 auto 10px; } .withclub { display: block; font-size: 13px; color: var(--soft); }

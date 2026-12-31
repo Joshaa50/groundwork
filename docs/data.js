@@ -298,6 +298,8 @@ export const BADGES = [
   { id: 'room', near: s => Object.keys(s.room).length / 6, name: 'Safe hands', text: 'Fill every job in the backroom', pay: 3000, done: s => Object.keys(ROLES).every(r => s.room[r]) },
   { id: 'word', near: s => s.stats.kept / 5, name: 'As good as your word', text: 'Keep five promises to players', pay: 4000, done: s => s.stats.kept >= 5 },
   { id: 'loanee', near: s => Math.max(0, ...s.squad.map(p => (p.loans || []).reduce((t, l) => t + l.up, 0))) / 3, name: 'Finishing school', text: 'Have a player gain three ability points out on loan', pay: 4000, done: s => s.squad.some(p => (p.loans || []).reduce((t, l) => t + l.up, 0) >= 3) },
+  { id: 'mogul', name: 'New broom', text: 'Sell your club and buy another', pay: 3000, done: s => s.stats.takeovers >= 1 },
+  { id: 'prodigal', name: 'You again', text: 'Buy back a club you used to own', pay: 10000, done: s => s.stats.returns >= 1 },
   { id: 'estate', name: 'Lord of the manor', text: 'Buy the country estate', pay: 500000, done: s => s.home >= 5 },
 ];
 
@@ -447,3 +449,27 @@ export const LOAN_PLAYED = 1.5, LOAN_SAT = 0.3;   // growth in a match they play
 export const REPORT_EVERY = 4;                 // matches between reports from the other club
 // Small clubs below the lowest division who are glad of a youngster. Strength against the County League's 24 to 41.
 export const FEEDERS = [['Duck Pond Rangers', 10], ['Lower Mudford', 13], ['Bakery Lane', 16], ['Station Hotel FC', 19], ['Gasworks Athletic', 22], ['Hilltop Reserves', 25]];
+
+/* ---------- buying and selling clubs ---------- */
+
+export const TAKEOVER_AFTER = 11;             // matches before anyone will sell you a club
+export const TAKEOVER_CLOSES = 16;            // league matches after which clubs can't change hands
+export const TAKEOVER_CUT = 0.08;             // what agents take from each side of a deal
+export const GROUND_WORTH = 0.3, FAN_WORTH = 2, LEAGUE_WORTH = 0.6, PRICE_LEAST = 0.15;   // share of building costs, each fan in ticket prices, the league's prize, and the least a club goes for
+export const DEBT_MATCHES = 44;               // matches a club's old debts are spread over
+export const SOLD_MOST = 6;                   // clubs you have sold that the game remembers in full
+/* The kinds of club that come up. `place` is where in the league's order of strength to look, best first. `level` and `site` are how far the ground is ahead of the league,
+   `fans` a share of the league's ceiling, `debt` in units of the most a bank would lend, `cash` the same, or a share of the overdraft limit when it is below zero. */
+export const SALES = {
+  giant:  { name: 'Fallen giant', icon: 'cup', text: 'A big ground, a big crowd and a big pile of bills. The players are old and paid too much.', place: [0.4, 1], level: 1.4, site: 1, academy: 0, fans: 0.75, ages: [26, 33], squad: 18, wages: 1.25, debt: 1.3, cash: -0.4 },
+  broke:  { name: 'Going bust', icon: 'cross', text: 'Cheap for a reason. The manager has walked out, the squad is thin and the bank is ringing.', place: [0.5, 1], level: -0.6, site: 0, academy: -1, fans: 0.36, ages: [19, 32], squad: 15, wages: 0.85, debt: 0.7, cash: -0.8 },
+  kids:   { name: 'Full of youngsters', icon: 'up', text: 'Hardly anyone over 22, and a good academy behind them. Give them time.', place: [0.3, 0.9], level: 0, site: 0, academy: 2, fans: 0.3, ages: [17, 22], squad: 17, wages: 1, youth: 2, cash: 0.1, boss: true, staff: 0.4 },
+  steady: { name: 'Well run', icon: 'tick', text: 'Bills paid, seats full enough, no surprises. The owner wants to retire.', place: [0.2, 0.8], level: 0.2, site: 0, academy: 0, fans: 0.42, ages: [19, 31], squad: 18, wages: 1, cash: 0.3, boss: true, staff: 0.5 },
+  rich:   { name: 'Bored owner', icon: 'star', text: 'The best players money could buy, in a ground nobody spent a penny on.', place: [0, 0.35], level: -1, site: 0, academy: -1, fans: 0.36, ages: [23, 30], squad: 18, wages: 1.15, cash: 0.2, boss: true, staff: 0.6 },
+  old:    { name: 'Your old club', icon: 'home', text: 'The ground is as you left it. Not everyone else is.', level: 0, site: 0, academy: 0, fans: 0.4, ages: [19, 31], squad: 18, wages: 1, cash: 0.15, boss: true, staff: 0.3 },
+};
+export const GROUND_NAMES = ['Station Road', 'The Old Brickworks', 'Canal Street', 'Priory Lane', 'The Tannery', 'Victoria Meadow', 'Gasworks Lane', 'Mill Bank', 'The Paddock', 'Foundry Park', 'Abbey Field', 'Quarry Road'];
+// What goes with you from club to club, and what a club keeps for the day you come back. All of these are names of saved fields.
+export const YOURS = ['wallet', 'home', 'car', 'biz', 'staff', 'bizTill', 'legacy', 'legacyFrom', 'badges', 'legends', 'scrapbook', 'sound', 'fast', 'stats', 'goalsDone', 'day', 'history', 'clubs', 'sold', 'joined', 'boughtIn', 'leave', 'lastMoments', 'lastHeads', 'lastEvents', 'lastTwist'];
+export const KEPT_BY_CLUB = ['buildings', 'parts', 'site', 'style', 'extras', 'crews', 'scouts', 'records', 'bosses', 'met'];
+export const KEPT_BY_PLAYER = ['id', 'name', 'pos', 'age', 'ability', 'potential', 'guess', 'trait', 'nature', 'total', 'scored', 'stars', 'home', 'nick', 'story', 'alt', 'learned', 'loans'];
